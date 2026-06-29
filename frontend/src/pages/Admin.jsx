@@ -1,0 +1,938 @@
+import { useState, useEffect } from "react";
+import StatusBadge from "../components/StatusBadge";
+import Skeleton from "../components/Skeleton";
+
+const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+function Admin({ token, showToast }) {
+
+  useEffect(() => { document.title = "Bob's Cookies | Admin Panel"; }, []);
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  const [orders, setOrders]               = useState([]);
+  const [users, setUsers]                 = useState([]);
+  const [searchQuery, setSearchQuery]     = useState("");
+  const [foundUser, setFoundUser]         = useState(null);
+  const [newPassword, setNewPassword]     = useState("");
+  const [adminMsg, setAdminMsg]           = useState("");
+
+  const [menuCookies, setMenuCookies]     = useState([]);
+  const [editingCookie, setEditingCookie] = useState(null);
+  const [deleteConfirmCookie, setDeleteConfirmCookie] = useState(null);
+  const blankCookieForm = { name: "", description: "", price: "", allergens: "", image: "", instock: true };
+  const [cookieForm, setCookieForm]       = useState(blankCookieForm);
+  const [showAddCookieForm, setShowAddCookieForm] = useState(false);
+
+  const [bundles, setBundles]             = useState([]);
+  const [editingBundle, setEditingBundle] = useState(null);
+  const [deleteConfirmBundle, setDeleteConfirmBundle] = useState(null);
+  const blankBundleForm = { name: "", quantity: "", price: "", savings: "0",
+    description: "", isActive: true, isSpecial: false, category: "everyday", badge: "" };
+  const [bundleForm, setBundleForm]       = useState(blankBundleForm);
+  const [showAddBundleForm, setShowAddBundleForm] = useState(false);
+
+  const [stats, setStats]                 = useState(null);
+  const [statsLoading, setStatsLoading]   = useState(true);
+
+  // ── Daily limit state ──────────────────────────────────────────────────────
+  const [dailyLimit, setDailyLimit]       = useState(null);
+  const [limitInput, setLimitInput]       = useState("100");
+
+  // ── Cookie of the Week ──────────────────────────────────────────────────────
+  const [featureTaglines, setFeatureTaglines] = useState({});  // { [cookieId]: tagline string }
+
+  // ── Catering inquiries ──────────────────────────────────────────────────────
+  const [catering, setCatering]           = useState([]);
+  const [cateringLoading, setCateringLoading] = useState(true);
+
+  // ── Audit log ──────────────────────────────────────────────────────────────
+  const [auditLogs, setAuditLogs]         = useState([]);
+  const [auditTotal, setAuditTotal]       = useState(0);
+  const [auditPage, setAuditPage]         = useState(1);
+  const [auditLoading, setAuditLoading]   = useState(true);
+  const [auditFilter, setAuditFilter]     = useState({
+    action: "", admin_username: "", start_date: "", end_date: "",
+  });
+
+  // ── Load on mount ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    fetchOrders(); fetchUsers(); fetchMenuCookies();
+    fetchBundles(); fetchStats(); fetchDailyLimit(); fetchCatering();
+    fetchAuditLogs();
+  }, []);
+
+  function fetchOrders() {
+    fetch(`${API}/admin/orders?token=${token}`)
+      .then(r => r.json()).then(d => setOrders(Array.isArray(d) ? d : []));
+  }
+  function fetchUsers() {
+    fetch(`${API}/admin/users?token=${token}`)
+      .then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []));
+  }
+  function fetchMenuCookies() {
+    fetch(`${API}/cookies`)
+      .then(r => r.json()).then(d => setMenuCookies(Array.isArray(d) ? d : []));
+  }
+  function fetchBundles() {
+    fetch(`${API}/admin/bundles?token=${token}`)
+      .then(r => r.json()).then(d => setBundles(Array.isArray(d) ? d : []));
+  }
+  function fetchStats() {
+    setStatsLoading(true);
+    fetch(`${API}/admin/stats?token=${token}`)
+      .then(r => r.json())
+      .then(d => { if (!d.error) setStats(d); setStatsLoading(false); })
+      .catch(() => setStatsLoading(false));
+  }
+  function fetchCatering() {
+    setCateringLoading(true);
+    fetch(`${API}/admin/catering?token=${token}`)
+      .then(r => r.json())
+      .then(d => { setCatering(Array.isArray(d) ? d : []); setCateringLoading(false); })
+      .catch(() => setCateringLoading(false));
+  }
+
+  // ── Audit log functions ────────────────────────────────────────────────────
+
+  function fetchAuditLogs(page = auditPage, filter = auditFilter) {
+    setAuditLoading(true);
+    const params = new URLSearchParams({ token, page, page_size: 20 });
+    if (filter.action)         params.set("action",         filter.action);
+    if (filter.admin_username) params.set("admin_username", filter.admin_username);
+    if (filter.start_date)     params.set("start_date",     filter.start_date);
+    if (filter.end_date)       params.set("end_date",       filter.end_date);
+
+    fetch(`${API}/admin/audit-logs?${params}`)
+      .then(r => r.json())
+      .then(d => {
+        setAuditLogs(d.logs || []);
+        setAuditTotal(d.total || 0);
+        setAuditLoading(false);
+      })
+      .catch(() => setAuditLoading(false));
+  }
+
+  function handleAuditFilter(e) {
+    e.preventDefault();
+    setAuditPage(1);
+    fetchAuditLogs(1, auditFilter);
+  }
+
+  function exportAuditCSV() {
+    const headers = ["ID", "Admin", "Action", "Target", "Old Value", "New Value", "IP Address", "Timestamp"];
+    const rows    = auditLogs.map(l => [
+      l.id, l.admin_username, l.action, l.target,
+      l.old_value || "", l.new_value || "", l.ip_address, l.timestamp,
+    ]);
+    const csv = [headers, ...rows]
+      .map(row => row.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href     = url;
+    a.download = `audit-log-${new Date().toISOString().split("T")[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // Human-readable action labels for the audit log table
+  const ACTION_LABELS = {
+    password_reset:       "Password Reset",
+    order_status_update:  "Order Status Update",
+    cookie_added:         "Cookie Added",
+    cookie_edited:        "Cookie Edited",
+    cookie_deleted:       "Cookie Deleted",
+    user_blocked:         "User Blocked",
+    daily_limit_changed:  "Daily Limit Changed",
+    catering_status:      "Catering Status",
+  };
+
+  // Unique action types for the filter dropdown
+  const ACTION_TYPES = Object.keys(ACTION_LABELS);
+
+  function timeAgoAudit(isoString) {
+    if (!isoString) return "";
+    const diff = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
+    if (diff < 60)    return "just now";
+    if (diff < 3600)  return `${Math.floor(diff / 60)} min ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)} hr ago`;
+    return new Date(isoString).toLocaleDateString();
+  }
+
+  function handleFeatureCookie(cookieId) {
+    const tagline = featureTaglines[cookieId] || "";
+    fetch(`${API}/admin/cookies/${cookieId}/feature?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tagline }),
+    })
+      .then(r => r.json())
+      .then(d => { if (!d.error) { showToast(d.message); fetchMenuCookies(); } else { setAdminMsg(d.error); } });
+  }
+
+  function handleUnfeatureAll() {
+    fetch(`${API}/admin/cookies/0/unfeature?token=${token}`, { method: "PUT" })
+      .then(r => r.json())
+      .then(() => fetchMenuCookies());
+  }
+
+  function handleCateringStatus(id, status) {
+    fetch(`${API}/admin/catering/${id}/status?status=${status}&token=${token}`, { method: "PUT" })
+      .then(r => r.json())
+      .then(d => { if (!d.error) { showToast(d.message || "Status updated"); fetchCatering(); } });
+  }
+
+  function fetchDailyLimit() {
+    fetch(`${API}/availability`)
+      .then(r => r.json())
+      .then(d => { setDailyLimit(d); setLimitInput(String(d.total || 100)); });
+  }
+
+  // ── User management ────────────────────────────────────────────────────────
+  function handleSearch() {
+    fetch(`${API}/admin/users/search?query=${searchQuery}&token=${token}`)
+      .then(r => r.json()).then(d => setFoundUser(d));
+  }
+  function handleResetPassword() {
+    fetch(`${API}/admin/users/reset-password?username=${foundUser.username}&new_password=${newPassword}&token=${token}`,
+      { method: "PUT" }).then(r => r.json()).then(d => setAdminMsg(d.message));
+  }
+  function handleUnlockUser(username) {
+    fetch(`${API}/admin/users/unlock?username=${username}&token=${token}`, { method: "PUT" })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { setAdminMsg(d.error); return; }
+        showToast(`${username} has been unlocked`);
+        fetchUsers();
+      });
+  }
+
+  // ── Order management ───────────────────────────────────────────────────────
+  function handleUpdateStatus(orderId, newStatus) {
+    fetch(`${API}/admin/orders/${orderId}/status?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: newStatus }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast("Order status updated!");
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
+    });
+  }
+
+  // ── Daily limit management ─────────────────────────────────────────────────
+  function handleSetLimit() {
+    fetch(`${API}/admin/daily-limit?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ total_limit: parseInt(limitInput) || 100 }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast("Daily limit updated!");
+      fetchDailyLimit();
+    });
+  }
+  function handleToggleOrders(isOpen) {
+    fetch(`${API}/admin/daily-limit?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_open: isOpen }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(isOpen ? "Orders reopened!" : "Orders closed early!");
+      fetchDailyLimit();
+    });
+  }
+
+  // ── Cookie flavor management ───────────────────────────────────────────────
+  function handleCookieField(f, v) { setCookieForm(p => ({ ...p, [f]: v })); }
+  function handleAddCookie(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/cookies?token=${token}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...cookieForm, price: parseFloat(cookieForm.price) || 0 }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setCookieForm(blankCookieForm); setShowAddCookieForm(false); fetchMenuCookies();
+    });
+  }
+  function startEditingCookie(cookie) {
+    setEditingCookie(cookie.id);
+    setCookieForm({ name: cookie.name, description: cookie.description,
+      price: String(cookie.price), allergens: cookie.allergens || "",
+      image: cookie.image || "", instock: cookie.instock });
+    setShowAddCookieForm(false);
+  }
+  function handleEditCookie(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/cookies/${editingCookie}?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...cookieForm, price: parseFloat(cookieForm.price) || 0 }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setEditingCookie(null); setCookieForm(blankCookieForm); fetchMenuCookies();
+    });
+  }
+  function handleDeleteCookie(id, name) {
+    if (deleteConfirmCookie === id) {
+      fetch(`${API}/admin/cookies/${id}?token=${token}`, { method: "DELETE" })
+        .then(r => r.json()).then(d => {
+          if (d.error) { setAdminMsg(d.error); return; }
+          showToast("Cookie deleted successfully"); setDeleteConfirmCookie(null);
+          setMenuCookies(p => p.filter(c => c.id !== id));
+        });
+    } else { setDeleteConfirmCookie(id); }
+  }
+
+  // ── Bundle management ──────────────────────────────────────────────────────
+  function handleBundleField(f, v) { setBundleForm(p => ({ ...p, [f]: v })); }
+  function handleAddBundle(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/bundles?token=${token}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bundleForm, quantity: parseInt(bundleForm.quantity) || 0,
+        price: parseFloat(bundleForm.price) || 0, savings: parseFloat(bundleForm.savings) || 0,
+        badge: bundleForm.badge || null }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setBundleForm(blankBundleForm); setShowAddBundleForm(false); fetchBundles();
+    });
+  }
+  function startEditingBundle(bundle) {
+    setEditingBundle(bundle.id);
+    setBundleForm({ name: bundle.name, quantity: String(bundle.quantity),
+      price: String(bundle.price), savings: String(bundle.savings),
+      description: bundle.description, isActive: bundle.isActive,
+      isSpecial: bundle.isSpecial, category: bundle.category, badge: bundle.badge || "" });
+    setShowAddBundleForm(false);
+  }
+  function handleEditBundle(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/bundles/${editingBundle}?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bundleForm, quantity: parseInt(bundleForm.quantity) || 0,
+        price: parseFloat(bundleForm.price) || 0, savings: parseFloat(bundleForm.savings) || 0,
+        badge: bundleForm.badge || null }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setEditingBundle(null); setBundleForm(blankBundleForm); fetchBundles();
+    });
+  }
+  function handleDeleteBundle(id) {
+    if (deleteConfirmBundle === id) {
+      fetch(`${API}/admin/bundles/${id}?token=${token}`, { method: "DELETE" })
+        .then(r => r.json()).then(d => {
+          if (d.error) { setAdminMsg(d.error); return; }
+          showToast("Bundle deleted"); setDeleteConfirmBundle(null);
+          setBundles(p => p.filter(b => b.id !== id));
+        });
+    } else { setDeleteConfirmBundle(id); }
+  }
+  function handleToggleBundleActive(bundle) {
+    fetch(`${API}/admin/bundles/${bundle.id}?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...bundle, isActive: !bundle.isActive, badge: bundle.badge }),
+    }).then(r => r.json()).then(d => { if (!d.error) { showToast(d.message); fetchBundles(); } });
+  }
+
+  // ── Shared form field renderers ────────────────────────────────────────────
+  function CookieFormFields() {
+    return (
+      <div className="form-grid">
+        <div className="field-wrapper"><label>Cookie Name</label>
+          <input type="text" placeholder="e.g. Brown Butter Toffee" value={cookieForm.name}
+            onChange={e => handleCookieField("name", e.target.value)} required /></div>
+        <div className="field-wrapper"><label>Price ($)</label>
+          <input type="number" step="0.01" placeholder="e.g. 3.50" value={cookieForm.price}
+            onChange={e => handleCookieField("price", e.target.value)} required /></div>
+        <div className="field-wrapper full-width"><label>Description</label>
+          <textarea placeholder="Describe the cookie..." value={cookieForm.description}
+            onChange={e => handleCookieField("description", e.target.value)} /></div>
+        <div className="field-wrapper"><label>Allergens</label>
+          <input type="text" placeholder="e.g. Gluten, Dairy, Nuts" value={cookieForm.allergens}
+            onChange={e => handleCookieField("allergens", e.target.value)} /></div>
+        <div className="field-wrapper"><label>Image URL</label>
+          <input type="text" placeholder="https://..." value={cookieForm.image}
+            onChange={e => handleCookieField("image", e.target.value)} /></div>
+        <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
+          <label style={{ marginBottom: 0 }}>In Stock</label>
+          <input type="checkbox" checked={cookieForm.instock}
+            onChange={e => handleCookieField("instock", e.target.checked)}
+            style={{ width: "auto", accentColor: "var(--gold)" }} />
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+            {cookieForm.instock ? "Available on the menu" : "Hidden from the menu"}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  function BundleFormFields() {
+    return (
+      <div className="form-grid">
+        <div className="field-wrapper"><label>Bundle Name</label>
+          <input type="text" placeholder="e.g. 8 Pack" value={bundleForm.name}
+            onChange={e => handleBundleField("name", e.target.value)} required /></div>
+        <div className="field-wrapper"><label>Category</label>
+          <select value={bundleForm.category} onChange={e => handleBundleField("category", e.target.value)}>
+            <option value="everyday">Everyday Box</option>
+            <option value="sampler">Sampler Box</option>
+            <option value="party">Party Pack</option>
+            <option value="custom">Custom Box</option>
+          </select></div>
+        <div className="field-wrapper"><label>Cookie Quantity</label>
+          <input type="number" placeholder="e.g. 8 (0 for custom)" value={bundleForm.quantity}
+            onChange={e => handleBundleField("quantity", e.target.value)} /></div>
+        <div className="field-wrapper"><label>Price ($)</label>
+          <input type="number" step="0.01" placeholder="e.g. 26.00" value={bundleForm.price}
+            onChange={e => handleBundleField("price", e.target.value)} required /></div>
+        <div className="field-wrapper"><label>Savings ($)</label>
+          <input type="number" step="0.01" placeholder="e.g. 2.00" value={bundleForm.savings}
+            onChange={e => handleBundleField("savings", e.target.value)} /></div>
+        <div className="field-wrapper"><label>Badge (optional)</label>
+          <input type="text" placeholder="e.g. Most Popular" value={bundleForm.badge}
+            onChange={e => handleBundleField("badge", e.target.value)} /></div>
+        <div className="field-wrapper full-width"><label>Description</label>
+          <textarea placeholder="Describe the bundle..." value={bundleForm.description}
+            onChange={e => handleBundleField("description", e.target.value)} /></div>
+        <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
+          <label style={{ marginBottom: 0 }}>Active</label>
+          <input type="checkbox" checked={bundleForm.isActive}
+            onChange={e => handleBundleField("isActive", e.target.checked)}
+            style={{ width: "auto", accentColor: "var(--gold)" }} />
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+            {bundleForm.isActive ? "Visible on the menu" : "Hidden from customers"}
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  // Helper: is this user account currently locked?
+  function isLocked(user) {
+    if (!user.locked_until) return false;
+    try {
+      const lockedUntil = new Date(user.locked_until);
+      return lockedUntil > new Date();
+    } catch { return false; }
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  return (
+    <main className="order-wrapper">
+      <h1>Admin Panel</h1>
+      <div className="order-form">
+
+
+        {/* ── Revenue Dashboard ──────────────────────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <h2 style={{ color: "var(--gold)", margin: 0 }}>Revenue Dashboard</h2>
+          <button className="refresh-btn" onClick={fetchStats}>
+            {statsLoading ? "Loading..." : "Refresh Stats"}
+          </button>
+        </div>
+        {statsLoading ? <p style={{ color: "var(--muted)", marginTop: "16px" }}>Loading stats...</p> :
+        stats ? (
+          <div className="admin-stats-grid" style={{ marginTop: "16px" }}>
+            {[
+              { label: "Total Revenue",   value: `$${stats.total_revenue.toFixed(2)}`,    sub: "All time" },
+              { label: "This Week",       value: `$${stats.week_revenue.toFixed(2)}`,      sub: "Revenue this week" },
+              { label: "Today",           value: `$${stats.today_revenue.toFixed(2)}`,     sub: "Revenue today" },
+              { label: "Total Orders",    value: stats.total_orders,                       sub: "All time orders" },
+              { label: "Most Popular",    value: stats.most_popular,                       sub: "Most ordered bundle" },
+              { label: "Average Order",   value: `$${stats.avg_order_value.toFixed(2)}`,   sub: "Average order value" },
+              { label: "Total Customers", value: stats.total_customers ?? 0,              sub: "Registered customers" },
+              { label: "New This Week",   value: stats.new_customers_this_week ?? 0,      sub: "New customers" },
+            ].map((s, i) => (
+              <div key={i} className="admin-stat-card">
+                <span className="stat-label">{s.label}</span>
+                <span className="stat-value" style={{ fontSize: typeof s.value === "string" && s.value.length > 8 ? "1rem" : undefined }}>{s.value}</span>
+                <span className="stat-sub">{s.sub}</span>
+              </div>
+            ))}
+          </div>
+        ) : <p style={{ color: "var(--muted)", marginTop: "16px" }}>Could not load stats.</p>}
+
+
+        {/* ── Daily Limit Management ──────────────────────────────────────────── */}
+        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>Daily Cookie Limit</h2>
+        {dailyLimit ? (
+          <div className="daily-limit-panel">
+            <div className="daily-limit-stats">
+              <div className="daily-stat">
+                <span className="daily-stat-label">Limit today</span>
+                <span className="daily-stat-value">{dailyLimit.total}</span>
+              </div>
+              <div className="daily-stat">
+                <span className="daily-stat-label">Ordered</span>
+                <span className="daily-stat-value">{dailyLimit.cookies_ordered}</span>
+              </div>
+              <div className="daily-stat">
+                <span className="daily-stat-label">Remaining</span>
+                <span className="daily-stat-value" style={{ color: dailyLimit.remaining <= 20 ? "#f97316" : "#22c55e" }}>
+                  {dailyLimit.remaining}
+                </span>
+              </div>
+              <div className="daily-stat">
+                <span className="daily-stat-label">Status</span>
+                <span className="daily-stat-value" style={{ fontSize: "0.9rem", color: dailyLimit.is_open ? "#22c55e" : "#e07060" }}>
+                  {dailyLimit.is_open ? "Open" : "Closed"}
+                </span>
+              </div>
+            </div>
+            <div className="daily-limit-controls">
+              <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "10px", marginBottom: 0 }}>
+                <label style={{ color: "var(--gold)", whiteSpace: "nowrap" }}>Set limit:</label>
+                <input type="number" min="1" value={limitInput}
+                  onChange={e => setLimitInput(e.target.value)} className="custom-qty-input"
+                  style={{ width: "90px" }} />
+                <button className="admin-action-btn" onClick={handleSetLimit}>Update</button>
+              </div>
+              <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+                <button className="admin-action-btn admin-delete-btn"
+                  onClick={() => handleToggleOrders(false)} disabled={!dailyLimit.is_open}
+                  style={{ opacity: dailyLimit.is_open ? 1 : 0.4 }}>
+                  Close Orders Early
+                </button>
+                <button className="admin-action-btn"
+                  onClick={() => handleToggleOrders(true)} disabled={dailyLimit.is_open}
+                  style={{ opacity: !dailyLimit.is_open ? 1 : 0.4 }}>
+                  Reopen Orders
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : <p style={{ color: "var(--muted)" }}>Loading daily limit...</p>}
+
+
+        {/* ── All Orders ─────────────────────────────────────────────────────── */}
+        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>All Orders</h2>
+        {orders.length === 0 ? <p>No orders yet!</p> : (
+          orders.map(order => (
+            <div key={order.id} className="cart-item admin-order-row">
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                {/* Order number prominently displayed */}
+                <span style={{ color: "var(--gold)", fontFamily: "var(--font-display)", fontWeight: 700 }}>
+                  {order.order_number || `#${order.id}`}
+                  {order.cancelled && <span style={{ color: "#e07060", marginLeft: "8px", fontSize: "0.75rem" }}>CANCELLED</span>}
+                  {order.is_gift && <span style={{ marginLeft: "8px", fontSize: "0.82rem" }}>🎁 Gift{order.gift_recipient ? ` for ${order.gift_recipient}` : ""}</span>}
+                </span>
+                {order.is_gift && order.gift_message && (
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic", display: "block", marginTop: "2px" }}>
+                    "{order.gift_message}"
+                  </span>
+                )}
+                <span style={{ color: "var(--cream)", fontWeight: 600 }}>
+                  {order.username} · {order.delivery || "pickup"}
+                  {order.pickup_time ? ` (${order.pickup_time})` : ""}
+                </span>
+                {order.items && order.items.length > 0 ? order.items.map((item, i) => (
+                  <span key={i} style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                    {item.bundle_name} · {item.flavor} · ${item.price.toFixed(2)}
+                  </span>
+                )) : (
+                  <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                    {order.cookie} × {order.quanity}
+                  </span>
+                )}
+              </div>
+              {!order.cancelled && (
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <StatusBadge status={order.status || "Pending"} />
+                  <select className="status-select" value={order.status || "Pending"}
+                    onChange={e => handleUpdateStatus(order.id, e.target.value)}>
+                    <option value="Pending">Pending</option>
+                    <option value="Baking">Baking</option>
+                    <option value="Ready">Ready</option>
+                    <option value="Delivered">Delivered</option>
+                  </select>
+                </div>
+              )}
+              {order.cancelled && <StatusBadge status="Cancelled" />}
+            </div>
+          ))
+        )}
+
+
+        {/* ── All Users ──────────────────────────────────────────────────────── */}
+        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>All Users</h2>
+        {users.length === 0 ? <p>No users yet!</p> : (
+          users.map((user, index) => (
+            <div key={index} className="cart-item">
+              <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                {user.username}
+                {/* Locked account badge */}
+                {isLocked(user) && (
+                  <span style={{ background: "rgba(224,112,96,0.15)", color: "#e07060",
+                    border: "1px solid rgba(224,112,96,0.4)", fontSize: "0.7rem",
+                    fontWeight: 700, padding: "2px 8px", borderRadius: "50px" }}>
+                    Locked
+                  </span>
+                )}
+              </span>
+              <span>{user.email}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                {user.isAdmin
+                  ? "👑 Admin"
+                  : "Customer"}
+                {/* Unlock button for locked accounts */}
+                {isLocked(user) && (
+                  <button className="admin-action-btn" style={{ padding: "4px 12px", fontSize: "0.78rem" }}
+                    onClick={() => handleUnlockUser(user.username)}>
+                    Unlock
+                  </button>
+                )}
+              </span>
+            </div>
+          ))
+        )}
+
+
+        {/* User Search */}
+        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>User Search</h2>
+        <div className="field-wrapper">
+          <input type="text" placeholder="Search by username, email or phone"
+            value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+          <button onClick={handleSearch}>Search</button>
+        </div>
+        {foundUser && !foundUser.error && (
+          <div className="cart-item">
+            <div>
+              <p>Username: {foundUser.username}</p>
+              <p>Email: {foundUser.email}</p>
+              <p>Phone: {foundUser.phonenumber}</p>
+              <p>Points: {foundUser.points}</p>
+              {isLocked(foundUser) && (
+                <p style={{ color: "#e07060" }}>Account is currently locked</p>
+              )}
+            </div>
+            <div className="field-wrapper">
+              <input type="password" placeholder="New password"
+                value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+              <button onClick={handleResetPassword}>Reset Password</button>
+              {isLocked(foundUser) && (
+                <button onClick={() => handleUnlockUser(foundUser.username)}
+                  style={{ marginTop: "6px" }}>Unlock Account</button>
+              )}
+            </div>
+          </div>
+        )}
+        {foundUser && foundUser.error && <p style={{ color: "red" }}>{foundUser.error}</p>}
+        {adminMsg && <p className="confirmation">{adminMsg}</p>}
+
+
+        {/* ── Cookie Flavor Management ────────────────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "36px" }}>
+          <h2 style={{ color: "var(--gold)" }}>Cookie Flavors</h2>
+          <button className="admin-action-btn"
+            onClick={() => { setShowAddCookieForm(p => !p); setEditingCookie(null); setCookieForm(blankCookieForm); }}>
+            {showAddCookieForm ? "Cancel" : "+ Add New Flavor"}
+          </button>
+        </div>
+        {showAddCookieForm && (
+          <div className="admin-cookie-panel">
+            <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Cookie Flavor</h3>
+            <form className="admin-cookie-form" onSubmit={handleAddCookie}>
+              <CookieFormFields />
+              <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                <button type="submit">Add to Menu</button>
+                <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                  onClick={() => { setShowAddCookieForm(false); setCookieForm(blankCookieForm); }}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {menuCookies.length === 0 ? <p>No cookie flavors yet!</p> : (
+          menuCookies.map(cookie => (
+            <div key={cookie.id}>
+              {editingCookie === cookie.id ? (
+                <div className="admin-cookie-panel">
+                  <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {cookie.name}</h3>
+                  <form className="admin-cookie-form" onSubmit={handleEditCookie}>
+                    <CookieFormFields />
+                    <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                      <button type="submit">Save Changes</button>
+                      <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                        onClick={() => { setEditingCookie(null); setCookieForm(blankCookieForm); }}>Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div className="cart-item admin-cookie-row">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                    <span style={{ color: "var(--cream)", fontWeight: 600 }}>{cookie.name}</span>
+                    <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                      ${cookie.price.toFixed(2)} · {cookie.instock ? "In Stock" : "Out of Stock"}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                    {/* Cookie of the Week feature button */}
+                    {cookie.is_featured ? (
+                      <span style={{ color: "var(--gold)", fontSize: "0.78rem" }}>⭐ Featured</span>
+                    ) : (
+                      <button className="admin-action-btn"
+                        style={{ fontSize: "0.78rem", padding: "4px 10px" }}
+                        onClick={() => handleFeatureCookie(cookie.id)}>
+                        Feature
+                      </button>
+                    )}
+                    <button className="admin-action-btn" onClick={() => startEditingCookie(cookie)}>Edit</button>
+                    <button className="admin-action-btn admin-delete-btn"
+                      onClick={() => handleDeleteCookie(cookie.id, cookie.name)}>
+                      {deleteConfirmCookie === cookie.id ? `Sure? Delete ${cookie.name}?` : "Delete"}
+                    </button>
+                  </div>
+                  {/* Tagline input for Cookie of the Week */}
+                  {!cookie.is_featured && (
+                    <input type="text" placeholder="Feature tagline (optional)"
+                      value={featureTaglines[cookie.id] || ""}
+                      onChange={e => setFeatureTaglines(prev => ({ ...prev, [cookie.id]: e.target.value }))}
+                      style={{ marginTop: "6px", width: "100%", fontSize: "0.82rem", background: "var(--surface-2)",
+                        border: "1px solid rgba(201,150,58,0.2)", borderRadius: "6px",
+                        padding: "4px 8px", color: "var(--cream)" }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+
+
+        {/* ── Bundle Catalogue ────────────────────────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "40px" }}>
+          <h2 style={{ color: "var(--gold)" }}>Bundle Catalogue</h2>
+          <button className="admin-action-btn"
+            onClick={() => { setShowAddBundleForm(p => !p); setEditingBundle(null); setBundleForm(blankBundleForm); }}>
+            {showAddBundleForm ? "Cancel" : "+ Add New Bundle"}
+          </button>
+        </div>
+        {showAddBundleForm && (
+          <div className="admin-cookie-panel">
+            <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Bundle</h3>
+            <form className="admin-cookie-form" onSubmit={handleAddBundle}>
+              <BundleFormFields />
+              <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                <button type="submit">Add Bundle</button>
+                <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                  onClick={() => { setShowAddBundleForm(false); setBundleForm(blankBundleForm); }}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {["everyday", "sampler", "party", "custom"].map(cat => {
+          const catBundles = bundles.filter(b => b.category === cat);
+          if (!catBundles.length) return null;
+          const labels = { everyday: "Everyday Boxes", sampler: "Sampler Boxes", party: "Party Packs", custom: "Custom Box" };
+          return (
+            <div key={cat}>
+              <p style={{ color: "var(--gold)", fontSize: "0.85rem", textTransform: "uppercase",
+                letterSpacing: "1px", marginTop: "20px", marginBottom: "8px" }}>{labels[cat]}</p>
+              {catBundles.map(bundle => (
+                <div key={bundle.id}>
+                  {editingBundle === bundle.id ? (
+                    <div className="admin-cookie-panel">
+                      <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {bundle.name}</h3>
+                      <form className="admin-cookie-form" onSubmit={handleEditBundle}>
+                        <BundleFormFields />
+                        <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                          <button type="submit">Save Changes</button>
+                          <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                            onClick={() => { setEditingBundle(null); setBundleForm(blankBundleForm); }}>Cancel</button>
+                        </div>
+                      </form>
+                    </div>
+                  ) : (
+                    <div className="cart-item admin-cookie-row">
+                      <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                        <span style={{ color: "var(--cream)", fontWeight: 600 }}>
+                          {bundle.name}
+                          {bundle.badge && (
+                            <span style={{ marginLeft: "8px", fontSize: "0.75rem",
+                              background: "rgba(201,150,58,0.2)", color: "var(--gold)",
+                              padding: "2px 10px", borderRadius: "50px" }}>{bundle.badge}</span>
+                          )}
+                        </span>
+                        <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                          ${bundle.price.toFixed(2)} ·
+                          {bundle.quantity > 0 ? ` ${bundle.quantity} cookies` : " Per cookie"} ·
+                          {bundle.isActive
+                            ? <span style={{ color: "#4caf70" }}> Active</span>
+                            : <span style={{ color: "var(--muted)" }}> Hidden</span>}
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <button className="admin-action-btn" onClick={() => handleToggleBundleActive(bundle)}>
+                          {bundle.isActive ? "Hide" : "Show"}
+                        </button>
+                        <button className="admin-action-btn" onClick={() => startEditingBundle(bundle)}>Edit</button>
+                        <button className="admin-action-btn admin-delete-btn" onClick={() => handleDeleteBundle(bundle.id)}>
+                          {deleteConfirmBundle === bundle.id ? `Sure? Delete ${bundle.name}?` : "Delete"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+
+        {/* ── Catering Inquiries ─────────────────────────────────────────────── */}
+        <h2 style={{ color: "var(--gold)", marginTop: "40px" }}>Catering Inquiries</h2>
+        {cateringLoading ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "12px" }}>
+            {[...Array(3)].map((_, i) => <Skeleton key={i} height="60px" />)}
+          </div>
+        ) : catering.length === 0 ? (
+          <p style={{ color: "var(--muted)" }}>No catering inquiries yet.</p>
+        ) : (
+          catering.map(inq => (
+            <div key={inq.id} className="cart-item admin-order-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", width: "100%", flexWrap: "wrap", gap: "8px" }}>
+                <div>
+                  <span style={{ color: "var(--cream)", fontWeight: 600 }}>{inq.name}</span>
+                  <span style={{ color: "var(--muted)", fontSize: "0.82rem", marginLeft: "10px" }}>
+                    {inq.event_type} · {inq.event_date} · {inq.guests} guests
+                  </span>
+                </div>
+                {/* Status badge + dropdown */}
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <span style={{ fontSize: "0.72rem", fontWeight: 700, padding: "3px 10px", borderRadius: "50px",
+                    background: inq.status === "Booked" ? "rgba(34,197,94,0.14)"
+                      : inq.status === "Contacted" ? "rgba(201,150,58,0.14)" : "rgba(107,114,128,0.14)",
+                    color: inq.status === "Booked" ? "#22c55e"
+                      : inq.status === "Contacted" ? "var(--gold)" : "var(--muted)",
+                    border: `1px solid ${inq.status === "Booked" ? "rgba(34,197,94,0.35)"
+                      : inq.status === "Contacted" ? "rgba(201,150,58,0.35)" : "rgba(107,114,128,0.35)"}`,
+                  }}>
+                    {inq.status}
+                  </span>
+                  <select className="status-select" value={inq.status}
+                    onChange={e => handleCateringStatus(inq.id, e.target.value)}>
+                    <option value="New">New</option>
+                    <option value="Contacted">Contacted</option>
+                    <option value="Booked">Booked</option>
+                  </select>
+                  <a href={`mailto:${inq.email}`} className="admin-action-btn" style={{ textDecoration: "none", padding: "6px 12px" }}>
+                    Email
+                  </a>
+                </div>
+              </div>
+              <div style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                📧 {inq.email} · 📱 {inq.phone}
+                {inq.cookies_needed > 0 && ` · ${inq.cookies_needed} cookies needed`}
+                {inq.flavors && ` · Flavors: ${inq.flavors}`}
+              </div>
+              {inq.special_requests && (
+                <div style={{ color: "var(--muted)", fontSize: "0.8rem", fontStyle: "italic" }}>
+                  "{inq.special_requests}"
+                </div>
+              )}
+            </div>
+          ))
+        )}
+
+        {/* ── Audit Log ──────────────────────────────────────────────────────
+            Read-only record of every significant admin action.
+            Cannot be deleted — this is intentional for security accountability.
+        ──────────────────────────────────────────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "40px", flexWrap: "wrap", gap: "10px" }}>
+          <h2 style={{ color: "var(--gold)", margin: 0 }}>Audit Log</h2>
+          <button className="admin-action-btn" onClick={exportAuditCSV}>
+            Export CSV
+          </button>
+        </div>
+
+        {/* ── Filter bar ── */}
+        <form className="audit-filter-bar" onSubmit={handleAuditFilter}>
+          <select className="status-select" value={auditFilter.action}
+            onChange={e => setAuditFilter(p => ({ ...p, action: e.target.value }))}>
+            <option value="">All actions</option>
+            {ACTION_TYPES.map(a => (
+              <option key={a} value={a}>{ACTION_LABELS[a] || a}</option>
+            ))}
+          </select>
+          <input type="text" placeholder="Admin username" className="audit-filter-input"
+            value={auditFilter.admin_username}
+            onChange={e => setAuditFilter(p => ({ ...p, admin_username: e.target.value }))} />
+          <input type="date" className="audit-filter-input" value={auditFilter.start_date}
+            onChange={e => setAuditFilter(p => ({ ...p, start_date: e.target.value }))} />
+          <input type="date" className="audit-filter-input" value={auditFilter.end_date}
+            onChange={e => setAuditFilter(p => ({ ...p, end_date: e.target.value }))} />
+          <button type="submit" className="admin-action-btn">Filter</button>
+          <button type="button" className="admin-action-btn"
+            onClick={() => { const f = { action: "", admin_username: "", start_date: "", end_date: "" }; setAuditFilter(f); setAuditPage(1); fetchAuditLogs(1, f); }}>
+            Clear
+          </button>
+        </form>
+
+        {/* ── Audit table ── */}
+        {auditLoading ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "12px" }}>
+            {[...Array(5)].map((_, i) => <Skeleton key={i} height="44px" />)}
+          </div>
+        ) : auditLogs.length === 0 ? (
+          <p style={{ color: "var(--muted)", marginTop: "12px" }}>No audit log entries found.</p>
+        ) : (
+          <div className="audit-table-wrapper">
+            <table className="audit-table">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Admin</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Old Value</th>
+                  <th>New Value</th>
+                  <th>IP Address</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.map(log => (
+                  <tr key={log.id}>
+                    <td title={log.timestamp} style={{ whiteSpace: "nowrap" }}>
+                      {timeAgoAudit(log.timestamp)}
+                    </td>
+                    <td style={{ color: "var(--gold)", fontWeight: 600 }}>{log.admin_username}</td>
+                    <td>
+                      <span className="audit-action-badge">
+                        {ACTION_LABELS[log.action] || log.action}
+                      </span>
+                    </td>
+                    <td>{log.target}</td>
+                    <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{log.old_value || ""}</td>
+                    <td style={{ color: "#4caf70", fontSize: "0.82rem" }}>{log.new_value || ""}</td>
+                    <td style={{ color: "var(--muted)", fontSize: "0.78rem", fontFamily: "monospace" }}>
+                      {log.ip_address}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* ── Pagination ── */}
+        {auditTotal > 20 && (
+          <div className="audit-pagination">
+            <button className="admin-action-btn" disabled={auditPage <= 1}
+              onClick={() => { const p = auditPage - 1; setAuditPage(p); fetchAuditLogs(p); }}>
+              Previous
+            </button>
+            <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
+              Page {auditPage} of {Math.ceil(auditTotal / 20)}
+              {" "}({auditTotal} entries)
+            </span>
+            <button className="admin-action-btn" disabled={auditPage >= Math.ceil(auditTotal / 20)}
+              onClick={() => { const p = auditPage + 1; setAuditPage(p); fetchAuditLogs(p); }}>
+              Next
+            </button>
+          </div>
+        )}
+
+      </div>
+    </main>
+  );
+}
+
+export default Admin;

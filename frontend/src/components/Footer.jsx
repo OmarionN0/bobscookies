@@ -1,0 +1,67 @@
+import { Link } from "react-router-dom";
+
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="footer-content">
+
+        {/* Brand */}
+        <div className="footer-brand">
+          <h3>Bob's Cookies 🍪</h3>
+          <p>Freshly baked. Made with love.</p>
+          <p>Starkville, MS</p>
+        </div>
+
+        {/* Legal Links */}
+        <div className="footer-links">
+          <h4>Legal</h4>
+          <Link to="/privacy">Privacy Policy</Link>
+          <Link to="/terms">Terms of Service</Link>
+          <Link to="/cookie-policy">Cookie Policy</Link>
+          <Link to="/refunds">Refund Policy</Link>
+        </div>
+
+        {/* Social Media Links */}
+        <div className="footer-links">
+          <h4>Follow Us</h4>
+          <a href="https://bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-link">
+            📸 Instagram
+          </a>
+          <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-link">
+            🎵 TikTok
+          </a>
+        </div>
+
+        {/* Services */}
+        <div className="footer-links">
+          <h4>Services</h4>
+          <Link to="/bundles">Order Bundles</Link>
+          <Link to="/build">Build Your Box</Link>
+          <Link to="/catering">Catering and Events</Link>
+        </div>
+
+        {/* Contact */}
+        <div className="footer-links">
+          <h4>Contact</h4>
+          <a href="mailto:bobscookies@gmail.com" className="social-link">
+            📧 bobscookies@gmail.com
+          </a>
+          <a href="tel:6625550100" className="social-link">
+            📱 (662) 555-0100
+          </a>
+          <span className="social-link" style={{ cursor: "default" }}>
+            📍 Starkville, MS
+          </span>
+        </div>
+
+      </div>
+
+      {/* Copyright */}
+      <div className="footer-bottom">
+        <p>© 2026 Bob's Cookies. All rights reserved.</p>
+      </div>
+    </footer>
+  );
+}
+
+export default Footer;

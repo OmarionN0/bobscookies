@@ -1,0 +1,362 @@
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean
+from sqlalchemy.orm import sessionmaker, declarative_base
+from datetime import datetime, timezone
+import os
+
+# Load DATABASE_URL from environment variables (.env file via python-dotenv).
+# Falls back to the default SQLite path if the variable is not set.
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass  # python-dotenv not installed — reads from actual environment variables
+
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./bobs_cookies.db")
+
+# Neon.tech (and some other PostgreSQL hosts) provide a URL that starts with
+# "postgres://" but SQLAlchemy requires "postgresql://". Fix it automatically.
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+# SQLite needs check_same_thread=False for FastAPI's async threading model.
+# PostgreSQL does not need (or accept) that argument.
+_connect_args = {} if "postgresql" in DATABASE_URL else {"check_same_thread": False}
+
+# creates the database engine
+engine = create_engine(DATABASE_URL, connect_args=_connect_args)
+
+# creates a session factory
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# base class for all our database models
+Base = declarative_base()
+
+# NOTE: SQLite will NOT auto-add new columns to existing tables.
+# If you add columns to a model, delete bobs_cookies.db and restart the server
+# to apply the new schema from scratch.
+
+# ── User Table ─────────────────────────────────────────────────────────────────
+class UserModel(Base):
+    __tablename__ = "users"
+    id            = Column(Integer, primary_key=True, index=True)
+    username      = Column(String, unique=True, index=True)
+    email         = Column(String, unique=True, index=True)
+    password      = Column(String)
+    phonenumber   = Column(String)
+    points        = Column(Integer, default=0)
+    isAdmin       = Column(Boolean, default=False)
+    # Birthday stored as "MM-DD" for the birthday club
+    birthday      = Column(String, nullable=True)
+    # Unique referral code auto-generated at registration
+    referral_code = Column(String, nullable=True, unique=True, index=True)
+    # ISO-format UTC timestamp set on account creation
+    created_at    = Column(String, nullable=True)
+
+    # ── Brute-force lockout ────────────────────────────────────────────────────
+    failed_login_attempts = Column(Integer, default=0)
+    # ISO-format UTC datetime; None means not locked
+    locked_until          = Column(String, nullable=True)
+
+    # ── Terms acceptance ───────────────────────────────────────────────────────
+    termsAccepted    = Column(Boolean, default=False)
+    marketingOptIn   = Column(Boolean, default=False)
+    # ISO timestamp of when terms were accepted
+    termsAcceptedAt  = Column(String, nullable=True)
+
+    # ── Session invalidation (Security Feature 4) ──────────────────────────────
+    # password_changed_at: tracks when the password was last changed.
+    # token_version: incremented every time the password changes.
+    # Any JWT that carries an older version number is rejected immediately,
+    # forcing the user to log in again. This invalidates stolen tokens after
+    # a password reset without needing a token blocklist.
+    password_changed_at = Column(String, nullable=True)
+    token_version       = Column(Integer, default=0)
+
+
+# ── Order Table ────────────────────────────────────────────────────────────────
+class OrderModel(Base):
+    __tablename__ = "orders"
+
+    id           = Column(Integer, primary_key=True, index=True)
+    name         = Column(String)
+    username     = Column(String)
+    email        = Column(String)
+    quanity      = Column(String)       # total cookie count across all bundles
+    instructions = Column(String)
+    cookie       = Column(String)       # summary label, e.g. "Bundle Order"
+    status       = Column(String, default="Pending")
+    delivery     = Column(String, nullable=True, default="pickup")
+    address      = Column(String, nullable=True)
+    pickup_time  = Column(String, nullable=True)
+
+    # ── Order number (sequential, format BC0001) ───────────────────────────────
+    order_number = Column(String, nullable=True, unique=True, index=True)
+
+    # ── Timestamps ────────────────────────────────────────────────────────────
+    # created_at is used for the 1-hour cancellation window
+    created_at   = Column(String, nullable=True,
+                          default=lambda: datetime.now(timezone.utc).isoformat())
+
+    # ── Cancellation ──────────────────────────────────────────────────────────
+    cancelled             = Column(Boolean, default=False)
+    cancelled_at          = Column(String, nullable=True)
+    cancellation_reason   = Column(String, nullable=True)
+
+    # ── Gift message ───────────────────────────────────────────────────────────
+    is_gift          = Column(Boolean, default=False)
+    gift_message     = Column(String, nullable=True)
+    gift_recipient   = Column(String, nullable=True)
+
+    # ── Stripe payment fields ──────────────────────────────────────────────────
+    # stripe_session_id: the Checkout Session ID returned by stripe.checkout.Session.create()
+    # stripe_payment_id: the PaymentIntent ID — only set once the webhook confirms payment
+    # payment_status:    "unpaid" (created) → "pending" (awaiting webhook) → "paid" (confirmed)
+    #
+    # IMPORTANT: payment_status is set to "paid" ONLY inside the webhook handler.
+    # The success URL can be faked by a customer, but webhooks come directly from
+    # Stripe's servers and are verified with a signature — so the webhook is the
+    # only trustworthy source of truth for payment confirmation.
+    stripe_session_id = Column(String, nullable=True)
+    stripe_payment_id = Column(String, nullable=True)
+    payment_status    = Column(String, default="unpaid")
+
+    # delivery_method / delivery_address mirror the existing delivery/address columns
+    # but are used specifically in the Stripe checkout flow response
+    delivery_method   = Column(String, nullable=True, default="pickup")
+    delivery_address  = Column(String, nullable=True)
+
+
+# ── Referral Table ─────────────────────────────────────────────────────────────
+class ReferralModel(Base):
+    __tablename__ = "referrals"
+    id                = Column(Integer, primary_key=True, index=True)
+    referrer_username = Column(String, index=True)
+    referred_username = Column(String, unique=True, index=True)
+
+
+# ── Cookie Flavor Table ────────────────────────────────────────────────────────
+class CookieModel(Base):
+    __tablename__ = "cookies"
+    id               = Column(Integer, primary_key=True, index=True)
+    name             = Column(String)
+    description      = Column(String)
+    price            = Column(Float)
+    instock          = Column(Boolean, default=True)
+    allergens        = Column(String)
+    image            = Column(String)
+    # Cookie of the Week — only one cookie should have is_featured=True at a time
+    is_featured      = Column(Boolean, default=False)
+    featured_tagline = Column(String, nullable=True)
+
+
+# ── Bundle System ──────────────────────────────────────────────────────────────
+class BundleModel(Base):
+    __tablename__ = "bundles"
+    id          = Column(Integer, primary_key=True, index=True)
+    name        = Column(String)
+    quantity    = Column(Integer)
+    price       = Column(Float)
+    savings     = Column(Float, default=0.0)
+    description = Column(String)
+    isActive    = Column(Boolean, default=True)
+    isSpecial   = Column(Boolean, default=False)
+    category    = Column(String)   # "everyday" | "sampler" | "party" | "custom"
+    badge       = Column(String, nullable=True)
+
+
+class OrderItemModel(Base):
+    __tablename__ = "order_items"
+    id          = Column(Integer, primary_key=True, index=True)
+    order_id    = Column(Integer, index=True)
+    cookie_name = Column(String)   # flavor(s) selected
+    bundle_name = Column(String)
+    quantity    = Column(Integer, default=1)
+    price       = Column(Float)
+    subtotal    = Column(Float)
+
+
+class SamplerFlavorModel(Base):
+    __tablename__ = "sampler_flavors"
+    id          = Column(Integer, primary_key=True, index=True)
+    bundle_id   = Column(Integer, index=True)
+    cookie_name = Column(String)
+    quantity    = Column(Integer, default=1)
+
+
+# ── Two-Factor Authentication Codes ───────────────────────────────────────────
+# Admin-only. One row per verification attempt.
+# Code is a 6-digit string. Expires after 10 minutes. Can only be used once.
+
+class TwoFactorCodeModel(Base):
+    __tablename__ = "two_factor_codes"
+    id         = Column(Integer, primary_key=True, index=True)
+    username   = Column(String, index=True)
+    code       = Column(String)           # 6-digit string e.g. "483921"
+    expires_at = Column(String)           # ISO-format UTC datetime string
+    used       = Column(Boolean, default=False)
+
+
+# ── Password Reset Tokens ──────────────────────────────────────────────────────
+class PasswordResetModel(Base):
+    __tablename__ = "password_resets"
+    id          = Column(Integer, primary_key=True, index=True)
+    email       = Column(String, index=True)
+    reset_token = Column(String, unique=True, index=True)
+    expires_at  = Column(String)
+    used        = Column(Boolean, default=False)
+
+
+# ── Daily Cookie Limit ─────────────────────────────────────────────────────────
+# One row per calendar day. Tracks how many cookies have been ordered and
+# whether orders are open. Resets automatically each day by creating a new row.
+
+class DailyLimitModel(Base):
+    __tablename__ = "daily_limits"
+    id              = Column(Integer, primary_key=True, index=True)
+    date            = Column(String, unique=True, index=True)  # "YYYY-MM-DD"
+    total_limit     = Column(Integer, default=100)
+    cookies_ordered = Column(Integer, default=0)
+    is_open         = Column(Boolean, default=True)
+
+
+# ── Notifications ──────────────────────────────────────────────────────────────
+# Created automatically when an admin updates an order's status.
+
+class NotificationModel(Base):
+    __tablename__ = "notifications"
+    id         = Column(Integer, primary_key=True, index=True)
+    username   = Column(String, index=True)
+    message    = Column(String)
+    read       = Column(Boolean, default=False)
+    created_at = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
+# ── Catering Inquiries ─────────────────────────────────────────────────────────
+class CateringInquiryModel(Base):
+    __tablename__ = "catering_inquiries"
+    id               = Column(Integer, primary_key=True, index=True)
+    name             = Column(String)
+    email            = Column(String)
+    phone            = Column(String)
+    event_type       = Column(String)
+    event_date       = Column(String)
+    guests           = Column(Integer)
+    cookies_needed   = Column(Integer)
+    flavors          = Column(String)        # comma-separated flavor names
+    special_requests = Column(String, nullable=True)
+    source           = Column(String, nullable=True)
+    created_at       = Column(String, nullable=True)
+    status           = Column(String, default="New")  # New | Contacted | Booked
+
+
+# ── Push Notification Subscriptions ───────────────────────────────────────────
+# One row per device per user. A user can have multiple devices.
+class PushSubscriptionModel(Base):
+    __tablename__ = "push_subscriptions"
+    id       = Column(Integer, primary_key=True, index=True)
+    username = Column(String, index=True)
+    endpoint = Column(String, unique=True, index=True)
+    p256dh   = Column(String)
+    auth     = Column(String)
+
+
+# ── Audit Log (Security Feature 5) ────────────────────────────────────────────
+# Immutable record of every significant admin action.
+# Rows are NEVER deleted — even admins cannot remove them.
+# This provides an accountability trail for security audits and investigations.
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+    id             = Column(Integer, primary_key=True, index=True)
+    admin_username = Column(String, index=True)
+    action         = Column(String, index=True)   # e.g. "password_reset", "cookie_deleted"
+    target         = Column(String)               # what was affected (username, order number, etc.)
+    old_value      = Column(String, nullable=True)
+    new_value      = Column(String, nullable=True)
+    ip_address     = Column(String, nullable=True)
+    timestamp      = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
+# ── Create all tables ──────────────────────────────────────────────────────────
+Base.metadata.create_all(bind=engine)
+
+
+# ── Order number generator ─────────────────────────────────────────────────────
+def generate_order_number(db):
+    """Returns the next sequential order number in BC#### format (e.g. BC0001)."""
+    last = db.query(OrderModel).filter(
+        OrderModel.order_number.isnot(None)
+    ).order_by(OrderModel.id.desc()).first()
+
+    if not last or not last.order_number:
+        return "BC0001"
+    try:
+        last_num = int(last.order_number[2:])
+        return f"BC{str(last_num + 1).zfill(4)}"
+    except (ValueError, IndexError):
+        return "BC0001"
+
+
+# ── Daily limit helper ─────────────────────────────────────────────────────────
+def get_today_limit(db):
+    """Gets or creates today's DailyLimitModel row."""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    record = db.query(DailyLimitModel).filter(DailyLimitModel.date == today).first()
+    if not record:
+        record = DailyLimitModel(
+            date=today, total_limit=100, cookies_ordered=0, is_open=True
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    return record
+
+
+# ── Bundle Seeding ─────────────────────────────────────────────────────────────
+def seed_bundles():
+    db = SessionLocal()
+    try:
+        if db.query(BundleModel).count() > 0:
+            return
+
+        bundles = [
+            BundleModel(name="4 Pack", quantity=4, price=14.00, savings=0.0,
+                description="4 cookies of your chosen flavor. Perfect for treating yourself.",
+                isActive=True, isSpecial=False, category="everyday", badge=None),
+            BundleModel(name="8 Pack", quantity=8, price=26.00, savings=2.0,
+                description="8 cookies of your chosen flavor. Save $2.00 when you double up.",
+                isActive=True, isSpecial=False, category="everyday", badge="Most Popular"),
+            BundleModel(name="12 Pack", quantity=12, price=36.00, savings=6.0,
+                description="12 cookies of your chosen flavor. Our best everyday value at $3.00 each.",
+                isActive=True, isSpecial=False, category="everyday", badge=None),
+            BundleModel(name="Mini Sampler", quantity=6, price=21.00, savings=0.0,
+                description="Bob's top 6 picks. A little taste of everything we love.",
+                isActive=True, isSpecial=False, category="sampler", badge=None),
+            BundleModel(name="Classic Sampler", quantity=12, price=38.00, savings=0.0,
+                description="One of every flavor in the shop. The full Bob's Cookies experience.",
+                isActive=True, isSpecial=False, category="sampler", badge="Staff Pick"),
+            BundleModel(name="Deluxe Sampler", quantity=24, price=72.00, savings=0.0,
+                description="Two of every flavor. For serious cookie enthusiasts.",
+                isActive=True, isSpecial=False, category="sampler", badge=None),
+            BundleModel(name="Small Party Pack", quantity=24, price=70.00, savings=0.0,
+                description="24 cookies. Serves 8 to 12 guests. You pick the flavors.",
+                isActive=True, isSpecial=False, category="party", badge=None),
+            BundleModel(name="Medium Party Pack", quantity=36, price=100.00, savings=0.0,
+                description="36 cookies. Serves 12 to 18 guests. You pick the flavors.",
+                isActive=True, isSpecial=False, category="party", badge=None),
+            BundleModel(name="Large Party Pack", quantity=48, price=130.00, savings=0.0,
+                description="48 cookies. Serves 16 to 24 guests. You pick the flavors.",
+                isActive=True, isSpecial=False, category="party", badge="Best Value"),
+            BundleModel(name="Custom Box", quantity=0, price=3.50, savings=0.0,
+                description="Build your own box. Pick your flavor and how many you want. Minimum 4 cookies at $3.50 each.",
+                isActive=True, isSpecial=False, category="custom", badge=None),
+        ]
+        for b in bundles:
+            db.add(b)
+        db.commit()
+        print("Bundles seeded successfully.")
+    finally:
+        db.close()
+
+
+seed_bundles()

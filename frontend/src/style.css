@@ -1,0 +1,5098 @@
+/* ─────────────────────────────────────────
+   CSS Variables — your brand's design tokens
+───────────────────────────────────────── */
+:root {
+    --bg:         #1a1008;        /* deep espresso background color*/
+    --surface:    #2a1c0e;        /* card background used for the cards*/
+    --surface-2:  #3a2614;        /* slightly lighter surface */
+    --gold:       #c9963a;        /* warm gold accent / the main accent color*/
+    --gold-light: #e8b86d;        /* hover gold - for hover states */
+    --cream:      #f5ead8;        /* warm text / for main text colors*/
+    --muted:      #9a8070;        /* secondary text */
+    --nav-bg:     #120c05;        /* near-black nav */
+    --radius:     14px;
+    --transition: 0.3s ease;
+  
+    /* Fonts */
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body:    'DM Sans', sans-serif;
+  }
+  
+  /* ─────────────────────────────────────────
+     Reset & Base
+  ───────────────────────────────────────── */
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  
+  body {
+    font-family: var(--font-body); /* sets default font for all text */
+    background-color: var(--bg); /* dark expresso page background*/
+    /* Subtle noise texture overlay for depth */
+    background-image:
+      radial-gradient(ellipse at 20% 50%, rgba(201,150,58,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(201,150,58,0.05) 0%, transparent 50%);
+    color: var(--cream); /*default color for all texts */
+    min-height: 100vh; /*page is always at least full screen height */
+  }
+  
+  /* ─────────────────────────────────────────
+     Navbar
+  ───────────────────────────────────────── */
+  .navibar {
+    display: flex; /*Lays children out in a horizontal row */
+    align-items: center; /*vertically centers logo + links */
+    justify-content: space-between; /*pushes logos to the Left, links to the right */
+    padding: 18px 40px;
+    background-color: var(--nav-bg);
+    /* Glowing gold bottom border */
+    border-bottom: 1px solid rgba(201, 150, 58, 0.3);
+    /* Frosted glass effect */
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  
+  .navi-left h2 {
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    color: var(--gold-light);
+    letter-spacing: 0.5px;
+  }
+  
+  /* Nav links */
+  .navi-links {
+    display: flex;
+    gap: 10px;
+  }
+  
+  .navi-links a {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.95rem;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 8px 18px;
+    border-radius: 50px;
+    letter-spacing: 0.5px;
+    transition: color var(--transition), background var(--transition);
+  }
+  
+  .navi-links a:hover {
+    color: var(--gold-light);
+    background: rgba(201, 150, 58, 0.1);
+    text-decoration: none;
+  }
+  
+  /* Override global <a> styles inside nav */
+  a {
+    text-decoration: none;
+  }
+
+
+  /* Profile icon nav-bar  */
+  .profile-dropdown
+  {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .dropdown-menu
+  {
+    padding: 8px 0;
+    top: 40px;
+    display: flex;
+    flex-direction: column;
+    left: 0;
+    position: absolute;
+    background: var(--surface-2);  
+    border: 1px solid rgba(201, 150, 58, 0.3);
+    border-radius: var(--radius);
+    min-width: 140;
+    z-index: 200;  
+}
+
+.dropdown-menu a
+{
+  display: block;
+  padding: 10px 20px;
+  color: var(--cream);
+  background: transparent;
+  font-size: 0.9rem;
+  transition: background 0.2s ease;
+  margin: 0;
+}
+
+.dropdown-menu a:hover
+{
+  background: rgba(201, 150, 58, 0.1);
+  color: var(--gold-light);
+}
+
+.dropdown-menu button
+{
+   display: block;
+  background: transparent;
+  border: none;
+  padding: 4px ;
+  width: 100%;
+  color: var(--cream);
+  font-size: 0.9rem;
+  transition: background 0.2s ease;
+  margin: 0;
+}
+
+.dropdown-menu button:hover
+
+{
+  background: rgba(201, 150, 58, 0.1);
+  color: var(--gold-light);
+}
+
+
+
+  
+  /* ─────────────────────────────────────────
+     Page headings
+  ───────────────────────────────────────── */
+  h1 {
+    font-family: var(--font-display);
+    font-size: 3rem;
+    color: var(--gold-light);
+    text-align: center;
+    /* Subtle glow under the heading */
+    text-shadow: 0 0 40px rgba(201, 150, 58, 0.3);
+    margin: 60px 0 10px;
+    letter-spacing: 1px;
+  }
+  
+  /* Decorative underline beneath h1 */
+  h1::after {
+    content: '';
+    display: block;
+    width: 60px;
+    height: 2px;
+    background: var(--gold);
+    margin: 12px auto 0;
+    border-radius: 2px;
+  }
+  
+  p {
+    font-family: var(--font-body);
+    font-size: 1rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  
+  /* ─────────────────────────────────────────
+     Menu Grid
+  ───────────────────────────────────────── */
+  .menu {
+    display: grid;
+    /* Responsive: fills row with cards min 260px wide */
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 28px;
+    max-width: 1200px;
+    margin: 50px auto;
+    padding: 0 40px 60px;
+  }
+  
+  /* ─────────────────────────────────────────
+     Cookie Card
+  ───────────────────────────────────────── */
+  .menu-item {
+    background: var(--surface);
+    border: 1px solid rgba(201, 150, 58, 0.15);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    /* Staggered fade-in animation */
+    transition: transform 0.3s ease, 
+                box-shadow 0.3s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  /* Glowing top edge on hover */
+  .menu-item::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0;
+    transition: opacity var(--transition);
+    box-shadow: inset
+    0 6px 0 #8a5a1a,
+    0 6px 0 #5a3a0a;
+
+  }
+  
+
+  
+  /* Cookie name */
+  .menu-item h2 {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--cream);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  
+  /* Description */
+  .menu-item p {
+    font-size: 0.9rem;
+    color: var(--muted);
+    text-align: left;
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  
+  /* Divider line between description and price */
+  .menu-item hr {
+    border: none;
+    border-top: 1px solid rgba(201, 150, 58, 0.15);
+    margin-bottom: 16px;
+  }
+  
+  /* Menu add item button */
+  .menu-item button {
+      background: var(--surface);
+    border: 1px solid rgba(201, 150, 58, 0.15);
+    border-radius: var(--radius);
+    padding: 10px;
+    color: green;
+    transition: all 0.5s ease;
+    justify-content: space-between;
+  }
+
+  .card-bottom
+  {
+    display: flex;
+    justify-content: space-between; /*pushes equally to the opposite side */
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+  }
+   .menu-item button:hover
+  {
+    
+    box-shadow:
+      0 4px 10px rgba(255, 169, 20, 0.7), /* deep drop shadow for depth/ changes the radius of which it glows*/
+      0 0 20px rgba(201, 150, 58, 0.1); /* faint gold glow around card*/
+    border-color: rgba(201, 150, 58, 0.4); /*brighter border on hover */
+
+  }
+
+  /* Price badge */
+  .price {
+    display: inline-block;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--gold);
+    background: rgba(201, 150, 58, 0.1);
+    padding: 4px 14px;
+    border-radius: 50px;
+    border: 1px solid rgba(201, 150, 58, 0.25);
+    text-align: left;
+  }
+
+  .card-wrapper {
+    animation: fadeUp 0.5s ease both;
+  }
+  .card-wrapper :nth-child(1) {animation-delay: 0.05s; }
+  .card-wrapper :nth-child(2) {animation-delay: 0.15s; }
+  .card-wrapper:nth-child(3) { animation-delay: 0.25s; }
+  .card-wrapper:nth-child(4) { animation-delay: 0.35s; }
+
+  
+  
+  /* ─────────────────────────────────────────
+     Card fade-up animation
+  ───────────────────────────────────────── */
+  @keyframes fadeUp {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  
+  /* Stagger each card's animation */
+  .menu-item:nth-child(1) { animation-delay: 0.05s; }
+  .menu-item:nth-child(2) { animation-delay: 0.15s; }
+  .menu-item:nth-child(3) { animation-delay: 0.25s; }
+  .menu-item:nth-child(4) { animation-delay: 0.35s; }
+  
+  /* ─────────────────────────────────────────
+     Hero Section (Home page)
+  ───────────────────────────────────────── */
+  .hero {
+    height: calc(100vh - 73px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column; /* stacks items vertically */
+    text-align: center; /* aligns text in the center */
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse at center, rgba(201,150,58,0.12) 0%, transparent 70%);
+  }
+  
+  .hero-overlay {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .hero-content {
+    text-align: center;
+    max-width: 700px;
+    padding: 20px;
+  }
+  
+  .hero-content h1 {
+    font-size: 4rem;
+    margin-bottom: 16px;
+  }
+  
+  .hero-content p {
+    font-size: 1.2rem;
+    margin-bottom: 32px;
+    color: var(--muted);
+  }
+/* This the styling for the Fan's Favorites display on the home page */
+  .favorites {
+    display: flex;
+    flex-direction: column; /* stacks items vertically */
+    align-items: center;
+    justify-content: center
+  }
+.favorites img 
+{
+  width: 500px;
+  border-radius: var(--radius);
+
+}
+
+.favorites h2
+{
+   font-family: var(--font-display);
+    font-size: 1.4rem;
+    color: var(--gold);
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.favorites p
+{
+   font-size: 0.9rem;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+  
+  
+  
+  /* ─────────────────────────────────────────
+     Order Page
+  ───────────────────────────────────────── */
+  .order-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: 40px 20px;
+  }
+
+  
+  
+  .order-form {
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0 auto;
+    align-content: center;
+    background-color: var(--surface);
+    border: 1px solid rgba(201, 150, 58, 0.2);
+    border-radius: var(--radius);
+    max-width: 820px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  }
+  
+  .order-form iframe {
+    width: 100%;
+    max-width: 100%;
+    height: 900px;
+    border: none;
+  }
+  
+  .order-section {
+    padding: 60px 0;
+  }
+
+  .order-form input
+  {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(201, 150, 58, 0.4);
+    padding: 12px 0;
+    color: var(--cream);
+    width: 100%;
+    outline: none;
+    margin-bottom: 0;
+
+  }
+
+  .order-form button
+  {
+    background: var(--surface);
+    border: 1px solid rgba(201, 150, 58, 0.15);
+    border-radius: var(--radius);
+    padding: 28px 24px;
+    color: var(--gold);
+    transition: all 0.5s ease;
+  }
+
+  .order-form button:hover
+  {
+    
+    box-shadow:
+      0 4px 10px rgba(255, 169, 20, 0.7), /* deep drop shadow for depth/ changes the radius of which it glows*/
+      0 0 20px rgba(201, 150, 58, 0.1); /* faint gold glow around card*/
+    border-color: rgba(201, 150, 58, 0.4); /*brighter border on hover */
+  }
+
+  .form-grid
+  {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  .field-wrapper
+  {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+  }
+
+  .full-width
+  {
+    grid-column: 1 / -1;
+  }
+  
+  .field-wrapper label 
+  {
+    color: var(--gold);
+    font-size: .85rem;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+
+  }
+
+  .order-form select 
+  {
+    background: var(--surface);
+    color: var(--cream);
+    border: none;
+    border-bottom: 1px solid rgba (201, 150, 58, 0.4);
+    padding: 12px 0;
+    width: 100%;
+    outline: none;
+  }
+
+  .order-form textarea
+  {
+      background: var(--surface);
+  color: var(--cream);
+  border: none;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.4);
+  padding: 12px 0;
+  width: 100%;
+  outline: none;
+  height: 100px;
+  resize: vertical;
+  }
+
+
+.order-form input:focus, .order-form select:focus, .order-form textarea:focus {
+  border-bottom: 2px solid var(--gold-light);
+  outline: none;
+}
+
+.confirmation 
+{
+  color: var(--gold);
+  text-align: center;
+  font-size: 1.1rem;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid rgba(201,150,58,0.3);
+  border-radius: var(--radius);
+
+}
+
+
+
+  
+  /* ─────────────────────────────────────────
+   Cart Page
+  ───────────────────────────────────────── */
+  .cart-item
+  {
+    border: 1px solid #3a2614;
+    display: flex;
+    flex-direction:row;
+    justify-content: space-between; /*starts at the beginning of the screen  */
+    align-items: center;
+    padding: 40px;
+    margin-bottom: 30px;
+  }
+
+  .cart-total
+  {
+    flex-direction: column;
+    font-family: var(--font-body);
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--gold);
+  }
+
+  .cart-page
+  {
+    max-width: 400px;
+    margin: 40px auto;
+    padding: 0 auto;
+  }
+
+  .cart-item button
+  {
+    background: var(--surface);
+    border: 1px solid rgba(201, 150, 58, 0.15);
+    border-radius: var(--radius);
+    padding: 10px;
+    color: red;
+    transition: all 0.5s ease;
+  }
+
+  .cart-item button:hover
+  {
+    
+    box-shadow:
+      0 4px 10px rgba(255, 169, 20, 0.7), /* deep drop shadow for depth/ changes the radius of which it glows*/
+      0 0 20px rgba(201, 150, 58, 0.1); /* faint gold glow around card*/
+    border-color: rgba(201, 150, 58, 0.4); /*brighter border on hover */
+
+  }
+
+  
+  /* ─────────────────────────────────────────
+   Register Page
+  ───────────────────────────────────────── */
+
+  .strength-bar {
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: 3px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.strength-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+  /* ─────────────────────────────────────────
+   Footer 
+  ───────────────────────────────────────── */
+.footer {
+  background-color: var(--nav-bg);
+  border-top: 1px solid rgba(201, 150, 58, 0.3);
+  padding: 40px 40px 20px;
+  margin-top: 60px;
+}
+
+.footer-content {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.footer-brand h3 {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 1.3rem;
+  margin-bottom: 8px;
+}
+
+.footer-brand p {
+  color: var(--muted);
+  text-align: left;
+  font-size: 0.9rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.footer-links h4 {
+  color: var(--gold);
+  font-size: 0.9rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.footer-links a {
+  color: var(--muted);
+  font-size: 0.9rem;
+  transition: color var(--transition);
+}
+
+.footer-links a:hover {
+  color: var(--gold-light);
+}
+
+.footer-bottom {
+  text-align: center;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(201, 150, 58, 0.15);
+}
+
+.footer-bottom p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+  /* ─────────────────────────────────────────
+   Card Flip Effect 
+  ───────────────────────────────────────── */
+.card-wrapper {
+  perspective: 1000px;
+  cursor: pointer;
+  height: 300px;
+}
+
+.card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.6s ease;
+  transform-style: preserve-3d;
+}
+
+.card-inner.flipped {
+  transform: rotateY(180deg);
+}
+
+.card-front, .card-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  border: 2px solid rgba(201, 150, 58, 0.15);
+  padding: 20px;
+} 
+
+.card-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.card-front img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+
+.card-back {
+  transform: rotateY(180deg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px 24px;
+}
+
+.card-wrapper:hover .card-front,
+.card-wrapper:hover .card-back {
+  box-shadow: 0 0 25px rgba(201, 150, 58, 0.3);
+  border-color: rgba(201, 150, 58, 0.4);
+}
+
+/* ─────────────────────────────────────────
+   Toast Notifications
+   — small popup that appears bottom right
+   — fades out automatically after 3 seconds
+───────────────────────────────────────── */
+.toast {
+  position: fixed;        /* stays in corner even when scrolling */
+  bottom: 30px;           /* distance from bottom of screen */
+  right: 30px;            /* distance from right of screen */
+  background: var(--surface-2);   /* dark card background */
+  border: 1px solid rgba(201, 150, 58, 0.4);  /* gold border */
+  border-radius: var(--radius);   /* rounded corners */
+  padding: 16px 24px;     /* space inside the toast */
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);  /* drop shadow for depth */
+  z-index: 999;           /* appears above everything else */
+  /* slides in from right, then fades out at 2.7s */
+  animation: slideIn 0.3s ease, fadeOut 0.3s ease 2.7s forwards;
+}
+
+.toast p {
+  color: var(--gold-light);   /* gold text color */
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+/* slides in from the right */
+@keyframes slideIn {
+  from { transform: translateX(100px); opacity: 0; }
+  to   { transform: translateX(0);     opacity: 1; }
+}
+
+/* fades out smoothly */
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+/* ─────────────────────────────────────────
+   Loading Spinner
+───────────────────────────────────────── */
+.spinner-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px;
+  gap: 16px;
+}
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid rgba(201, 150, 58, 0.2);  /* faint gold ring */
+  border-top-color: var(--gold);               /* bright gold top */
+  border-radius: 50%;                          /* makes it a circle */
+  animation: spin 0.8s linear infinite;        /* spins forever */
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ─────────────────────────────────────────
+   Light Mode Overrides
+   — applied when <body> has class "light-mode"
+   — warm cream/beige palette, dark text
+───────────────────────────────────────── */
+body.light-mode {
+  --bg:         #fdf6ec;
+  --surface:    #f0e4d0;
+  --surface-2:  #e8d5b8;
+  --gold:       #8a5a1a;       /* darker gold so it reads on cream */
+  --gold-light: #a06820;
+  --cream:      #2a1c0e;       /* dark espresso text on light bg */
+  --muted:      #6a4a30;
+  --nav-bg:     #f5e6cc;
+}
+
+/* Re-declare background gradients for light mode */
+body.light-mode {
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(138,90,26,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(138,90,26,0.05) 0%, transparent 50%);
+}
+
+/* ─────────────────────────────────────────
+   Theme Toggle Button (Navbar)
+───────────────────────────────────────── */
+.theme-toggle {
+  background: transparent;
+  border: 1px solid rgba(201, 150, 58, 0.35);
+  border-radius: 50px;
+  padding: 5px 12px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all var(--transition);
+  color: var(--gold);
+  line-height: 1;
+}
+
+.theme-toggle:hover {
+  background: rgba(201, 150, 58, 0.12);
+  border-color: var(--gold);
+}
+
+/* ─────────────────────────────────────────
+   Animated Cookie Emoji (Navbar logo)
+───────────────────────────────────────── */
+.cookie-bounce {
+  display: inline-block;
+  animation: cookieBounce 2.4s ease-in-out infinite;
+}
+
+@keyframes cookieBounce {
+  0%,  100% { transform: translateY(0)    rotate(0deg);   }
+  30%        { transform: translateY(-7px) rotate(-12deg); }
+  60%        { transform: translateY(-3px) rotate(6deg);   }
+  80%        { transform: translateY(-1px) rotate(-3deg);  }
+}
+
+/* ─────────────────────────────────────────
+   Cookie Crumb Cursor Trail
+   — tiny 🍪 particles that follow the mouse
+   — positioned via JS, removed after animation
+───────────────────────────────────────── */
+.cookie-crumb {
+  position: fixed;
+  pointer-events: none;        /* never blocks clicks */
+  font-size: 0.9rem;
+  z-index: 9999;
+  transform: translate(-50%, -50%);  /* center on cursor */
+  animation: crumbFade 0.75s ease forwards;
+  user-select: none;
+}
+
+@keyframes crumbFade {
+  0%   { opacity: 0.9; transform: translate(-50%, -50%) scale(1);   }
+  100% { opacity: 0;   transform: translate(-50%, -70%) scale(0.4); }
+}
+
+/* ─────────────────────────────────────────
+   Order Confirmation Page
+───────────────────────────────────────── */
+.order-confirmation {
+  max-width: 600px;
+  margin: 60px auto;
+  padding: 40px;
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+
+.order-confirmation h2 {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 2rem;
+  margin-bottom: 8px;
+}
+
+/* Big success icon at the top */
+.confirm-icon {
+  font-size: 4rem;
+  display: block;
+  margin-bottom: 16px;
+}
+
+/* Summary card */
+.confirm-summary {
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin: 24px 0;
+  text-align: left;
+}
+
+.confirm-summary h3 {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  margin-bottom: 14px;
+  letter-spacing: 0.5px;
+}
+
+/* Each line in the summary (label : value) */
+.confirm-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.1);
+  color: var(--cream);
+  font-size: 0.95rem;
+}
+
+/* Last row (total) — bolder, gold */
+.confirm-row:last-child {
+  border-bottom: none;
+  font-weight: 700;
+  color: var(--gold-light);
+  margin-top: 4px;
+}
+
+/* Estimated time banner */
+.confirm-eta {
+  background: rgba(201, 150, 58, 0.1);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  padding: 14px 20px;
+  margin: 16px 0;
+  color: var(--gold-light);
+  font-size: 1rem;
+}
+
+/* Contact / help text below */
+.confirm-contact {
+  color: var(--muted);
+  font-size: 0.9rem;
+  margin-top: 16px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+/* "Place Another Order" button */
+.confirm-back-btn {
+  margin-top: 28px;
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  padding: 12px 32px;
+  color: var(--gold);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.confirm-back-btn:hover {
+  background: rgba(201, 150, 58, 0.1);
+  box-shadow: 0 4px 15px rgba(201, 150, 58, 0.3);
+  border-color: var(--gold);
+}
+
+/* ─────────────────────────────────────────
+   Cookie of the Month Section (Home Page)
+───────────────────────────────────────── */
+.cotm-section {
+  max-width: 680px;
+  margin: 60px auto;
+  padding: 0 20px;
+}
+
+.cotm-card {
+  background: var(--surface);
+  /* Double gold border + outer glow to make it pop above regular cards */
+  border: 2px solid var(--gold);
+  border-radius: var(--radius);
+  padding: 40px 36px 32px;
+  position: relative;
+  box-shadow:
+    0 0 30px rgba(201, 150, 58, 0.25),
+    0 0 70px rgba(201, 150, 58, 0.1);
+}
+
+/* "Cookie of the Month" label that floats above the top border */
+.cotm-badge {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 4px 22px;
+  border-radius: 50px;
+  white-space: nowrap;
+}
+
+.cotm-card h2 {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 2rem;
+  text-align: center;
+  margin-bottom: 10px;
+  margin-top: 0;
+}
+
+.cotm-description {
+  color: var(--muted);
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.75;
+  margin-bottom: 20px;
+}
+
+/* Price row: big sale price + smaller crossed-out regular price */
+.cotm-pricing {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 14px;
+  margin: 16px 0 24px;
+}
+
+.cotm-price-special {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.cotm-price-regular {
+  font-size: 1.1rem;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Countdown row: four boxes for days / hours / minutes / seconds */
+.cotm-countdown {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  margin: 0 0 24px;
+}
+
+.countdown-unit {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  text-align: center;
+  min-width: 62px;
+}
+
+.countdown-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--gold-light);
+  display: block;
+  line-height: 1;
+}
+
+.countdown-label {
+  font-size: 0.65rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 4px;
+  display: block;
+}
+
+/* ─────────────────────────────────────────
+   Fan Favorites — rotating image and dots
+───────────────────────────────────────── */
+
+/* Cookie photo inside the card */
+.fan-fav-img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 2px);
+  margin-bottom: 20px;
+}
+
+/* Row of clickable dot indicators below the description */
+.fan-fav-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 20px;
+}
+
+/* Individual dot — small circle */
+.fan-fav-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(201, 150, 58, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: background var(--transition), transform var(--transition);
+}
+
+/* Active dot is filled gold and slightly larger */
+.fan-fav-dot.dot-active {
+  background: var(--gold);
+  transform: scale(1.3);
+}
+
+/* "Order Now" button — gold fill so it stands out */
+.cotm-order-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: var(--gold);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 14px 32px;
+  border-radius: var(--radius);
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: all var(--transition);
+}
+
+.cotm-order-btn:hover {
+  background: var(--gold-light);
+  box-shadow: 0 6px 22px rgba(201, 150, 58, 0.45);
+  color: var(--bg);
+}
+
+/* ─────────────────────────────────────────
+   Social Share Buttons (Order Confirmation)
+───────────────────────────────────────── */
+.share-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(201, 150, 58, 0.15);
+}
+
+.share-section h3 {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  margin-bottom: 14px;
+  letter-spacing: 0.5px;
+}
+
+.share-buttons {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Base style shared by all share buttons */
+.share-btn {
+  padding: 9px 18px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  background: var(--surface-2);
+}
+
+/* Twitter / X uses their signature blue */
+.share-btn-twitter {
+  border-color: #1DA1F2;
+  color: #1DA1F2;
+}
+.share-btn-twitter:hover {
+  background: rgba(29, 161, 242, 0.12);
+  box-shadow: 0 0 14px rgba(29, 161, 242, 0.3);
+}
+
+/* Facebook uses their signature blue */
+.share-btn-facebook {
+  border-color: #1877F2;
+  color: #1877F2;
+}
+.share-btn-facebook:hover {
+  background: rgba(24, 119, 242, 0.12);
+  box-shadow: 0 0 14px rgba(24, 119, 242, 0.3);
+}
+
+/* Copy Link uses site gold */
+.share-btn-copy {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.share-btn-copy:hover {
+  background: rgba(201, 150, 58, 0.12);
+  box-shadow: 0 0 14px rgba(201, 150, 58, 0.3);
+}
+
+/* ─────────────────────────────────────────
+   Birthday Banner (Profile Page)
+───────────────────────────────────────── */
+.birthday-banner {
+  background: linear-gradient(135deg, rgba(201,150,58,0.14), rgba(232,184,109,0.08));
+  border: 1px solid rgba(201, 150, 58, 0.5);
+  border-radius: var(--radius);
+  padding: 16px 24px;
+  margin-bottom: 20px;
+  text-align: center;
+  /* Subtle pulse so it catches the eye */
+  animation: birthdayPulse 2.2s ease-in-out infinite;
+}
+
+.birthday-banner p {
+  color: var(--gold-light);
+  font-size: 1.1rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+@keyframes birthdayPulse {
+  0%, 100% { box-shadow: 0 0 10px rgba(201, 150, 58, 0.15); }
+  50%       { box-shadow: 0 0 28px rgba(201, 150, 58, 0.42); }
+}
+
+/* ─────────────────────────────────────────
+   Referral Code Box (Profile Page)
+───────────────────────────────────────── */
+.referral-box {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.25);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin: 20px 0;
+  text-align: center;
+}
+
+.referral-box h3 {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+/* Monospace display so the code reads cleanly */
+.referral-code-display {
+  font-family: 'Courier New', monospace;
+  font-size: 1.4rem;
+  color: var(--gold-light);
+  letter-spacing: 4px;
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  padding: 10px 22px;
+  border-radius: 8px;
+  display: inline-block;
+  margin: 8px 0;
+}
+
+/* Small copy button below the code */
+.copy-btn {
+  display: inline-block;
+  margin-top: 10px;
+  background: transparent;
+  border: 1px solid rgba(201, 150, 58, 0.4);
+  border-radius: 50px;
+  padding: 7px 22px;
+  color: var(--gold);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.copy-btn:hover {
+  background: rgba(201, 150, 58, 0.1);
+  border-color: var(--gold);
+}
+
+/* Referral code input inside the Order form */
+.referral-input-section {
+  margin-top: 8px;
+}
+
+.referral-input-section p {
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: left;
+  margin-bottom: 4px;
+}
+
+/* ─────────────────────────────────────────
+   Floating Cookie Background Animation
+   — 5 tiny cookie emojis drift upward very
+     slowly behind all page content.
+   — Kept deliberately invisible: low opacity,
+     small size, long durations. They should
+     feel like ambient texture on the dark
+     espresso background, not a feature.
+───────────────────────────────────────── */
+
+/* Fixed wrapper sits behind everything, covers full viewport, no pointer events */
+.floating-cookies-wrapper {
+  position: fixed;
+  inset: 0;                     /* top/right/bottom/left all 0 */
+  pointer-events: none;         /* never intercepts clicks or hovers */
+  overflow: hidden;
+  z-index: 0;                   /* behind page content (pages are z-index auto / 1+) */
+}
+
+/* Individual floating cookie */
+.floating-cookie {
+  position: absolute;
+  bottom: -30px;                /* start just below the visible area */
+  opacity: 0.08;                /* barely visible — blends into dark bg */
+  animation: floatUp linear infinite;
+  /* size and timing are set inline per cookie for variety */
+  user-select: none;
+  filter: grayscale(40%);       /* desaturate slightly so it matches the brown palette */
+}
+
+/* Floats straight up with a very gentle horizontal sway */
+@keyframes floatUp {
+  0% {
+    transform: translateY(0)    translateX(0px);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.08;              /* fade in gently at start */
+  }
+  50% {
+    transform: translateY(-50vh) translateX(8px);
+  }
+  90% {
+    opacity: 0.08;
+  }
+  100% {
+    transform: translateY(-105vh) translateX(-4px);
+    opacity: 0;                 /* fade out at the top */
+  }
+}
+
+/* ─────────────────────────────────────────
+   Social Media Links (Footer)
+───────────────────────────────────────── */
+.social-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ─────────────────────────────────────────
+   Menu Page — Section Layout
+───────────────────────────────────────── */
+
+/* Wrapper for each of the two menu sections */
+.menu-section {
+  padding: 0 40px 60px;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Section heading (Cookie Flavors / Bundle category names) */
+.menu-section-heading {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  color: var(--gold-light);
+  text-align: center;
+  margin: 40px 0 6px;
+}
+
+/* Subtitle under each section heading */
+.menu-section-subtext {
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.95rem;
+  margin-bottom: 24px;
+}
+
+/* Search bar wrapper */
+.menu-search-wrapper {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+/* Flavor search input */
+.menu-search-input {
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 50px;
+  padding: 10px 24px;
+  color: var(--cream);
+  width: 100%;
+  max-width: 420px;
+  outline: none;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  transition: border-color var(--transition);
+}
+
+.menu-search-input:focus {
+  border-color: var(--gold);
+}
+
+/* Gold divider between the two menu sections */
+.menu-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 40px;
+  margin: 20px auto 0;
+  max-width: 1200px;
+}
+
+.menu-section-divider::before,
+.menu-section-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(201, 150, 58, 0.4), transparent);
+}
+
+/* "Choose Your Bundle" label centered in the divider */
+.divider-label {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: var(--gold);
+  white-space: nowrap;
+  letter-spacing: 0.5px;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Section — Category Groups
+───────────────────────────────────────── */
+
+/* Container for one category group (Everyday / Sampler / Party / Custom) */
+.bundle-category {
+  margin-bottom: 52px;
+}
+
+/* Category sub-heading */
+.bundle-category-heading {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--cream);
+  text-align: center;
+  margin: 0 0 6px;
+}
+
+/* Category subtitle */
+.bundle-category-subtext {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+/* Responsive grid for bundle cards */
+.bundle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+/* Single-card layout for the Custom Box */
+.bundle-grid-single {
+  grid-template-columns: minmax(280px, 480px);
+  justify-content: center;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card
+───────────────────────────────────────── */
+
+.bundle-card {
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding: 28px 24px 24px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+/* Gold glow on hover */
+.bundle-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 25px rgba(201, 150, 58, 0.2),
+    0 8px 30px rgba(0, 0, 0, 0.3);
+}
+
+/* Featured cards (those with a badge) get a brighter gold border */
+.bundle-card-featured {
+  border-color: var(--gold);
+  box-shadow: 0 0 18px rgba(201, 150, 58, 0.15);
+}
+
+/* ─────────────────────────────────────────
+   Bundle Badge (Most Popular / Best Value / Staff Pick)
+───────────────────────────────────────── */
+
+/* Floats above the card's top border */
+.bundle-badge {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  padding: 4px 18px;
+  border-radius: 50px;
+  white-space: nowrap;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Header, Price, Description
+───────────────────────────────────────── */
+
+.bundle-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.bundle-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: var(--cream);
+  margin: 0;
+}
+
+/* "8 cookies" or "Min. 4 cookies" label */
+.bundle-cookie-count {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-top: 4px;
+}
+
+/* Row that holds the main price and the savings badge */
+.bundle-price-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Main price figure */
+.bundle-price {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--gold);
+  line-height: 1;
+}
+
+/* Green pill showing how much is saved vs. buying individually.
+   Green makes it visually distinct from the gold special badges. */
+.bundle-savings-badge {
+  background: rgba(52, 168, 83, 0.14);
+  border: 1px solid rgba(52, 168, 83, 0.4);
+  color: #4caf70;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: 50px;
+}
+
+.bundle-description {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.65;
+  text-align: left;
+  margin: 0;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Flavor Selectors
+───────────────────────────────────────── */
+
+/* Wrapper for all flavor-selection UI */
+.bundle-flavor-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(201, 150, 58, 0.1);
+  padding-top: 14px;
+}
+
+/* Label above flavor controls */
+.bundle-flavor-label {
+  font-size: 0.8rem;
+  color: var(--gold);
+  font-weight: 500;
+  letter-spacing: 0.4px;
+  margin: 0;
+  text-align: left;
+}
+
+/* Dropdown for single-flavor selection */
+.bundle-flavor-select {
+  background: var(--surface-2);
+  color: var(--cream);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color var(--transition);
+  width: 100%;
+}
+
+.bundle-flavor-select:focus {
+  border-color: var(--gold);
+}
+
+/* Grid of checkboxes for party pack flavor selection */
+.flavor-checkbox-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+}
+
+/* Individual checkbox + label */
+.flavor-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--cream);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.flavor-checkbox-label input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* Tags showing preset sampler flavors (read-only) */
+.sampler-flavor-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sampler-flavor-tag {
+  background: rgba(201, 150, 58, 0.1);
+  border: 1px solid rgba(201, 150, 58, 0.25);
+  color: var(--cream);
+  font-size: 0.78rem;
+  padding: 3px 10px;
+  border-radius: 50px;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Custom Box Inputs
+───────────────────────────────────────── */
+
+/* Row that holds the qty input and live price */
+.custom-qty-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.custom-qty-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Narrow number input for cookie quantity */
+.custom-qty-input {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--cream);
+  width: 90px;
+  font-size: 1rem;
+  outline: none;
+  transition: border-color var(--transition);
+}
+
+.custom-qty-input:focus {
+  border-color: var(--gold);
+}
+
+/* Dynamic price that updates as quantity changes */
+.custom-price-live {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Error Message and Add Button
+───────────────────────────────────────── */
+
+/* Validation error shown when flavor is not selected */
+.bundle-error {
+  color: #e07060;
+  font-size: 0.85rem;
+  text-align: left;
+  margin: 0;
+}
+
+/* Full-width gold Add to Cart button at the bottom of each bundle card */
+.bundle-add-btn {
+  margin-top: auto;      /* pushes to the bottom of the flex column */
+  width: 100%;
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  padding: 13px 20px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.bundle-add-btn:hover {
+  background: var(--gold-light);
+  box-shadow: 0 6px 20px rgba(201, 150, 58, 0.4);
+}
+
+/* ─────────────────────────────────────────
+   Cart Page — Bundle Items
+───────────────────────────────────────── */
+
+/* Cart row for a bundle item */
+.bundle-cart-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+/* Left section: name, meta, flavor, savings */
+.bundle-cart-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+/* Bundle name in cart */
+.bundle-cart-name {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--cream);
+  font-weight: 600;
+}
+
+/* "Everyday Box • 4 cookies" */
+.bundle-cart-meta {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+/* Flavor line */
+.bundle-cart-flavor {
+  font-size: 0.85rem;
+  color: var(--cream);
+}
+
+/* Per-item savings */
+.bundle-cart-savings {
+  font-size: 0.8rem;
+  color: #4caf70;
+  font-weight: 500;
+}
+
+/* Right section: price and remove */
+.bundle-cart-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Price in cart row */
+.bundle-cart-price {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* Remove button */
+.cart-remove-btn {
+  background: transparent;
+  border: 1px solid rgba(220, 80, 60, 0.4);
+  border-radius: 50px;
+  padding: 4px 14px;
+  color: #e07060;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.cart-remove-btn:hover {
+  background: rgba(220, 80, 60, 0.1);
+  border-color: #e07060;
+}
+
+/* Summary box below cart items */
+.cart-summary {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin: 24px 0;
+  max-width: 400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.cart-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  color: var(--cream);
+  font-size: 0.95rem;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.08);
+}
+
+.cart-summary-row:last-child {
+  border-bottom: none;
+}
+
+/* Total amount — bigger and gold */
+.cart-total-amount {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+/* Green savings celebration banner */
+.cart-savings-banner {
+  text-align: center;
+  color: #4caf70;
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-top: 14px;
+  padding: 10px 16px;
+  background: rgba(52, 168, 83, 0.1);
+  border: 1px solid rgba(52, 168, 83, 0.25);
+  border-radius: var(--radius);
+}
+
+/* Minimum order warning */
+.cart-minimum-warning {
+  background: rgba(201, 150, 58, 0.08);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  padding: 16px 24px;
+  text-align: center;
+  margin-top: 16px;
+}
+
+.cart-minimum-warning p {
+  color: var(--gold-light);
+  font-size: 0.95rem;
+}
+
+/* Proceed to Order button */
+.proceed-btn {
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px 40px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 20px;
+  transition: all var(--transition);
+}
+
+.proceed-btn:hover {
+  background: var(--gold-light);
+  box-shadow: 0 6px 22px rgba(201, 150, 58, 0.4);
+}
+
+/* ─────────────────────────────────────────
+   Order Page — Bundle Summary
+───────────────────────────────────────── */
+
+/* Read-only bundle summary section at the top of the order form */
+.order-bundle-summary {
+  margin-bottom: 32px;
+}
+
+/* Each bundle row in the order summary */
+.order-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+/* Total and savings lines */
+.order-totals {
+  background: var(--surface-2);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-top: 16px;
+}
+
+.order-total-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cream);
+  font-size: 0.95rem;
+  padding: 5px 0;
+}
+
+/* Grand total row */
+.order-total-final {
+  font-weight: 700;
+  color: var(--gold-light);
+  font-size: 1.05rem;
+  border-top: 1px solid rgba(201, 150, 58, 0.2);
+  margin-top: 8px;
+  padding-top: 10px;
+}
+
+/* Savings line below the total */
+.order-savings-line {
+  text-align: right;
+  color: #4caf70;
+  font-size: 0.88rem;
+  font-weight: 500;
+  margin-top: 6px;
+}
+
+/* ─────────────────────────────────────────
+   Admin Panel — Revenue Dashboard Cards
+───────────────────────────────────────── */
+
+/* Grid that holds the stat cards — wraps to 2 or 3 columns naturally */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 16px 0 8px;
+}
+
+/* Individual stat card — dark surface with gold border */
+.admin-stat-card {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--gold-light);
+  line-height: 1;
+}
+
+/* Small descriptive text below the stat number */
+.stat-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ─────────────────────────────────────────
+   Admin Panel — Order Status Badges
+───────────────────────────────────────── */
+
+/* Row layout for each order line */
+.admin-order-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Base badge style */
+.order-status-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 4px 14px;
+  border-radius: 50px;
+  text-transform: uppercase;
+}
+
+/* Pending — warm gold */
+.badge-pending {
+  background: rgba(201, 150, 58, 0.15);
+  color: var(--gold);
+  border: 1px solid rgba(201, 150, 58, 0.4);
+}
+
+/* Complete — green to signal done */
+.badge-complete {
+  background: rgba(52, 168, 83, 0.12);
+  color: #4caf70;
+  border: 1px solid rgba(52, 168, 83, 0.35);
+}
+
+/* ─────────────────────────────────────────
+   Admin Panel — Action Buttons
+   (Edit, Delete, Mark Complete, Add Cookie)
+───────────────────────────────────────── */
+.admin-action-btn {
+  background: transparent;
+  border: 1px solid rgba(201, 150, 58, 0.4);
+  border-radius: 50px;
+  padding: 6px 18px;
+  color: var(--gold);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+
+.admin-action-btn:hover {
+  background: rgba(201, 150, 58, 0.1);
+  border-color: var(--gold);
+}
+
+/* Delete button gets a red tint to signal danger */
+.admin-delete-btn {
+  border-color: rgba(220, 80, 60, 0.45);
+  color: #e07060;
+}
+
+.admin-delete-btn:hover {
+  background: rgba(220, 80, 60, 0.1);
+  border-color: #e07060;
+  box-shadow: 0 0 10px rgba(220, 80, 60, 0.2);
+}
+
+/* ─────────────────────────────────────────
+   Admin Panel — Cookie Management
+───────────────────────────────────────── */
+
+/* Wrapper for the add or edit form panel */
+.admin-cookie-panel {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin: 16px 0;
+}
+
+/* Cookie list row — same cart-item layout with a bit more breathing room */
+.admin-cookie-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ─────────────────────────────────────────
+   Admin Panel — Cookie Form (Add and Edit)
+───────────────────────────────────────── */
+.admin-cookie-form textarea {
+  background: var(--surface);
+  color: var(--cream);
+  border: none;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.4);
+  padding: 12px 0;
+  width: 100%;
+  outline: none;
+  height: 80px;
+  resize: vertical;
+  font-family: var(--font-body);
+}
+
+/* Each social link gets a small platform icon via its data attribute */
+.social-link {
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+  transition: color var(--transition), transform var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.social-link:hover {
+  color: var(--gold-light);
+  transform: translateX(3px);
+}
+
+/* ═════════════════════════════════════════
+   ORDER STATUS TRACKING
+   StatusBadge component + status select
+   used in OrderHistory and Admin.
+═════════════════════════════════════════ */
+
+/* Colored pill badge — colors are applied inline by StatusBadge.jsx */
+.status-badge {
+  font-size:       0.72rem;
+  font-weight:     700;
+  letter-spacing:  0.6px;
+  padding:         4px 12px;
+  border-radius:   50px;
+  text-transform:  uppercase;
+  display:         inline-block;
+  white-space:     nowrap;
+}
+
+/* Dropdown for admin to change order status */
+.status-select {
+  background:      var(--surface-2);
+  color:           var(--cream);
+  border:          1px solid rgba(201, 150, 58, 0.3);
+  border-radius:   8px;
+  padding:         6px 12px;
+  font-family:     var(--font-body);
+  font-size:       0.85rem;
+  cursor:          pointer;
+  outline:         none;
+  transition:      border-color var(--transition);
+  /* use min-height instead of a hard height so the native
+     dropdown popup is never clipped to the element's box */
+  min-height:      36px;
+  height:          auto;
+  line-height:     normal;
+}
+
+.status-select:focus {
+  border-color: var(--gold);
+}
+
+/* Options inside the status dropdown — browsers don't inherit the parent
+   background/color, so we set them explicitly here to keep text readable
+   on the dark espresso theme. */
+.status-select option {
+  background-color: #2a1c0e;  /* var(--surface) as a plain hex so browsers apply it */
+  color:            #f5ead8;  /* var(--cream) */
+}
+
+/* Same fix for every other <select> in forms (bundle builder, catering, order, etc.) */
+select option {
+  background-color: #2a1c0e;
+  color:            #f5ead8;
+}
+
+/* ─────────────────────────────────────────
+   Order History Page
+───────────────────────────────────────── */
+
+/* Toolbar with refresh button and timestamp */
+.order-history-toolbar {
+  display:         flex;
+  align-items:     center;
+  gap:             16px;
+  justify-content: center;
+  margin:          8px 0 28px;
+  flex-wrap:       wrap;
+}
+
+/* Manual refresh button */
+.refresh-btn {
+  background:   transparent;
+  border:       1px solid rgba(201, 150, 58, 0.4);
+  border-radius: 50px;
+  padding:      8px 24px;
+  color:        var(--gold);
+  font-size:    0.88rem;
+  cursor:       pointer;
+  transition:   all var(--transition);
+}
+
+.refresh-btn:hover {
+  background:   rgba(201, 150, 58, 0.1);
+  border-color: var(--gold);
+}
+
+.refresh-time {
+  color:     var(--muted);
+  font-size: 0.8rem;
+}
+
+/* Container for the list of order cards */
+.order-history-list {
+  display:        flex;
+  flex-direction: column;
+  gap:            20px;
+  max-width:      700px;
+  margin:         0 auto;
+  padding:        0 20px 60px;
+}
+
+/* Individual order card */
+.order-history-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       20px 24px;
+  display:       flex;
+  flex-direction: column;
+  gap:           10px;
+}
+
+/* Header row: "Order #5" + status badge */
+.order-history-header {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  gap:             12px;
+}
+
+.order-history-id {
+  font-family: var(--font-display);
+  color:       var(--gold-light);
+  font-size:   1rem;
+  font-weight: 600;
+}
+
+/* Human-readable status message below the badge */
+.order-status-msg {
+  color:     var(--muted);
+  font-size: 0.88rem;
+  text-align: left;
+  margin:    0;
+}
+
+/* Bundle line items inside an order history card */
+.order-history-items {
+  background:    var(--surface-2);
+  border-radius: 8px;
+  padding:       12px 16px;
+  display:       flex;
+  flex-direction: column;
+  gap:           8px;
+}
+
+.order-history-item-row {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  color:           var(--cream);
+  font-size:       0.9rem;
+  gap:             12px;
+}
+
+/* Fulfillment method (pickup / delivery) */
+.order-history-meta {
+  color:     var(--muted);
+  font-size: 0.82rem;
+  text-align: left;
+}
+
+/* ═════════════════════════════════════════
+   MOBILE HAMBURGER MENU
+   Component: HamburgerMenu.jsx
+   Visible only on screens ≤ 768 px.
+═════════════════════════════════════════ */
+
+/* The hamburger icon button — hidden on desktop */
+.hamburger-btn {
+  display:         none;   /* shown via media query below */
+  flex-direction:  column;
+  justify-content: space-between;
+  align-items:     center;
+  width:           32px;
+  height:          24px;
+  background:      none;
+  border:          none;
+  cursor:          pointer;
+  padding:         2px 0;
+  /* override global min-height so the button stays compact */
+  min-height:      unset !important;
+}
+
+/* Each horizontal bar of the hamburger icon */
+.ham-bar {
+  display:       block;
+  width:         100%;
+  height:        2px;
+  background:    var(--gold);
+  border-radius: 2px;
+  transition:    all 0.3s ease;
+}
+
+/* Mobile-only controls row (hamburger + theme toggle) — hidden on desktop */
+.mobile-controls {
+  display:     none;   /* shown via media query below */
+  align-items: center;
+  gap:         10px;
+}
+
+/* Dark overlay that appears behind the slide-in panel */
+.mobile-overlay {
+  position:   fixed;
+  inset:      0;
+  background: rgba(0, 0, 0, 0.65);
+  z-index:    1000;
+  animation:  mobileOverlayIn 0.2s ease forwards;
+}
+
+@keyframes mobileOverlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* The slide-in navigation panel */
+.mobile-nav {
+  position:   fixed;
+  top:        0;
+  right:      -100%;           /* starts off-screen */
+  width:      min(82vw, 320px);
+  height:     100dvh;          /* full viewport height including browser chrome */
+  background: var(--nav-bg);
+  border-left: 1px solid rgba(201, 150, 58, 0.2);
+  z-index:    1001;
+  padding:    72px 28px 40px;
+  transition: right 0.3s ease;
+  overflow-y: auto;
+  box-shadow: -6px 0 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Panel in its open state */
+.mobile-nav-open {
+  right: 0;
+}
+
+/* Close button (X) in the top-right corner of the panel */
+.mobile-nav-close {
+  position:       absolute;
+  top:            18px;
+  right:          18px;
+  background:     none;
+  border:         1px solid rgba(201, 150, 58, 0.3);
+  border-radius:  50%;
+  width:          38px;
+  height:         38px;
+  min-height:     unset !important;
+  color:          var(--gold);
+  font-size:      1rem;
+  cursor:         pointer;
+  display:        flex;
+  align-items:    center;
+  justify-content: center;
+  transition:     all var(--transition);
+  flex-shrink:    0;
+}
+
+.mobile-nav-close:hover {
+  background: rgba(201, 150, 58, 0.12);
+  border-color: var(--gold);
+}
+
+/* Brand name inside the panel */
+.mobile-nav-brand {
+  font-family:  var(--font-display);
+  color:        var(--gold-light);
+  font-size:    1.2rem;
+  font-weight:  600;
+  margin:       0 0 20px;
+  text-align:   left;
+}
+
+/* Column of nav links inside the panel */
+.mobile-nav-links {
+  display:        flex;
+  flex-direction: column;
+  gap:            0;
+}
+
+/* Every link and button inside the mobile nav panel */
+.mobile-nav-links a,
+.mobile-nav-links button {
+  display:      block;
+  padding:      15px 0;
+  color:        var(--cream);
+  font-size:    1rem;
+  font-family:  var(--font-body);
+  font-weight:  500;
+  border:       none;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.08);
+  background:   none;
+  text-align:   left;
+  cursor:       pointer;
+  transition:   color var(--transition);
+  min-height:   unset !important;
+  width:        100%;
+  text-decoration: none;
+}
+
+.mobile-nav-links a:hover,
+.mobile-nav-links button:hover {
+  color: var(--gold-light);
+}
+
+/* ═════════════════════════════════════════
+   MOBILE RESPONSIVE STYLES
+   Breakpoint: max-width 768px (mobile)
+   Breakpoint: max-width 1024px (tablet)
+═════════════════════════════════════════ */
+
+/* ── Tablet ─────────────────────────────── */
+@media (max-width: 1024px) {
+  h1 { font-size: 2.4rem; margin: 40px 0 8px; }
+
+  .bundles-page  { padding: 0 24px 60px; }
+  .menu-section  { padding: 0 24px 40px; }
+  .bundle-grid   { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .admin-stats-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ── Mobile ─────────────────────────────── */
+@media (max-width: 768px) {
+
+  /* ── Show hamburger, hide desktop links ── */
+  .navi-links      { display: none !important; }
+  .mobile-controls { display: flex !important; }
+  .hamburger-btn   { display: flex !important; }
+
+  /* ── Navbar compact height ── */
+  .navibar { padding: 14px 20px; }
+
+  /* ── Typography ── */
+  h1 {
+    font-size: 2rem;
+    margin:    28px 0 6px;
+  }
+
+  /* ── Global input / button tap targets ──
+     iOS auto-zooms on inputs smaller than 16px, this prevents that.
+     Minimum 44px height ensures tap targets are large enough.       */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 44px;
+  }
+
+  button {
+    min-height: 44px;
+  }
+
+  /* ── Form layout — single column on mobile ── */
+  .form-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  /* full-width class loses its 2-column span (already 1 column) */
+  .full-width {
+    grid-column: 1;
+  }
+
+  .order-form {
+    padding: 24px 18px;
+    margin:  0 16px;
+  }
+
+  /* ── Menu flavor cards — single column ── */
+  .menu {
+    grid-template-columns: 1fr;
+    padding: 0 16px 40px;
+    gap:     16px;
+  }
+
+  /* Card height increases slightly for single-column view */
+  .card-wrapper {
+    height: 280px;
+  }
+
+  /* ── Bundle grid — single column ── */
+  .bundle-grid           { grid-template-columns: 1fr; }
+  .bundle-grid-single    { grid-template-columns: 1fr; }
+  .bundles-page          { padding: 0 16px 60px; }
+  .bundle-page-section   { margin-top: 36px; }
+
+  /* ── Bundle hero ── */
+  .bundles-hero         { padding: 36px 20px 28px; }
+  .bundles-hero-heading { font-size: 2rem; }
+  .bundles-hero-text    { font-size: 0.95rem; }
+
+  /* ── Cart items — stack vertically ── */
+  .bundle-cart-item {
+    flex-direction: column;
+    gap:            12px;
+    align-items:    flex-start;
+  }
+
+  .bundle-cart-right {
+    flex-direction:  row;
+    justify-content: space-between;
+    align-items:     center;
+    width:           100%;
+  }
+
+  .cart-page    { padding: 0 16px; }
+  .cart-summary { max-width: 100%; margin: 16px 0; }
+
+  /* ── Order summary ── */
+  .order-bundle-summary { margin-bottom: 20px; }
+
+  /* ── Cart page padding ── */
+  .cart-page   { padding: 0 16px 40px; }
+
+  /* ── Order history ── */
+  .order-history-list   { padding: 0 0 40px; }
+  .order-history-header { flex-wrap: wrap; gap: 8px; }
+
+  /* ── Footer — stack columns vertically ── */
+  .footer {
+    padding: 32px 20px 16px;
+  }
+
+  .footer-content {
+    flex-direction: column;
+    gap:            28px;
+    align-items:    flex-start;
+  }
+
+  .footer-links { width: 100%; }
+
+  /* ── Admin panel ── */
+  .admin-stats-grid     { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .admin-order-row      { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .admin-cookie-row     { flex-direction: column; align-items: flex-start; gap: 10px; }
+
+  /* Admin action buttons take full width on mobile */
+  .admin-action-btn {
+    width: 100%;
+    text-align: center;
+    justify-content: center;
+  }
+
+  /* ── Profile page ── */
+  .order-wrapper {
+    padding: 20px 16px;
+    width:   100%;
+  }
+
+  /* ── General padding / spacing ── */
+  main { padding-bottom: 40px; }
+
+  /* ── Menu search bar ── */
+  .menu-search-wrapper { padding: 0 16px; }
+  .menu-search-input   { max-width: 100%; }
+
+  /* ── Menu bundle banner ── */
+  .menu-bundle-banner {
+    margin:  32px 16px;
+    padding: 32px 20px;
+  }
+
+  /* ── Section divider label ── */
+  .divider-label { font-size: 1.3rem; }
+
+  /* ── Referral box in Profile ── */
+  .referral-code-display { font-size: 1.1rem; letter-spacing: 2px; }
+
+  /* ── Stat cards in Admin — allow 2 per row on small phones ── */
+  .stat-value { font-size: 1.2rem; }
+
+  /* ── Proceed to Order button ── */
+  .proceed-btn { width: 100%; }
+
+  /* ── Bundle add button ── */
+  .bundle-add-btn { padding: 14px; }
+
+  /* ── Order form status dropdown area ── */
+  .status-select { width: 100%; }
+
+  /* ── Flavor checkbox grid — single column on small screens ── */
+  .flavor-checkbox-grid { grid-template-columns: 1fr; }
+
+  /* ── Hero section on home page ── */
+  .hero { height: auto; min-height: 60vh; padding: 60px 20px; }
+}
+
+/* ═════════════════════════════════════════
+   BUNDLES PAGE
+   All styles for the /bundles route.
+   This is the main purchasing page.
+═════════════════════════════════════════ */
+
+/* ─────────────────────────────────────────
+   Bundles Page — Hero Section
+   Large immersive header that sets the tone.
+   Radial gold glow on a dark background.
+───────────────────────────────────────── */
+.bundles-hero {
+  text-align: center;
+  padding: 70px 40px 56px;
+  background:
+    radial-gradient(ellipse at center, rgba(201, 150, 58, 0.12) 0%, transparent 68%);
+  border-bottom: 1px solid rgba(201, 150, 58, 0.18);
+  margin-bottom: 0;
+}
+
+/* The h1 inside the hero inherits global h1 styles (Playfair, gold glow) */
+.bundles-hero-heading {
+  margin-top: 0;
+}
+
+/* Three-line subtext beneath the heading */
+.bundles-hero-text {
+  font-size: 1.05rem;
+  color: var(--muted);
+  line-height: 1.9;
+  max-width: 460px;
+  margin: 0 auto 28px;
+  text-align: center;
+}
+
+/* Small links row — Browse Flavors | View Cart */
+.bundles-hero-links {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.bundles-hero-link {
+  font-size: 0.9rem;
+  color: var(--muted);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 50px;
+  padding: 7px 22px;
+  transition: all var(--transition);
+}
+
+.bundles-hero-link:hover {
+  color: var(--gold-light);
+  border-color: var(--gold);
+  background: rgba(201, 150, 58, 0.08);
+}
+
+/* Cart link gets a slightly warmer look to stand out */
+.bundles-hero-link-cart {
+  color: var(--gold);
+  border-color: rgba(201, 150, 58, 0.5);
+}
+
+/* ─────────────────────────────────────────
+   Bundles Page — Layout Wrapper
+───────────────────────────────────────── */
+
+/* Outer wrapper for all category sections on the bundles page */
+.bundles-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 40px 80px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ─────────────────────────────────────────
+   Bundles Page — Category Section
+   One section per category (Everyday / Sampler / Party / Custom).
+───────────────────────────────────────── */
+.bundle-page-section {
+  margin-top: 60px;
+}
+
+/* Category heading — slightly smaller than the page h1 */
+.bundle-section-heading {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  color: var(--gold-light);
+  text-align: center;
+  margin: 0 0 6px;
+  letter-spacing: 0.3px;
+}
+
+/* One-line description under the heading */
+.bundle-section-subtext {
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-align: center;
+  margin: 0 0 28px;
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Per Cookie Price
+   Small muted text showing the unit price
+   (e.g. "$3.25 per cookie" on the 8 Pack).
+───────────────────────────────────────── */
+.bundle-per-cookie {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: -6px;   /* pulls it close to the main price */
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Quantity Selector
+   "How many boxes?" or "How many cookies?"
+   input row beneath the flavor selector.
+───────────────────────────────────────── */
+
+/* Wrapper row */
+.bundle-qty-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(201, 150, 58, 0.1);
+  padding-top: 14px;
+}
+
+/* Horizontal row holding the input and the live total */
+.bundle-qty-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* Compact number input for quantity */
+.bundle-qty-input {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--cream);
+  width: 80px;
+  font-size: 1rem;
+  font-family: var(--font-body);
+  outline: none;
+  transition: border-color var(--transition);
+  text-align: center;
+}
+
+.bundle-qty-input:focus {
+  border-color: var(--gold);
+}
+
+/* Live total price shown when qty > 1 or for custom box */
+.bundle-qty-total {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Sampler "Mixed Flavors" Tag
+   Replaces the flavor dropdown for sampler
+   boxes since the flavors are preset.
+───────────────────────────────────────── */
+.bundle-mixed-flavors {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* The "Mixed flavors included" pill */
+.bundle-mixed-tag {
+  display: inline-block;
+  background: rgba(201, 150, 58, 0.1);
+  border: 1px solid rgba(201, 150, 58, 0.3);
+  color: var(--gold-light);
+  font-size: 0.85rem;
+  padding: 6px 14px;
+  border-radius: 50px;
+  text-align: center;
+}
+
+/* ─────────────────────────────────────────
+   Cart Page — Empty State
+───────────────────────────────────────── */
+.cart-empty-state {
+  margin-top: 48px;
+  text-align: center;
+}
+
+.cart-empty-text {
+  font-size: 1.1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ─────────────────────────────────────────
+   Cart Page — Savings Row
+   Sits between the cookies count and the
+   final total in the cart summary box.
+───────────────────────────────────────── */
+.cart-savings-row {
+  color: #4caf70 !important;   /* override the default .cart-summary-row cream */
+  font-weight: 600;
+}
+
+.cart-savings-amount {
+  color: #4caf70;
+  font-weight: 700;
+}
+
+/* ─────────────────────────────────────────
+   Menu Page — Bottom "View Bundles" Banner
+   Gold accent section at the end of the
+   menu page that pushes customers to /bundles.
+───────────────────────────────────────── */
+.menu-bundle-banner {
+  margin: 60px 40px 60px;
+  padding: 44px 40px;
+  background: linear-gradient(135deg,
+    rgba(201, 150, 58, 0.12) 0%,
+    rgba(232, 184, 109, 0.06) 100%);
+  border: 1px solid rgba(201, 150, 58, 0.35);
+  border-radius: var(--radius);
+  text-align: center;
+  box-shadow: 0 0 40px rgba(201, 150, 58, 0.08);
+}
+
+/* "Ready to order?" heading inside the banner */
+.menu-banner-heading {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  color: var(--gold-light);
+  margin: 0 0 8px;
+}
+
+/* Subtext inside the banner */
+.menu-banner-text {
+  color: var(--muted);
+  font-size: 1rem;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+/* Gold CTA button in the banner */
+.menu-banner-btn {
+  background: var(--gold);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  padding: 14px 40px;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition);
+  letter-spacing: 0.3px;
+}
+
+.menu-banner-btn:hover {
+  background: var(--gold-light);
+  box-shadow: 0 6px 24px rgba(201, 150, 58, 0.45);
+  transform: translateY(-1px);
+}
+
+/* ═════════════════════════════════════════
+   ABOUT PAGE
+   Warm, personal storytelling layout.
+═════════════════════════════════════════ */
+
+/* ── Hero ── */
+.about-hero {
+  text-align:   center;
+  padding:      80px 40px 60px;
+  background:
+    radial-gradient(ellipse at center, rgba(201, 150, 58, 0.1) 0%, transparent 70%);
+  border-bottom: 1px solid rgba(201, 150, 58, 0.15);
+}
+
+.about-hero-heading {
+  /* inherits global h1 styles — just override margin */
+  margin-top: 0;
+}
+
+.about-hero-sub {
+  font-size:   1.1rem;
+  color:       var(--muted);
+  margin-top:  8px;
+  text-align:  center;
+}
+
+/* Shared section heading used across About */
+.about-section-heading {
+  font-family:  var(--font-display);
+  font-size:    1.9rem;
+  color:        var(--gold-light);
+  margin-bottom: 20px;
+  text-align:   left;
+}
+
+/* ── My Story ── */
+.about-story-section {
+  max-width: 720px;
+  margin:    60px auto;
+  padding:   0 40px;
+}
+
+.about-story-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       40px 40px;
+}
+
+.about-story-text {
+  display:        flex;
+  flex-direction: column;
+  gap:            18px;
+}
+
+.about-story-text p {
+  color:       var(--cream);
+  font-size:   1rem;
+  line-height: 1.85;
+  text-align:  left;
+  margin:      0;
+}
+
+/* The closing "Because it was." line — gold and italic */
+.about-story-closer {
+  color:       var(--gold-light) !important;
+  font-family: var(--font-display);
+  font-size:   1.2rem !important;
+  font-style:  italic;
+}
+
+/* ── Why Bob's Grid ── */
+.about-why-section {
+  max-width: 1100px;
+  margin:    60px auto;
+  padding:   0 40px;
+}
+
+/* Three equal columns */
+.about-why-grid {
+  display:               grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:                   24px;
+  margin-top:            28px;
+}
+
+.about-why-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       32px 24px;
+  text-align:    center;
+  transition:    transform var(--transition), box-shadow var(--transition);
+}
+
+.about-why-card:hover {
+  transform:  translateY(-3px);
+  box-shadow: 0 8px 28px rgba(201, 150, 58, 0.15);
+}
+
+.about-why-icon {
+  font-size:     2.5rem;
+  display:       block;
+  margin-bottom: 14px;
+}
+
+.about-why-title {
+  font-family:   var(--font-display);
+  font-size:     1.15rem;
+  color:         var(--gold-light);
+  margin-bottom: 10px;
+  margin-top:    0;
+}
+
+.about-why-text {
+  color:       var(--muted);
+  font-size:   0.9rem;
+  line-height: 1.7;
+  text-align:  center;
+  margin:      0;
+}
+
+/* ── Our Values ── */
+.about-values-section {
+  max-width: 720px;
+  margin:    60px auto;
+  padding:   0 40px;
+}
+
+.about-values-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       36px 40px;
+}
+
+.about-values-list {
+  list-style:     none;
+  padding:        0;
+  margin:         0;
+  display:        flex;
+  flex-direction: column;
+  gap:            14px;
+}
+
+.about-values-item {
+  display:     flex;
+  align-items: center;
+  gap:         14px;
+  color:       var(--cream);
+  font-size:   1rem;
+}
+
+/* Gold diamond bullet */
+.about-values-check {
+  color:       var(--gold);
+  font-size:   0.8rem;
+  flex-shrink: 0;
+}
+
+/* ── Call to Action ── */
+.about-cta-section {
+  text-align:    center;
+  padding:       60px 40px 80px;
+  background:
+    linear-gradient(135deg,
+      rgba(201, 150, 58, 0.08) 0%,
+      rgba(232, 184, 109, 0.04) 100%);
+  border-top: 1px solid rgba(201, 150, 58, 0.15);
+  margin-top: 60px;
+}
+
+.about-cta-heading {
+  font-family:   var(--font-display);
+  font-size:     2rem;
+  color:         var(--gold-light);
+  margin-bottom: 8px;
+  margin-top:    0;
+}
+
+.about-cta-text {
+  color:         var(--muted);
+  font-size:     1rem;
+  margin-bottom: 28px;
+  text-align:    center;
+}
+
+.about-cta-buttons {
+  display:         flex;
+  gap:             16px;
+  justify-content: center;
+  flex-wrap:       wrap;
+}
+
+/* Outline variant */
+.about-cta-btn-outline {
+  background:    transparent;
+  border:        2px solid rgba(201, 150, 58, 0.5);
+  border-radius: var(--radius);
+  padding:       13px 32px;
+  color:         var(--gold);
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   600;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  text-decoration: none;
+  display:       inline-block;
+}
+
+.about-cta-btn-outline:hover {
+  border-color: var(--gold);
+  background:   rgba(201, 150, 58, 0.1);
+  color:        var(--gold-light);
+}
+
+/* Gold fill variant */
+.about-cta-btn-gold {
+  background:    var(--gold);
+  border:        none;
+  border-radius: var(--radius);
+  padding:       13px 32px;
+  color:         var(--bg);
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  text-decoration: none;
+  display:       inline-block;
+}
+
+.about-cta-btn-gold:hover {
+  background:  var(--gold-light);
+  box-shadow:  0 6px 22px rgba(201, 150, 58, 0.4);
+  color:       var(--bg);
+}
+
+/* ── Mobile — About ── */
+@media (max-width: 768px) {
+  .about-story-section  { padding: 0 16px; margin: 40px auto; }
+  .about-story-card     { padding: 24px 20px; }
+  .about-why-section    { padding: 0 16px; margin: 40px auto; }
+  .about-why-grid       { grid-template-columns: 1fr; }
+  .about-values-section { padding: 0 16px; }
+  .about-values-card    { padding: 24px 20px; }
+  .about-cta-section    { padding: 40px 20px 60px; }
+  .about-cta-buttons    { flex-direction: column; align-items: center; }
+  .about-cta-btn-outline,
+  .about-cta-btn-gold   { width: 100%; text-align: center; }
+}
+
+
+/* ═════════════════════════════════════════
+   CONTACT PAGE
+   Business info, hours, social, FAQ.
+═════════════════════════════════════════ */
+
+/* ── Hero ── */
+.contact-hero {
+  text-align:   center;
+  padding:      70px 40px 50px;
+  background:
+    radial-gradient(ellipse at center, rgba(201, 150, 58, 0.09) 0%, transparent 70%);
+  border-bottom: 1px solid rgba(201, 150, 58, 0.15);
+}
+
+.contact-hero-heading { margin-top: 0; }
+
+.contact-hero-sub {
+  font-size:  1rem;
+  color:      var(--muted);
+  margin-top: 8px;
+  text-align: center;
+}
+
+/* Generic section wrapper */
+.contact-section {
+  max-width:  1100px;
+  margin:     56px auto;
+  padding:    0 40px;
+}
+
+/* Section heading */
+.contact-section-heading {
+  font-family:   var(--font-display);
+  font-size:     1.7rem;
+  color:         var(--gold-light);
+  text-align:    center;
+  margin-bottom: 8px;
+  margin-top:    0;
+}
+
+/* Section sub-text */
+.contact-section-sub {
+  color:         var(--muted);
+  text-align:    center;
+  font-size:     0.95rem;
+  margin-bottom: 24px;
+}
+
+/* ── Contact Info Cards ── */
+.contact-cards-grid {
+  display:               grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap:                   20px;
+  margin-top:            28px;
+}
+
+.contact-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       32px 24px;
+  text-align:    center;
+  transition:    transform var(--transition), box-shadow var(--transition);
+}
+
+.contact-card:hover {
+  transform:  translateY(-3px);
+  box-shadow: 0 8px 24px rgba(201, 150, 58, 0.12);
+}
+
+.contact-card-icon {
+  font-size:     2.2rem;
+  display:       block;
+  margin-bottom: 12px;
+}
+
+.contact-card-title {
+  font-family:   var(--font-display);
+  color:         var(--gold-light);
+  font-size:     1rem;
+  margin:        0 0 8px;
+}
+
+/* The main info line — also used as an anchor */
+.contact-card-detail {
+  color:           var(--cream);
+  font-size:       1rem;
+  font-weight:     600;
+  text-decoration: none;
+  display:         block;
+  transition:      color var(--transition);
+}
+
+a.contact-card-detail:hover {
+  color: var(--gold-light);
+}
+
+.contact-card-sub {
+  color:      var(--muted);
+  font-size:  0.82rem;
+  margin-top: 4px;
+  text-align: center;
+}
+
+/* ── Business Hours Table ── */
+.hours-table {
+  max-width:     480px;
+  margin:        24px auto 0;
+  display:       flex;
+  flex-direction: column;
+  gap:           2px;
+}
+
+.hours-row {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  padding:         12px 20px;
+  background:      var(--surface);
+  border-radius:   8px;
+  color:           var(--cream);
+  font-size:       0.95rem;
+  transition:      background var(--transition);
+}
+
+/* Today's row gets a gold highlight */
+.hours-row-today {
+  background: rgba(201, 150, 58, 0.12);
+  border:     1px solid rgba(201, 150, 58, 0.35);
+  color:      var(--gold-light);
+  font-weight: 600;
+}
+
+.hours-day {
+  display:     flex;
+  align-items: center;
+  gap:         10px;
+}
+
+/* "Today" pill that appears next to the current day name */
+.hours-today-tag {
+  background:    var(--gold);
+  color:         var(--bg);
+  font-size:     0.65rem;
+  font-weight:   700;
+  padding:       2px 10px;
+  border-radius: 50px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.hours-time { color: inherit; }
+
+/* "Closed" is shown in muted colour */
+.hours-closed { color: var(--muted) !important; }
+
+/* ── Social Cards ── */
+.social-cards-grid {
+  display:         flex;
+  gap:             20px;
+  justify-content: center;
+  flex-wrap:       wrap;
+  margin-top:      24px;
+}
+
+.social-platform-card {
+  background:      var(--surface);
+  border:          1px solid rgba(201, 150, 58, 0.18);
+  border-radius:   var(--radius);
+  padding:         28px 40px;
+  text-align:      center;
+  text-decoration: none;
+  display:         flex;
+  flex-direction:  column;
+  align-items:     center;
+  gap:             6px;
+  min-width:       160px;
+  transition:      all var(--transition);
+}
+
+.social-platform-card:hover {
+  border-color: var(--gold);
+  background:   rgba(201, 150, 58, 0.08);
+  transform:    translateY(-2px);
+}
+
+.social-platform-icon  { font-size: 2rem; }
+.social-platform-name  { color: var(--cream); font-weight: 600; font-size: 1rem; }
+.social-platform-handle {
+  color:     var(--gold);
+  font-size: 0.85rem;
+}
+
+/* ── Pop-Up Events Card ── */
+.popup-events-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.18);
+  border-radius: var(--radius);
+  padding:       36px 40px;
+  text-align:    center;
+  max-width:     640px;
+  margin:        0 auto;
+}
+
+.popup-events-text {
+  color:       var(--muted);
+  line-height: 1.8;
+  text-align:  center;
+  margin:      0 0 12px;
+}
+
+.popup-events-price {
+  color:      var(--cream);
+  font-size:  0.95rem;
+  text-align: center;
+  margin:     0;
+}
+
+/* ── FAQ Accordion ── */
+.faq-list {
+  max-width:  680px;
+  margin:     24px auto 0;
+  display:    flex;
+  flex-direction: column;
+  gap:        8px;
+}
+
+.faq-item {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.15);
+  border-radius: var(--radius);
+  overflow:      hidden;
+}
+
+/* Clickable question row */
+.faq-question {
+  width:           100%;
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  padding:         18px 22px;
+  background:      none;
+  border:          none;
+  color:           var(--cream);
+  font-size:       0.95rem;
+  font-weight:     500;
+  font-family:     var(--font-body);
+  cursor:          pointer;
+  text-align:      left;
+  transition:      color var(--transition);
+  min-height:      unset !important;
+  gap:             12px;
+}
+
+.faq-question:hover { color: var(--gold-light); }
+
+/* Rotating chevron (›) */
+.faq-chevron {
+  color:      var(--gold);
+  font-size:  1.4rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition:  transform 0.25s ease;
+  display:     inline-block;
+}
+
+.faq-chevron-open {
+  transform: rotate(90deg);
+}
+
+/* Answer panel */
+.faq-answer {
+  padding:     0 22px 18px;
+  border-top:  1px solid rgba(201, 150, 58, 0.1);
+}
+
+.faq-answer p {
+  color:       var(--muted);
+  font-size:   0.92rem;
+  line-height: 1.75;
+  text-align:  left;
+  margin:      14px 0 0;
+}
+
+/* ── Contact CTA ── */
+.contact-cta {
+  text-align:    center;
+  padding:       50px 40px 70px;
+  border-top:    1px solid rgba(201, 150, 58, 0.12);
+  margin-top:    20px;
+}
+
+.contact-cta-text {
+  color:         var(--muted);
+  font-size:     1rem;
+  margin-bottom: 20px;
+  text-align:    center;
+}
+
+.contact-cta-btn {
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: var(--radius);
+  padding:       14px 40px;
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  cursor:        pointer;
+  transition:    all var(--transition);
+}
+
+.contact-cta-btn:hover {
+  background:  var(--gold-light);
+  box-shadow:  0 6px 22px rgba(201, 150, 58, 0.4);
+}
+
+/* ═════════════════════════════════════════
+   ALLERGEN WARNING MODAL
+   First-visit blocking modal and inline
+   pre-order acknowledgment banner.
+═════════════════════════════════════════ */
+
+/* Full-screen dark overlay */
+.modal-overlay {
+  position:   fixed;
+  inset:      0;
+  z-index:    2000;
+  display:    flex;
+  align-items: center;
+  justify-content: center;
+  padding:    20px;
+}
+
+/* Clickable semi-transparent backdrop */
+.modal-backdrop {
+  position:   absolute;
+  inset:      0;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+/* The modal card */
+.allergen-modal {
+  position:      relative;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  padding:       36px 36px 28px;
+  max-width:     480px;
+  width:         100%;
+  z-index:       2001;
+  box-shadow:    0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.allergen-modal h2 {
+  font-family:   var(--font-display);
+  color:         var(--gold-light);
+  font-size:     1.5rem;
+  margin-bottom: 16px;
+  text-align:    left;
+}
+
+.allergen-modal-body {
+  color:       var(--cream);
+  font-size:   0.95rem;
+  line-height: 1.7;
+  text-align:  left;
+  margin:      0 0 10px;
+}
+
+/* Allergen bullet list */
+.allergen-list {
+  list-style:     none;
+  padding:        0;
+  margin:         0 0 16px;
+  display:        flex;
+  flex-direction: column;
+  gap:            4px;
+}
+
+.allergen-list li {
+  color:    var(--cream);
+  font-size: 0.9rem;
+  padding-left: 16px;
+  position: relative;
+}
+
+.allergen-list li::before {
+  content:  "⚠️ ";
+  position: absolute;
+  left:     0;
+  font-size: 0.75rem;
+}
+
+/* Checkbox row (do not show again + pre-order confirm) */
+.allergen-checkbox-row {
+  display:     flex;
+  align-items: flex-start;
+  gap:         10px;
+  cursor:      pointer;
+  color:       var(--cream);
+  font-size:   0.9rem;
+  margin:      14px 0;
+}
+
+.allergen-checkbox-row input[type="checkbox"] {
+  accent-color: var(--gold);
+  width:        16px;
+  height:       16px;
+  flex-shrink:  0;
+  margin-top:   2px;
+  cursor:       pointer;
+  min-height:   unset !important;
+}
+
+/* "I Understand, Continue" button */
+.allergen-dismiss-btn {
+  width:         100%;
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: var(--radius);
+  padding:       13px 20px;
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  margin-top:    6px;
+}
+
+.allergen-dismiss-btn:hover {
+  background:  var(--gold-light);
+  box-shadow:  0 4px 18px rgba(201, 150, 58, 0.4);
+}
+
+/* ── Pre-order inline allergen banner ── */
+.allergen-inline-banner {
+  display:       flex;
+  align-items:   flex-start;
+  gap:           14px;
+  background:    rgba(201, 150, 58, 0.08);
+  border:        1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  padding:       16px 20px;
+  margin-bottom: 16px;
+}
+
+.allergen-inline-icon { font-size: 1.4rem; flex-shrink: 0; }
+
+.allergen-inline-content { display: flex; flex-direction: column; gap: 10px; }
+
+.allergen-inline-text {
+  color:       var(--cream);
+  font-size:   0.9rem;
+  line-height: 1.65;
+  text-align:  left;
+  margin:      0;
+}
+
+/* ═════════════════════════════════════════
+   COOKIE CONSENT BANNER
+   Slide-in banner at the bottom of the
+   screen. Never blocks page content.
+═════════════════════════════════════════ */
+
+.cookie-consent-banner {
+  position:      fixed;
+  bottom:        0;
+  left:          0;
+  right:         0;
+  z-index:       1500;
+  background:    var(--surface);
+  border-top:    2px solid rgba(201, 150, 58, 0.4);
+  padding:       16px 32px;
+  display:       flex;
+  align-items:   center;
+  justify-content: space-between;
+  gap:           20px;
+  flex-wrap:     wrap;
+  box-shadow:    0 -4px 24px rgba(0, 0, 0, 0.4);
+  animation:     consentSlideUp 0.3s ease forwards;
+}
+
+@keyframes consentSlideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.cookie-consent-text {
+  color:       var(--muted);
+  font-size:   0.88rem;
+  line-height: 1.6;
+  text-align:  left;
+  margin:      0;
+  flex:        1;
+}
+
+.cookie-consent-buttons {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  flex-shrink: 0;
+}
+
+.cookie-consent-accept {
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: 50px;
+  padding:       8px 24px;
+  font-weight:   600;
+  font-size:     0.88rem;
+  cursor:        pointer;
+  transition:    all var(--transition);
+  min-height:    unset !important;
+}
+
+.cookie-consent-accept:hover {
+  background: var(--gold-light);
+}
+
+.cookie-consent-learn {
+  color:      var(--muted);
+  font-size:  0.85rem;
+  transition: color var(--transition);
+}
+
+.cookie-consent-learn:hover { color: var(--gold-light); }
+
+/* ═════════════════════════════════════════
+   NOTIFICATION BELL
+   Bell icon with badge and dropdown.
+═════════════════════════════════════════ */
+
+/* Wrapper positions the dropdown absolutely */
+.notif-bell-wrapper {
+  position: relative;
+  display:  inline-flex;
+  align-items: center;
+}
+
+/* The bell button itself */
+.notif-bell-btn {
+  background:  transparent;
+  border:      none;
+  cursor:      pointer;
+  font-size:   1.1rem;
+  padding:     4px 8px;
+  border-radius: 50px;
+  position:    relative;
+  transition:  background var(--transition);
+  min-height:  unset !important;
+  line-height: 1;
+}
+
+.notif-bell-btn:hover { background: rgba(201, 150, 58, 0.1); }
+
+/* Red unread count badge */
+.notif-badge {
+  position:   absolute;
+  top:        -2px;
+  right:      -2px;
+  background: #e03030;
+  color:      #fff;
+  font-size:  0.62rem;
+  font-weight: 700;
+  min-width:  16px;
+  height:     16px;
+  border-radius: 50px;
+  display:    flex;
+  align-items: center;
+  justify-content: center;
+  padding:    0 3px;
+  line-height: 1;
+}
+
+/* Dropdown panel */
+.notif-dropdown {
+  position:      absolute;
+  top:           calc(100% + 10px);
+  right:         0;
+  width:         320px;
+  max-height:    400px;
+  overflow-y:    auto;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  box-shadow:    0 12px 40px rgba(0, 0, 0, 0.5);
+  z-index:       1100;
+}
+
+/* Dropdown header row */
+.notif-dropdown-header {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  padding:         14px 16px;
+  border-bottom:   1px solid rgba(201, 150, 58, 0.12);
+}
+
+.notif-dropdown-title {
+  font-family: var(--font-display);
+  color:       var(--gold-light);
+  font-size:   0.95rem;
+  font-weight: 600;
+}
+
+.notif-mark-all-btn {
+  background:  transparent;
+  border:      none;
+  color:       var(--muted);
+  font-size:   0.75rem;
+  cursor:      pointer;
+  padding:     0;
+  transition:  color var(--transition);
+  min-height:  unset !important;
+}
+
+.notif-mark-all-btn:hover { color: var(--gold-light); }
+
+/* Empty state */
+.notif-empty {
+  color:     var(--muted);
+  font-size: 0.88rem;
+  text-align: center;
+  padding:   20px 16px;
+  margin:    0;
+}
+
+/* Individual notification row */
+.notif-item {
+  display:         flex;
+  align-items:     flex-start;
+  gap:             10px;
+  padding:         12px 16px;
+  border-bottom:   1px solid rgba(201, 150, 58, 0.06);
+  cursor:          pointer;
+  transition:      background var(--transition);
+}
+
+.notif-item:hover { background: rgba(201, 150, 58, 0.05); }
+.notif-item:last-child { border-bottom: none; }
+
+/* Unread notifications have a brighter background */
+.notif-item-unread { background: rgba(201, 150, 58, 0.07); }
+
+/* Blue dot indicating unread */
+.notif-unread-dot {
+  width:       7px;
+  height:      7px;
+  border-radius: 50%;
+  background:  var(--gold);
+  flex-shrink: 0;
+  margin-top:  5px;
+}
+
+.notif-item-content { display: flex; flex-direction: column; gap: 3px; }
+
+.notif-item-message {
+  color:       var(--cream);
+  font-size:   0.88rem;
+  line-height: 1.5;
+  text-align:  left;
+  margin:      0;
+}
+
+.notif-item-time {
+  color:    var(--muted);
+  font-size: 0.75rem;
+}
+
+/* ═════════════════════════════════════════
+   AVAILABILITY BANNER
+   Shown on Menu and Bundles pages.
+   Color changes based on remaining count.
+═════════════════════════════════════════ */
+
+.availability-banner {
+  max-width:     900px;
+  margin:        0 auto 20px;
+  padding:       12px 24px;
+  border-radius: var(--radius);
+  text-align:    center;
+  font-weight:   600;
+  font-size:     0.95rem;
+}
+
+/* Placed inside the hero section on Bundles page */
+.availability-banner-hero {
+  margin:  20px auto 0;
+  max-width: 480px;
+}
+
+/* Green: plenty available */
+.avail-open {
+  background: rgba(34, 197, 94, 0.12);
+  border:     1px solid rgba(34, 197, 94, 0.35);
+  color:      #4caf70;
+}
+
+/* Yellow/orange: low stock */
+.avail-low {
+  background: rgba(249, 115, 22, 0.12);
+  border:     1px solid rgba(249, 115, 22, 0.35);
+  color:      #f97316;
+}
+
+/* Red: sold out */
+.avail-sold-out {
+  background: rgba(224, 80, 60, 0.12);
+  border:     1px solid rgba(224, 80, 60, 0.35);
+  color:      #e07060;
+}
+
+/* Bundle card dimmed overlay when sold out */
+.bundle-card-soldout {
+  opacity: 0.65;
+  position: relative;
+}
+
+.bundle-sold-out-overlay {
+  position:      absolute;
+  top:           50%;
+  left:          50%;
+  transform:     translate(-50%, -50%);
+  background:    rgba(0, 0, 0, 0.75);
+  color:         #e07060;
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  padding:       8px 20px;
+  border-radius: 50px;
+  border:        1px solid rgba(224, 80, 60, 0.5);
+  z-index:       10;
+  white-space:   nowrap;
+  pointer-events: none;
+}
+
+/* ═════════════════════════════════════════
+   ORDER NUMBER
+   Prominent order number display on cards.
+═════════════════════════════════════════ */
+
+.order-number-label {
+  font-family: var(--font-display);
+  font-size:   1.15rem;
+  font-weight: 700;
+  color:       var(--gold);
+  letter-spacing: 1px;
+}
+
+/* ═════════════════════════════════════════
+   ORDER CANCELLATION
+   Cancel button and confirmation dialog.
+═════════════════════════════════════════ */
+
+/* Cancel order button */
+.cancel-order-btn {
+  background:    transparent;
+  border:        1px solid rgba(224, 80, 60, 0.45);
+  border-radius: 50px;
+  padding:       6px 18px;
+  color:         #e07060;
+  font-size:     0.85rem;
+  cursor:        pointer;
+  transition:    all var(--transition);
+}
+
+.cancel-order-btn:hover {
+  background: rgba(224, 80, 60, 0.1);
+  border-color: #e07060;
+}
+
+/* Confirmation dialog */
+.cancel-confirm-dialog {
+  background:    rgba(224, 80, 60, 0.08);
+  border:        1px solid rgba(224, 80, 60, 0.3);
+  border-radius: var(--radius);
+  padding:       14px 16px;
+}
+
+.cancel-confirm-text {
+  color:         var(--cream);
+  font-size:     0.9rem;
+  text-align:    left;
+  margin-bottom: 10px;
+}
+
+.cancel-confirm-yes {
+  background: rgba(224, 80, 60, 0.9);
+  color:      #fff;
+  border:     none;
+  border-radius: 50px;
+  padding:    7px 18px;
+  font-size:  0.85rem;
+  font-weight: 600;
+  cursor:     pointer;
+  transition: all var(--transition);
+}
+
+.cancel-confirm-yes:hover { background: #e07060; }
+
+.cancel-confirm-no {
+  background: transparent;
+  border:     1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 50px;
+  padding:    7px 18px;
+  color:      var(--muted);
+  font-size:  0.85rem;
+  cursor:     pointer;
+  transition: all var(--transition);
+}
+
+.cancel-confirm-no:hover { color: var(--cream); border-color: var(--gold); }
+
+/* Cancelled order card subtle styling */
+.order-card-cancelled {
+  opacity: 0.75;
+  border-color: rgba(224, 80, 60, 0.25) !important;
+}
+
+/* ═════════════════════════════════════════
+   REGISTER PAGE — Terms Checkboxes
+═════════════════════════════════════════ */
+
+.register-checkboxes {
+  display:        flex;
+  flex-direction: column;
+  gap:            14px;
+  margin:         20px 0;
+  padding:        18px 20px;
+  background:     var(--surface-2);
+  border-radius:  var(--radius);
+  border:         1px solid rgba(201, 150, 58, 0.15);
+}
+
+.register-checkbox-label {
+  display:     flex;
+  align-items: flex-start;
+  gap:         12px;
+  cursor:      pointer;
+  color:       var(--cream);
+  font-size:   0.9rem;
+  line-height: 1.55;
+}
+
+.register-checkbox-label input[type="checkbox"] {
+  accent-color: var(--gold);
+  width:        17px;
+  height:       17px;
+  flex-shrink:  0;
+  margin-top:   2px;
+  cursor:       pointer;
+  min-height:   unset !important;
+}
+
+/* Highlights the label when the terms haven't been accepted */
+.checkbox-error { color: #e07060; }
+
+/* ═════════════════════════════════════════
+   DAILY LIMIT PANEL (Admin)
+═════════════════════════════════════════ */
+
+.daily-limit-panel {
+  background:    var(--surface-2);
+  border:        1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding:       20px 24px;
+  margin-top:    16px;
+  display:       flex;
+  flex-wrap:     wrap;
+  gap:           24px;
+  align-items:   flex-start;
+  justify-content: space-between;
+}
+
+/* Four stat boxes */
+.daily-limit-stats {
+  display: flex;
+  gap:     20px;
+  flex-wrap: wrap;
+}
+
+.daily-stat {
+  display:        flex;
+  flex-direction: column;
+  gap:            4px;
+  text-align:     center;
+}
+
+.daily-stat-label {
+  font-size:  0.72rem;
+  color:      var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.daily-stat-value {
+  font-family: var(--font-display);
+  font-size:   1.6rem;
+  font-weight: 700;
+  color:       var(--gold-light);
+  line-height: 1;
+}
+
+/* Controls section */
+.daily-limit-controls {
+  display:        flex;
+  flex-direction: column;
+  gap:            8px;
+}
+
+/* ═════════════════════════════════════════
+   MOBILE — NEW COMPONENTS
+═════════════════════════════════════════ */
+
+@media (max-width: 768px) {
+  /* Allergen modal */
+  .allergen-modal { padding: 24px 20px; }
+
+  /* Cookie consent */
+  .cookie-consent-banner {
+    flex-direction:  column;
+    align-items:     flex-start;
+    padding:         14px 20px;
+    gap:             12px;
+  }
+  .cookie-consent-buttons { width: 100%; }
+  .cookie-consent-accept  { flex: 1; text-align: center; }
+
+  /* Notification dropdown — full width on mobile */
+  .notif-dropdown {
+    width:     90vw;
+    right:     -40px;
+    max-width: 320px;
+  }
+
+  /* Daily limit panel */
+  .daily-limit-panel { flex-direction: column; }
+
+  /* Register checkboxes */
+  .register-checkboxes { padding: 14px 16px; }
+
+  /* Availability banner */
+  .availability-banner { margin: 0 16px 16px; }
+}
+
+/* ── Mobile — Contact ── */
+@media (max-width: 768px) {
+  .contact-section      { padding: 0 16px; margin: 36px auto; }
+  .contact-cards-grid   { grid-template-columns: 1fr; gap: 12px; }
+  .hours-table          { max-width: 100%; }
+  .social-cards-grid    { flex-direction: column; align-items: center; }
+  .social-platform-card { width: 100%; max-width: 300px; }
+  .popup-events-card    { padding: 24px 20px; }
+  .faq-question         { padding: 16px 16px; }
+  .faq-answer           { padding: 0 16px 14px; }
+  .contact-cta          { padding: 36px 20px 50px; }
+  .contact-cta-btn      { width: 100%; }
+}
+
+/* ═════════════════════════════════════════
+   PWA INSTALL BANNER
+   Custom "Add to Home Screen" prompt.
+   Appears above the footer after 3 visits.
+═════════════════════════════════════════ */
+
+.install-banner {
+  position:        fixed;
+  bottom:          0;
+  left:            0;
+  right:           0;
+  z-index:         1600;
+  background:      var(--surface);
+  border-top:      2px solid rgba(201, 150, 58, 0.45);
+  padding:         16px 24px;
+  display:         flex;
+  align-items:     center;
+  justify-content: space-between;
+  gap:             16px;
+  flex-wrap:       wrap;
+  box-shadow:      0 -4px 24px rgba(0, 0, 0, 0.5);
+  animation:       installSlideUp 0.3s ease forwards;
+}
+
+@keyframes installSlideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.install-banner-content {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  flex:        1;
+}
+
+.install-banner-icon { font-size: 1.8rem; flex-shrink: 0; }
+
+.install-banner-text {
+  color:       var(--cream);
+  font-size:   0.9rem;
+  line-height: 1.5;
+  margin:      0;
+  text-align:  left;
+}
+
+.install-banner-actions {
+  display:     flex;
+  gap:         10px;
+  flex-shrink: 0;
+  flex-wrap:   wrap;
+}
+
+/* Gold "Install App" button */
+.install-btn-primary {
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: 50px;
+  padding:       9px 22px;
+  font-size:     0.88rem;
+  font-weight:   600;
+  cursor:        pointer;
+  transition:    all 0.3s ease;
+}
+
+.install-btn-primary:hover {
+  background: var(--gold-light);
+}
+
+/* Ghost "Dismiss" button */
+.install-btn-dismiss {
+  background:    transparent;
+  color:         var(--muted);
+  border:        1px solid rgba(201, 150, 58, 0.25);
+  border-radius: 50px;
+  padding:       9px 18px;
+  font-size:     0.85rem;
+  cursor:        pointer;
+  transition:    all 0.3s ease;
+}
+
+.install-btn-dismiss:hover {
+  color:        var(--cream);
+  border-color: rgba(201, 150, 58, 0.5);
+}
+
+@media (max-width: 768px) {
+  .install-banner         { flex-direction: column; align-items: flex-start; }
+  .install-banner-actions { width: 100%; }
+  .install-btn-primary    { flex: 1; text-align: center; }
+  .install-btn-dismiss    { flex: 1; text-align: center; }
+}
+
+/* ═════════════════════════════════════════
+   TWO-FACTOR AUTHENTICATION SCREEN
+   Shown in Login.jsx when admin needs 2FA.
+═════════════════════════════════════════ */
+
+/* Container that wraps the 6 digit code boxes */
+.tfa-code-wrapper {
+  display:         flex;
+  justify-content: center;
+  gap:             10px;
+  margin:          24px 0;
+}
+
+/* Individual digit input box */
+.tfa-digit {
+  width:        48px;
+  height:       56px;
+  text-align:   center;
+  font-size:    1.4rem;
+  font-weight:  700;
+  font-family:  'Courier New', monospace;
+  color:        var(--cream);
+  background:   var(--surface-2);
+  border:       2px solid rgba(201, 150, 58, 0.3);
+  border-radius: 10px;
+  outline:      none;
+  transition:   border-color 0.2s ease;
+  caret-color:  var(--gold);
+}
+
+.tfa-digit:focus {
+  border-color: var(--gold);
+  box-shadow:   0 0 0 3px rgba(201, 150, 58, 0.15);
+}
+
+/* Resend code link and countdown */
+.tfa-resend-row {
+  text-align:  center;
+  margin-top:  16px;
+  font-size:   0.88rem;
+  color:       var(--muted);
+}
+
+.tfa-resend-btn {
+  background:  none;
+  border:      none;
+  color:       var(--gold);
+  cursor:      pointer;
+  font-size:   0.88rem;
+  padding:     0;
+  text-decoration: underline;
+  transition:  color 0.2s ease;
+}
+
+.tfa-resend-btn:hover  { color: var(--gold-light); }
+.tfa-resend-btn:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+
+/* ═════════════════════════════════════════
+   SKELETON LOADING SCREENS
+   Shimmer placeholders shown while data
+   loads — match the dark espresso palette.
+═════════════════════════════════════════ */
+
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--surface)   25%,
+    var(--surface-2) 50%,
+    var(--surface)   75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0%   { background-position:  200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Fake card wrapper for the CookieCardSkeleton */
+.skeleton-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.1);
+  border-radius: var(--radius);
+  overflow:      hidden;
+  height:        auto;
+  min-height:    240px;
+}
+
+/* ═════════════════════════════════════════
+   MICRO ANIMATIONS
+   Subtle satisfying micro-interactions.
+   All respect prefers-reduced-motion.
+═════════════════════════════════════════ */
+
+/* ── Button press scale ── */
+button:active {
+  transform:  scale(0.97);
+  transition: transform 0.1s ease;
+}
+
+/* ── Page fade-in ── */
+.page-transition {
+  animation: pageFadeIn 0.3s ease;
+}
+
+@keyframes pageFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Scroll reveal ── */
+.scroll-reveal {
+  opacity:    0;
+  transform:  translateY(20px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.scroll-reveal-visible {
+  opacity:   1;
+  transform: translateY(0);
+}
+
+/* ── Cart icon bounce when item added ── */
+.cart-bounce {
+  animation: cartBounce 0.4s ease;
+}
+
+@keyframes cartBounce {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* ── Notification bell shake on new notification ── */
+.bell-shake {
+  animation: bellShake 0.5s ease;
+}
+
+@keyframes bellShake {
+  0%   { transform: rotate(0); }
+  25%  { transform: rotate(15deg); }
+  50%  { transform: rotate(-15deg); }
+  75%  { transform: rotate(10deg); }
+  100% { transform: rotate(0); }
+}
+
+/* ── Reduce all motion when user prefers it ── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration:   0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration:  0.01ms !important;
+  }
+
+  .page-transition { animation: none; }
+  .skeleton        { animation: none; background: var(--surface-2); }
+  .scroll-reveal   { opacity: 1; transform: none; transition: none; }
+}
+
+/* ═════════════════════════════════════════
+   COOKIE JAR (Rewards Page)
+═════════════════════════════════════════ */
+
+.rewards-jar-section {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  padding:        20px 0 10px;
+}
+
+/* Constrain the SVG to a sensible size */
+.rewards-jar-wrapper {
+  width:    160px;
+  height:   200px;
+}
+
+.cookie-jar-svg {
+  width:  100%;
+  height: 100%;
+  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  transition: filter 0.4s ease;
+}
+
+/* Gold glow when jar is full at 500+ points */
+.cookie-jar-glow {
+  filter: drop-shadow(0 0 18px rgba(201,150,58,0.55))
+          drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  animation: jarPulse 2s ease-in-out infinite;
+}
+
+@keyframes jarPulse {
+  0%, 100% { filter: drop-shadow(0 0 18px rgba(201,150,58,0.55)) drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
+  50%       { filter: drop-shadow(0 0 28px rgba(232,184,109,0.75)) drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
+}
+
+/* Cookie inside the jar drops in */
+.jar-cookie {
+  animation: cookieDrop 0.4s ease-out both;
+}
+
+@keyframes cookieDrop {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Overflow cookies bounce out the top */
+.jar-cookie-overflow {
+  animation: cookieOverflow 0.5s ease-out both;
+}
+
+@keyframes cookieOverflow {
+  from { opacity: 0; transform: translateY(10px) scale(0.8); }
+  to   { opacity: 1; transform: translateY(0)   scale(1); }
+}
+
+.rewards-jar-text {
+  color:      var(--muted);
+  font-size:  0.88rem;
+  text-align: center;
+  margin-top: 10px;
+}
+
+/* ═════════════════════════════════════════
+   COOKIE OF THE WEEK (Home Page)
+═════════════════════════════════════════ */
+
+.cotw-section {
+  max-width:  1100px;
+  margin:     40px auto;
+  padding:    0 40px;
+}
+
+.cotw-inner {
+  display:       flex;
+  gap:           40px;
+  align-items:   center;
+  background:    var(--surface);
+  border:        2px solid var(--gold);
+  border-radius: var(--radius);
+  padding:       36px;
+  box-shadow:    0 0 40px rgba(201,150,58,0.18),
+                 0 0 80px rgba(201,150,58,0.08);
+  animation:     cotwGlow 3s ease-in-out infinite;
+}
+
+@keyframes cotwGlow {
+  0%, 100% { box-shadow: 0 0 30px rgba(201,150,58,0.15), 0 0 60px rgba(201,150,58,0.06); }
+  50%       { box-shadow: 0 0 50px rgba(201,150,58,0.28), 0 0 90px rgba(201,150,58,0.12); }
+}
+
+.cotw-image-wrap { flex-shrink: 0; }
+
+.cotw-image {
+  width:         300px;
+  max-width:     100%;
+  border-radius: calc(var(--radius) - 2px);
+  object-fit:    cover;
+}
+
+.cotw-details { flex: 1; }
+
+.cotw-label {
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color:          var(--gold);
+  display:        block;
+  margin-bottom:  8px;
+}
+
+.cotw-name {
+  font-family:   var(--font-display);
+  font-size:     2rem;
+  color:         var(--gold-light);
+  margin:        0 0 12px;
+}
+
+.cotw-description {
+  color:       var(--muted);
+  line-height: 1.7;
+  margin:      0 0 10px;
+  text-align:  left;
+}
+
+.cotw-tagline {
+  color:       var(--cream);
+  font-style:  italic;
+  font-size:   0.95rem;
+  margin:      0 0 10px;
+  text-align:  left;
+}
+
+.cotw-allergens {
+  color:     var(--muted);
+  font-size: 0.82rem;
+  margin:    0 0 20px;
+  text-align: left;
+}
+
+.cotw-order-btn {
+  display:       inline-block;
+  background:    var(--gold);
+  color:         var(--bg);
+  border-radius: var(--radius);
+  padding:       12px 28px;
+  font-family:   var(--font-display);
+  font-weight:   700;
+  font-size:     1rem;
+  text-decoration: none;
+  transition:    all var(--transition);
+}
+
+.cotw-order-btn:hover {
+  background:  var(--gold-light);
+  box-shadow:  0 6px 20px rgba(201,150,58,0.4);
+  color:       var(--bg);
+}
+
+@media (max-width: 768px) {
+  .cotw-section  { padding: 0 16px; margin: 28px auto; }
+  .cotw-inner    { flex-direction: column; padding: 24px 20px; gap: 20px; }
+  .cotw-image    { width: 100%; }
+  .cotw-name     { font-size: 1.5rem; }
+}
+
+/* ═════════════════════════════════════════
+   GIFT MESSAGE (Order Page)
+═════════════════════════════════════════ */
+
+.gift-toggle-label {
+  display:     flex;
+  align-items: center;
+  gap:         0;
+  cursor:      pointer;
+  color:       var(--cream);
+  font-size:   0.95rem;
+  user-select: none;
+}
+
+/* Preview card that shows how the gift tag will look */
+.gift-preview-card {
+  background:    #fffbf0;
+  border:        2px solid var(--gold);
+  border-radius: var(--radius);
+  padding:       20px 24px;
+  position:      relative;
+  box-shadow:    0 4px 16px rgba(0,0,0,0.25);
+}
+
+.gift-preview-to {
+  color:         #2a1c0e;
+  font-weight:   700;
+  font-size:     0.88rem;
+  margin-bottom: 8px;
+}
+
+.gift-preview-msg {
+  color:       #3a2614;
+  font-size:   0.95rem;
+  line-height: 1.7;
+  margin:      0 0 10px;
+  text-align:  left;
+}
+
+.gift-preview-from {
+  color:     #9a8070;
+  font-size: 0.8rem;
+  margin:    0;
+  text-align: right;
+}
+
+/* Gift badge on order history */
+.order-gift-badge {
+  background:    rgba(201,150,58,0.14);
+  border:        1px solid rgba(201,150,58,0.35);
+  color:         var(--gold);
+  font-size:     0.72rem;
+  font-weight:   700;
+  padding:       2px 10px;
+  border-radius: 50px;
+}
+
+/* ═════════════════════════════════════════
+   BUNDLE BUILDER PAGE
+═════════════════════════════════════════ */
+
+/* Two-column layout: selector left, box right */
+.builder-layout {
+  display:   grid;
+  grid-template-columns: 1fr 380px;
+  gap:       32px;
+  max-width: 1200px;
+  margin:    0 auto;
+  padding:   0 40px 60px;
+}
+
+.builder-section-heading {
+  font-family:   var(--font-display);
+  font-size:     1.4rem;
+  color:         var(--gold-light);
+  margin-bottom: 12px;
+}
+
+/* ── Cookie selector grid ── */
+.builder-cookie-grid {
+  display:               grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap:                   14px;
+}
+
+.builder-cookie-card {
+  background:    var(--surface);
+  border:        2px solid rgba(201,150,58,0.12);
+  border-radius: var(--radius);
+  padding:       16px 12px;
+  text-align:    center;
+  cursor:        pointer;
+  position:      relative;
+  transition:    all 0.2s ease;
+  user-select:   none;
+}
+
+.builder-cookie-card:hover {
+  border-color: rgba(201,150,58,0.4);
+  transform:    translateY(-2px);
+}
+
+.builder-cookie-selected {
+  border-color: var(--gold);
+  background:   rgba(201,150,58,0.08);
+}
+
+.builder-cookie-img {
+  width:         100%;
+  height:        80px;
+  object-fit:    cover;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+
+.builder-cookie-name {
+  color:     var(--cream);
+  font-size: 0.82rem;
+  font-weight: 600;
+  display:   block;
+}
+
+/* Selected count badge */
+.builder-cookie-qty-badge {
+  position:      absolute;
+  top:           -8px;
+  right:         -8px;
+  background:    var(--gold);
+  color:         var(--bg);
+  width:         22px;
+  height:        22px;
+  border-radius: 50%;
+  font-size:     0.72rem;
+  font-weight:   700;
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  animation:     popIn 0.15s ease;
+}
+
+@keyframes popIn {
+  from { transform: scale(0.5); }
+  to   { transform: scale(1); }
+}
+
+/* ── Box panel (right column) ── */
+.builder-box-panel {
+  background:    var(--surface);
+  border:        1px solid rgba(201,150,58,0.2);
+  border-radius: var(--radius);
+  padding:       24px;
+  display:       flex;
+  flex-direction: column;
+  gap:           16px;
+  position:      sticky;
+  top:           80px;
+  align-self:    flex-start;
+  max-height:    calc(100vh - 100px);
+  overflow-y:    auto;
+}
+
+/* Visual cookie grid slots */
+.builder-visual-grid {
+  display:               grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap:                   4px;
+}
+
+.builder-slot {
+  aspect-ratio:  1;
+  background:    var(--surface-2);
+  border:        1px dashed rgba(201,150,58,0.2);
+  border-radius: 6px;
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  font-size:     0.85rem;
+  transition:    all 0.2s ease;
+}
+
+.builder-slot-filled {
+  background:    rgba(201,150,58,0.1);
+  border-color:  rgba(201,150,58,0.35);
+}
+
+/* Quantity controls per flavor */
+.builder-selections { display: flex; flex-direction: column; gap: 8px; }
+
+.builder-selection-row {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  font-size:       0.88rem;
+}
+
+.builder-sel-name { color: var(--cream); font-weight: 600; }
+
+.builder-qty-ctrl {
+  display:     flex;
+  align-items: center;
+  gap:         8px;
+}
+
+.builder-qty-btn {
+  width:         28px;
+  height:        28px;
+  border-radius: 50%;
+  border:        1px solid rgba(201,150,58,0.35);
+  background:    transparent;
+  color:         var(--gold);
+  cursor:        pointer;
+  font-size:     1.1rem;
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  transition:    all 0.2s ease;
+  min-height:    unset !important;
+  padding:       0;
+}
+
+.builder-qty-btn:hover { background: rgba(201,150,58,0.12); }
+.builder-qty-val       { color: var(--cream); font-weight: 700; min-width: 20px; text-align: center; }
+
+/* Summary and add button */
+.builder-summary        { border-top: 1px solid rgba(201,150,58,0.15); padding-top: 14px; }
+.builder-summary-row    { display: flex; justify-content: space-between; color: var(--cream); font-size: 0.9rem; padding: 4px 0; }
+.builder-summary-total  { font-weight: 700; font-size: 1.05rem; color: var(--gold-light); border-top: 1px solid rgba(201,150,58,0.12); padding-top: 8px; margin-top: 4px; }
+
+.builder-add-btn {
+  width:         100%;
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: var(--radius);
+  padding:       13px 20px;
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  cursor:        pointer;
+  margin-top:    12px;
+  transition:    all 0.3s ease;
+}
+
+.builder-add-btn:hover      { background: var(--gold-light); box-shadow: 0 6px 20px rgba(201,150,58,0.4); }
+.builder-add-btn-disabled   { opacity: 0.45; cursor: not-allowed; }
+.builder-add-btn-disabled:hover { background: var(--gold); box-shadow: none; }
+
+@media (max-width: 900px) {
+  .builder-layout { grid-template-columns: 1fr; padding: 0 16px 40px; }
+  .builder-box-panel { position: static; max-height: unset; }
+}
+
+/* ═════════════════════════════════════════
+   CATERING PAGE
+═════════════════════════════════════════ */
+
+.catering-hero {
+  text-align:  center;
+  padding:     60px 40px 40px;
+  background:  radial-gradient(ellipse at center, rgba(201,150,58,0.08) 0%, transparent 70%);
+}
+
+.catering-hero-sub {
+  color:     var(--muted);
+  font-size: 1rem;
+  max-width: 460px;
+  margin:    8px auto 0;
+  line-height: 1.75;
+  text-align: center;
+}
+
+.catering-pricing {
+  max-width:  1000px;
+  margin:     40px auto;
+  padding:    0 40px;
+  text-align: center;
+}
+
+.catering-pricing h2 {
+  font-family:   var(--font-display);
+  color:         var(--gold-light);
+  margin-bottom: 20px;
+}
+
+.catering-pricing-grid {
+  display:               grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap:                   16px;
+}
+
+.catering-price-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201,150,58,0.2);
+  border-radius: var(--radius);
+  padding:       20px 16px;
+  display:       flex;
+  flex-direction: column;
+  gap:           6px;
+  text-align:    center;
+}
+
+.catering-price-label  { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+.catering-price-qty    { color: var(--cream); font-weight: 600; }
+.catering-price-amount { font-family: var(--font-display); font-size: 1.4rem; color: var(--gold); font-weight: 700; }
+
+.catering-form-section { max-width: 820px; margin: 0 auto 60px; padding: 0 40px; }
+.catering-form-section h2 { font-family: var(--font-display); color: var(--gold-light); margin-bottom: 20px; }
+
+.catering-flavors-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin-top: 8px; }
+
+.catering-success {
+  text-align:    center;
+  padding:       80px 40px;
+  max-width:     480px;
+  margin:        60px auto;
+  background:    var(--surface);
+  border:        1px solid rgba(201,150,58,0.2);
+  border-radius: var(--radius);
+}
+
+.catering-success h1 { margin-top: 16px; }
+.catering-success p  { color: var(--muted); line-height: 1.75; text-align: center; }
+
+/* Push notification settings box */
+.push-settings-box {
+  background:    var(--surface-2);
+  border:        1px solid rgba(201,150,58,0.2);
+  border-radius: var(--radius);
+  padding:       20px 24px;
+  margin-top:    20px;
+}
+
+.push-settings-box h3 { color: var(--gold); font-family: var(--font-display); font-size: 1rem; margin-bottom: 6px; }
+
+@media (max-width: 768px) {
+  .catering-pricing   { padding: 0 16px; }
+  .catering-form-section { padding: 0 16px; }
+  .catering-hero      { padding: 40px 20px 28px; }
+}
+
+/* ═════════════════════════════════════════
+   AUDIT LOG (Admin Panel)
+   Read-only table of admin actions.
+═════════════════════════════════════════ */
+
+/* Filter bar above the table */
+.audit-filter-bar {
+  display:     flex;
+  gap:         10px;
+  flex-wrap:   wrap;
+  align-items: center;
+  margin:      16px 0 12px;
+  /* overflow must stay visible so the native <select> popup
+     can render outside the flex container's bounds */
+  overflow:    visible;
+}
+
+.audit-filter-input {
+  background:    var(--surface-2);
+  border:        1px solid rgba(201, 150, 58, 0.25);
+  border-radius: 8px;
+  padding:       8px 12px;
+  color:         var(--cream);
+  font-size:     0.85rem;
+  font-family:   var(--font-body);
+  outline:       none;
+  transition:    border-color 0.2s ease;
+  height:        36px;
+}
+
+.audit-filter-input:focus { border-color: var(--gold); }
+
+/* Horizontal scroll wrapper so the table doesn't break the layout */
+.audit-table-wrapper {
+  overflow-x:    auto;
+  margin-top:    12px;
+  border:        1px solid rgba(201, 150, 58, 0.15);
+  border-radius: var(--radius);
+}
+
+/* The audit log table */
+.audit-table {
+  width:           100%;
+  border-collapse: collapse;
+  font-size:       0.85rem;
+  white-space:     nowrap;
+}
+
+.audit-table thead {
+  background:  var(--surface-2);
+}
+
+.audit-table th {
+  padding:    10px 14px;
+  text-align: left;
+  color:      var(--gold);
+  font-size:  0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.2);
+}
+
+.audit-table td {
+  padding:      10px 14px;
+  color:        var(--cream);
+  border-bottom: 1px solid rgba(201, 150, 58, 0.06);
+  vertical-align: middle;
+}
+
+.audit-table tbody tr:last-child td { border-bottom: none; }
+
+.audit-table tbody tr:hover {
+  background: rgba(201, 150, 58, 0.04);
+}
+
+/* Action type badge */
+.audit-action-badge {
+  background:    rgba(201, 150, 58, 0.1);
+  border:        1px solid rgba(201, 150, 58, 0.25);
+  color:         var(--gold-light);
+  font-size:     0.72rem;
+  padding:       3px 10px;
+  border-radius: 50px;
+  white-space:   nowrap;
+}
+
+/* Pagination controls below the table */
+.audit-pagination {
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  gap:             16px;
+  margin-top:      16px;
+  padding-bottom:  20px;
+}
+
+@media (max-width: 768px) {
+  .audit-filter-bar  { flex-direction: column; align-items: stretch; }
+  .audit-filter-input { width: 100%; }
+  .audit-table-wrapper { font-size: 0.78rem; }
+}
+
+/* ═════════════════════════════════════════
+   ORDER SUCCESS PAGE (Stripe)
+   Shown after successful payment redirect.
+═════════════════════════════════════════ */
+
+/* Full-page success card */
+.success-page {
+  text-align: center;
+  padding:    60px 40px;
+  max-width:  640px;
+  margin:     0 auto;
+}
+
+/* Animated check icon that pops into view */
+.success-icon {
+  margin-bottom: 24px;
+  animation:     successPop 0.5s ease both;
+}
+
+@keyframes successPop {
+  0%   { transform: scale(0);   opacity: 0; }
+  70%  { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* Gold order number below the heading */
+.order-number-display {
+  font-family:  var(--font-display);
+  font-size:    1.5rem;
+  color:        var(--gold);
+  margin:       12px 0 24px;
+  text-align:   center;
+}
+
+/* Summary card with order details */
+.success-summary {
+  background:    var(--surface-2);
+  border:        1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+  padding:       24px 28px;
+  margin:        0 0 24px;
+  text-align:    left;
+}
+
+.success-summary p {
+  color:         var(--cream);
+  text-align:    left;
+  margin-bottom: 8px;
+  font-size:     0.95rem;
+  line-height:   1.6;
+}
+
+/* Gold highlighted points line */
+.points-earned {
+  color:       var(--gold) !important;
+  font-weight: 600;
+  margin-top:  16px !important;
+  padding-top: 12px;
+  border-top:  1px solid rgba(201, 150, 58, 0.15);
+}
+
+/* "What happens next" section */
+.success-next-steps {
+  text-align: left;
+  margin:     0 0 32px;
+}
+
+.success-next-steps p {
+  color:         var(--muted);
+  text-align:    left;
+  margin-bottom: 8px;
+  line-height:   1.7;
+  font-size:     0.92rem;
+}
+
+/* Action buttons row */
+.success-buttons {
+  display:         flex;
+  gap:             14px;
+  justify-content: center;
+  flex-wrap:       wrap;
+  margin-top:      8px;
+}
+
+/* ─────────────────────────────────────────
+   Stripe security notice on the order form
+───────────────────────────────────────── */
+.stripe-notice {
+  background:    rgba(201, 150, 58, 0.06);
+  border:        1px solid rgba(201, 150, 58, 0.2);
+  border-radius: 8px;
+  padding:       10px 16px;
+  font-size:     0.82rem;
+  color:         var(--muted);
+  text-align:    center;
+  margin:        16px 0 8px;
+}
+
+@media (max-width: 768px) {
+  .success-page       { padding: 36px 20px; }
+  .success-summary    { padding: 18px 20px; }
+  .success-buttons    { flex-direction: column; align-items: center; }
+  .success-buttons a  { width: 100%; }
+  .success-buttons button { width: 100%; }
+}

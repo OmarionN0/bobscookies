@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+bcrypt
+python-jose[cryptography]
+python-dotenv
+psycopg2-binary
+sendgrid
+passlib[bcrypt]
+pywebpush
+stripe

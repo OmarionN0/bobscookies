@@ -1,0 +1,50 @@
+# ── Secrets and environment variables ─────────────────────────────────────────
+# NEVER commit .env files — they contain API keys, database passwords, and
+# JWT secrets. Use .env.example as the committed template instead.
+.env
+.env.local
+.env.production
+.env.development
+.env.test
+*.env
+
+# ── Python ─────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyc
+*.pyo
+*.pyd
+venv/
+env/
+.venv/
+.env/
+*.egg-info/
+dist/
+build/
+*.egg
+
+# ── Database files — contain real user data ────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Node / Frontend ────────────────────────────────────────────────────────────
+node_modules/
+dist/
+.next/
+out/
+
+# ── OS generated files ─────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# ── Editor directories ─────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo

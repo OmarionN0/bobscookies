@@ -1,0 +1,190 @@
+import { useState, useEffect, useCallback } from "react";
+import StatusBadge from "../components/StatusBadge";
+import OrderSkeleton from "../components/OrderSkeleton";
+
+const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+function OrderHistory({ token }) {
+  const [orders, setOrders]               = useState([]);
+  const [loading, setLoading]             = useState(true);
+  const [lastRefreshed, setLastRefreshed] = useState(null);
+  // Which order is pending a cancel confirmation dialog
+  const [cancelPending, setCancelPending] = useState(null);
+
+  useEffect(() => { document.title = "Bob's Cookies | Order History"; }, []);
+
+  // ── Fetch orders ───────────────────────────────────────────────────────────
+  // Wrapped in useCallback so the auto-refresh interval can call it too
+  const fetchOrders = useCallback(() => {
+    fetch(`${API}/orders/me?token=${token}`)
+      .then(res => res.json())
+      .then(data => {
+        setOrders(Array.isArray(data) ? data : []);
+        setLoading(false);
+        setLastRefreshed(new Date().toLocaleTimeString());
+      })
+      .catch(() => setLoading(false));
+  }, [token]);
+
+  // Fetch on mount
+  useEffect(() => { fetchOrders(); }, [fetchOrders]);
+
+  // ── Auto-refresh every 30 seconds ─────────────────────────────────────────
+  // Allows customers to see status updates without manually reloading the page
+  useEffect(() => {
+    const interval = setInterval(fetchOrders, 30000);
+    return () => clearInterval(interval); // clear on unmount
+  }, [fetchOrders]);
+
+  // ── Status label helper ────────────────────────────────────────────────────
+  function statusMessage(status) {
+    if (status === "Pending")   return "We have received your order and will start baking soon!";
+    if (status === "Baking")    return "Your cookies are in the oven right now!";
+    if (status === "Ready")     return "Your order is ready for pickup or on its way!";
+    if (status === "Delivered") return "Enjoy your cookies!";
+    if (status === "Cancelled") return "This order has been cancelled.";
+    return "";
+  }
+
+  // ── Cancel order ──────────────────────────────────────────────────────────
+  function isEligibleToCancel(order) {
+    if (order.cancelled || order.status === "Cancelled") return false;
+    if (!["Pending", "pending"].includes(order.status))  return false;
+    if (!order.created_at) return false;
+    const placed = new Date(order.created_at);
+    return (Date.now() - placed.getTime()) < 60 * 60 * 1000; // within 1 hour
+  }
+
+  function handleCancelConfirm(order) {
+    fetch(`${API}/orders/${order.id}/cancel?token=${token}`, { method: "PUT" })
+      .then(r => r.json())
+      .then(() => { setCancelPending(null); fetchOrders(); });
+  }
+
+  return (
+    <main className="order-wrapper">
+      <h1>Order History</h1>
+
+      {/* ── Refresh controls ── */}
+      <div className="order-history-toolbar">
+        <button className="refresh-btn" onClick={fetchOrders}>
+          Refresh Status
+        </button>
+        {lastRefreshed && (
+          <span className="refresh-time">Last updated at {lastRefreshed}</span>
+        )}
+      </div>
+
+      {loading ? (
+        /* ── Skeleton: 3 order card placeholders ── */
+        <div className="order-history-list">
+          {[...Array(3)].map((_, i) => <OrderSkeleton key={i} />)}
+        </div>
+
+      ) : orders.length === 0 ? (
+        <p style={{ color: "var(--muted)", textAlign: "center", marginTop: "40px" }}>
+          No orders have been placed yet.
+        </p>
+
+      ) : (
+        <div className="order-history-list">
+          {orders.map((order, index) => (
+            <div key={order.id || index} className={`order-history-card ${order.cancelled ? "order-card-cancelled" : ""}`}>
+
+              {/* ── Card header: order number + status badge ── */}
+              <div className="order-history-header">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  {order.order_number && (
+                    <span className="order-number-label">#{order.order_number}</span>
+                  )}
+                  {!order.order_number && (
+                    <span className="order-history-id">Order #{order.id}</span>
+                  )}
+                  {/* Gift ribbon badge */}
+                  {order.is_gift && (
+                    <span className="order-gift-badge" title={`Gift for ${order.gift_recipient || "someone special"}`}>
+                      🎁 Gift
+                    </span>
+                  )}
+                </div>
+                <StatusBadge status={order.cancelled ? "Cancelled" : (order.status || "Pending")} />
+              </div>
+
+              {/* Human-readable status message */}
+              <p className="order-status-msg">
+                {statusMessage(order.cancelled ? "Cancelled" : (order.status || "Pending"))}
+              </p>
+
+              {/* Cancellation time if cancelled */}
+              {order.cancelled && order.cancelled_at && (
+                <p style={{ color: "var(--muted)", fontSize: "0.8rem", textAlign: "left" }}>
+                  Cancelled at {new Date(order.cancelled_at).toLocaleString()}
+                </p>
+              )}
+
+              {/* Bundle line items */}
+              {order.items && order.items.length > 0 ? (
+                <div className="order-history-items">
+                  {order.items.map((item, i) => (
+                    <div key={i} className="order-history-item-row">
+                      <span>{item.bundle_name}</span>
+                      <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>{item.flavor}</span>
+                      <span style={{ color: "var(--gold)" }}>${item.price.toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                /* Fallback for legacy orders that predate the bundle system */
+                <div className="order-history-items">
+                  <div className="order-history-item-row">
+                    <span>{order.cookie}</span>
+                    <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                      Qty: {order.quanity}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Fulfillment details */}
+              <div className="order-history-meta">
+                <span>
+                  {order.delivery === "delivery" ? "Delivery" : "Pickup"}
+                  {order.pickup_time ? ` · ${order.pickup_time}` : ""}
+                </span>
+              </div>
+
+              {/* ── Cancel button (only for eligible orders) ── */}
+              {isEligibleToCancel(order) && (
+                <div style={{ marginTop: "8px" }}>
+                  {cancelPending === order.id ? (
+                    <div className="cancel-confirm-dialog">
+                      <p className="cancel-confirm-text">
+                        Are you sure you want to cancel order {order.order_number || `#${order.id}`}?
+                        Your reward points will be restored.
+                      </p>
+                      <div style={{ display: "flex", gap: "10px" }}>
+                        <button className="cancel-confirm-yes" onClick={() => handleCancelConfirm(order)}>
+                          Yes, Cancel Order
+                        </button>
+                        <button className="cancel-confirm-no" onClick={() => setCancelPending(null)}>
+                          Keep Order
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="cancel-order-btn" onClick={() => setCancelPending(order.id)}>
+                      Cancel Order
+                    </button>
+                  )}
+                </div>
+              )}
+
+            </div>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
+export default OrderHistory;
