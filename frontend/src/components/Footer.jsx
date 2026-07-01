@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import gmailLogo from "./gma.png";
 
 function Footer() {
   return (
@@ -43,10 +44,9 @@ function Footer() {
         {/* Contact */}
         <div className="footer-links">
           <h4>Contact</h4>
-          <a href="mailto:bobscookies@gmail.com" className="social-link">
-            <span className="social-link">
-            <img src={gmailLogo} alt="Gmail" width="44" height="44" style={{ objectFit: "contain" }}/>
-            /</span>
+          <a href="mailto:ordersbobscookies@gmail.com" className="social-link">
+            <img src={gmailLogo} alt="Gmail" width="20" height="20" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: "6px" }}/>
+            ordersbobscookies@gmail.com
           </a>
           
           <span className="social-link" style={{ cursor: "default" }}>
