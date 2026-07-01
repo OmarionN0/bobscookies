@@ -6,6 +6,19 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CookieCard from "../components/Cookiecard";
 import CookieCardSkeleton from "../components/CookieCardSkeleton";
+import biscoffImg from "../components/biscoff.png";
+import lemonImg from "../components/Lemon (2).png";
+import redVImg from "../components/RedV.png";
+
+const LOCAL_IMAGES = { biscoff: biscoffImg, lemon: lemonImg, red: redVImg };
+
+function localImage(name) {
+  const lower = name.toLowerCase();
+  if (lower.includes("biscoff")) return LOCAL_IMAGES.biscoff;
+  if (lower.includes("lemon"))   return LOCAL_IMAGES.lemon;
+  if (lower.includes("red"))     return LOCAL_IMAGES.red;
+  return null;
+}
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -85,7 +98,7 @@ function Menu() {
                 price={cookie.price}
                 instock={cookie.instock}
                 allergens={cookie.allergens}
-                image={cookie.image}
+                image={localImage(cookie.name) ?? cookie.image}
               />
             ))}
           </div>

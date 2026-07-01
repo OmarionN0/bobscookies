@@ -4,6 +4,9 @@
 
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import tikLogo from "../components/tik.png";
+import igLogo from "../components/ig.jpg";
+import gmailLogo from "../components/gma.png";
 
 function Contact() {
   useEffect(() => { document.title = "Bob's Cookies | Contact"; }, []);
@@ -39,10 +42,8 @@ function Contact() {
 
   // Emoji icons for contact cards
   const CONTACT_CARDS = [
-    { icon: "📧", title: "Email Us",     detail: "bobscookies@gmail.com",
-      sub: "We respond within 24 hours", href: "mailto:bobscookies@gmail.com" },
-    { icon: "📱", title: "Text or Call", detail: "(662) 555-0100",
-      sub: "Monday through Saturday",    href: "tel:6625550100" },
+    { icon: "📧", title: "Email Us",     detail: "ordersbobscookies@gmail.com",
+      sub: "We respond within 24 hours", href: "mailto:ordersbobscookies@gmail.com" },
     { icon: "📍", title: "Location",     detail: "Starkville MS",
       sub: "Pickup and delivery available", href: null },
   ];
@@ -98,14 +99,25 @@ function Contact() {
         <p className="contact-section-sub">Stay up to date with new flavors and pop-up events</p>
         <div className="social-cards-grid">
           <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-platform-card">
-            <span className="social-platform-icon">🎵</span>
+            <span className="social-platform-icon">
+              <img src={tikLogo} alt="TikTok" width="44" height="44" style={{ objectFit: "contain" }}/>
+            </span>
             <span className="social-platform-name">TikTok</span>
-            <span className="social-platform-handle">@MrBakenShake</span>
+            <span className="social-platform-handle">@bobscookies.co</span>
           </a>
           <a href="https://bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
-            <span className="social-platform-icon">📸</span>
+            <span className="social-platform-icon">
+              <img src={igLogo} alt="Instagram" width="44" height="44" style={{ objectFit: "contain", borderRadius: "10px" }}/>
+            </span>
             <span className="social-platform-name">Instagram</span>
             <span className="social-platform-handle">@BobsCookies</span>
+          </a>
+          <a href="mailto:ordersbobscookies@gmail.com" className="social-platform-card">
+            <span className="social-platform-icon">
+              <img src={gmailLogo} alt="Gmail" width="44" height="44" style={{ objectFit: "contain" }}/>
+            </span>
+            <span className="social-platform-name">Gmail</span>
+            <span className="social-platform-handle">ordersbobscookies@gmail.com</span>
           </a>
         </div>
       </section>

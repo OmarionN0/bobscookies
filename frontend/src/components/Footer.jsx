@@ -44,11 +44,11 @@ function Footer() {
         <div className="footer-links">
           <h4>Contact</h4>
           <a href="mailto:bobscookies@gmail.com" className="social-link">
-            📧 bobscookies@gmail.com
+            <span className="social-link">
+            <img src={gmailLogo} alt="Gmail" width="44" height="44" style={{ objectFit: "contain" }}/>
+            /</span>
           </a>
-          <a href="tel:6625550100" className="social-link">
-            📱 (662) 555-0100
-          </a>
+          
           <span className="social-link" style={{ cursor: "default" }}>
             📍 Starkville, MS
           </span>
