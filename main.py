@@ -1273,22 +1273,19 @@ def generate_2fa_code() -> str:
 
 
 def send_2fa_code(username: str, email: str, code: str):
-    """
-    In production replace the print statement with a real email call.
-
-    Example with SendGrid:
+    
         from sendgrid import SendGridAPIClient
         from sendgrid.helpers.mail import Mail
         sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
         message = Mail(
-            from_email="noreply@bobscookies.com",
+            from_email="noreply@bobscookiesco.com",
             to_emails=email,
             subject="Your Bob's Cookies admin verification code",
             html_content=f"<p>Your 2FA code is: <strong>{code}</strong></p>"
                          f"<p>It expires in 10 minutes.</p>",
         )
         sg.send(message)
-    """
+    
     print(f"\n[2FA] Code for admin '{username}': {code}  (expires in 10 minutes)\n")
 
 
