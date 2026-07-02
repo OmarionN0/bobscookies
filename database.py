@@ -320,7 +320,7 @@ def seed_bundles():
             return
 
         bundles = [
-            # ── Build Your Own (customer picks flavors) ─────────────────────
+            # ── Regular Packs (customer picks flavors) ───────────────────────
             BundleModel(name="4 Pack", quantity=4, price=14.00, savings=0.0,
                 description="4 cookies, your choice of flavors. Mix and match or pick one.",
                 isActive=True, isSpecial=False, category="everyday", badge=None),
@@ -340,6 +340,19 @@ def seed_bundles():
             BundleModel(name="Deluxe Sampler", quantity=24, price=72.00, savings=0.0,
                 description="Two of every flavor. For serious cookie enthusiasts.",
                 isActive=True, isSpecial=False, category="sampler", badge=None),
+            # ── Party Packs (customer picks flavors, bulk discount) ──────────
+            BundleModel(name="3 Dozen", quantity=36, price=115.00, savings=0.0,
+                description="36 cookies, your choice of flavors. $3.19/cookie.",
+                isActive=True, isSpecial=False, category="party", badge=None),
+            BundleModel(name="4 Dozen", quantity=48, price=148.00, savings=0.0,
+                description="48 cookies, your choice of flavors. $3.08/cookie.",
+                isActive=True, isSpecial=False, category="party", badge=None),
+            BundleModel(name="5 Dozen", quantity=60, price=180.00, savings=0.0,
+                description="60 cookies, your choice of flavors. $3.00/cookie.",
+                isActive=True, isSpecial=False, category="party", badge=None),
+            BundleModel(name="6 Dozen", quantity=72, price=210.00, savings=0.0,
+                description="72 cookies, your choice of flavors. $2.92/cookie.",
+                isActive=True, isSpecial=False, category="party", badge=None),
         ]
         for b in bundles:
             db.add(b)

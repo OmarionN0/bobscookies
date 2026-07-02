@@ -1333,6 +1333,22 @@ def verify_2fa(data: TwoFactorVerify, db: Session = Depends(get_db)):
     return {"message": "Verification successful", "token": token, "username": user.username}
 
 
+def send_password_reset_email(email: str, token: str):
+    from sendgrid import SendGridAPIClient
+    from sendgrid.helpers.mail import Mail
+    sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
+    reset_url = f"{FRONTEND_URL}/reset-password?token={token}"
+    message = Mail(
+        from_email="noreply@bobscookiesco.com",
+        to_emails=email,
+        subject="Reset your Bob's Cookies password",
+        html_content=f"<p>Click the link below to reset your password:</p>"
+                     f"<p><a href=\"{reset_url}\">{reset_url}</a></p>"
+                     f"<p>This link expires in 1 hour.</p>",
+    )
+    sg.send(message)
+
+
 @app.post("/forgot-password")
 def forgot_password(data: PasswordResetRequest, db: Session = Depends(get_db)):
     user = db.query(UserModel).filter(UserModel.email == data.email).first()
@@ -1344,8 +1360,7 @@ def forgot_password(data: PasswordResetRequest, db: Session = Depends(get_db)):
             expires_at=expires.isoformat(), used=False,
         ))
         db.commit()
-        # TODO: Replace with SendGrid when ready
-        print(f"\n[PASSWORD RESET] Reset URL: http://localhost:5173/reset-password?token={token}\n")
+        send_password_reset_email(data.email, token)
     return {"message": "If that email is registered we sent you a reset link. Check your inbox!"}
 
 
@@ -1426,9 +1441,28 @@ def unfeature_cookie(cookie_id: int, token: str, db: Session = Depends(get_db)):
 
 # ── Catering Inquiries ─────────────────────────────────────────────────────────
 
+def send_catering_notification(inquiry: CateringInquiryModel):
+    from sendgrid import SendGridAPIClient
+    from sendgrid.helpers.mail import Mail
+    sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
+    message = Mail(
+        from_email="noreply@bobscookiesco.com",
+        to_emails="bobscookies@gmail.com",
+        subject=f"New catering inquiry from {inquiry.name}",
+        html_content=f"<p>New catering inquiry from <strong>{inquiry.name}</strong> "
+                     f"&lt;{inquiry.email}&gt;</p>"
+                     f"<p>Event: {inquiry.event_type} on {inquiry.event_date} "
+                     f"({inquiry.guests} guests)</p>"
+                     f"<p>Cookies needed: {inquiry.cookies_needed}</p>"
+                     f"<p>Flavors: {inquiry.flavors}</p>"
+                     f"<p>Special requests: {inquiry.special_requests or 'None'}</p>",
+    )
+    sg.send(message)
+
+
 @app.post("/catering")
 def submit_catering(data: CateringInquiryCreate, db: Session = Depends(get_db)):
-    """Saves a catering inquiry and logs it to the console."""
+    """Saves a catering inquiry and emails Bob a notification."""
     inquiry = CateringInquiryModel(
         name=data.name, email=data.email, phone=data.phone,
         event_type=data.event_type, event_date=data.event_date,
@@ -1442,9 +1476,7 @@ def submit_catering(data: CateringInquiryCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(inquiry)
 
-    # TODO: replace with SendGrid email notification when SENDGRID_API_KEY is set
-    print(f"\n[CATERING] New inquiry from {data.name} <{data.email}> "
-          f"for {data.event_type} on {data.event_date} ({data.guests} guests)\n")
+    send_catering_notification(inquiry)
 
     return {"message": "Thank you! We will be in touch within 24 hours."}
 
@@ -1778,6 +1810,23 @@ async def create_checkout_session(
     return {"checkout_url": session.url}
 
 
+def send_order_confirmation_email(order: OrderModel, amount_total_cents: int):
+    from sendgrid import SendGridAPIClient
+    from sendgrid.helpers.mail import Mail
+    sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
+    message = Mail(
+        from_email="noreply@bobscookiesco.com",
+        to_emails=order.email,
+        subject=f"Your Bob's Cookies order {order.order_number} is confirmed!",
+        html_content=f"<p>Hi {order.name}, thanks for your order!</p>"
+                     f"<p>Order number: <strong>{order.order_number}</strong></p>"
+                     f"<p>{order.cookie} — {order.quanity} cookies</p>"
+                     f"<p>Total paid: ${(amount_total_cents / 100):.2f}</p>"
+                     f"<p>We'll notify you when it's ready.</p>",
+    )
+    sg.send(message)
+
+
 @app.post("/webhook")
 async def stripe_webhook(
     request: Request,
@@ -1836,6 +1885,10 @@ async def stripe_webhook(
             order.payment_status   = "paid"
             order.stripe_payment_id = session.get("payment_intent")
             db.commit()
+
+            # Email the customer their order confirmation
+            if order.email:
+                send_order_confirmation_email(order, session.get("amount_total", 0))
 
             # Award loyalty points (30 per cookie) to the customer
             user = db.query(UserModel).filter(

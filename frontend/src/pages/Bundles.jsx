@@ -1,6 +1,6 @@
 // Bundles.jsx — main selling page.
-// TYPE 1 - Samplers: Bob picks the flavors, customer chooses how many boxes.
-// TYPE 2 - Build Your Own: customer uses +/− to fill the box to the exact count.
+// Regular Packs / Party Packs: customer uses +/− to fill the box to the exact count.
+// Samplers: Bob picks the flavors, customer chooses how many boxes.
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -90,7 +90,7 @@ function Bundles({ addToCart, showToast }) {
       .map(([name, q]) => q > 1 ? `${name} ×${q}` : name)
       .join(", ");
     addToCart({
-      bundleId: bundle.id, bundleName: bundle.name, category: "everyday",
+      bundleId: bundle.id, bundleName: bundle.name, category: bundle.category,
       bundleQty: 1, cookieCount: bundle.quantity,
       flavors: picks, flavor: flavorStr,
       price: bundle.price, savings: bundle.savings || 0,
@@ -208,7 +208,7 @@ function Bundles({ addToCart, showToast }) {
 
         <div className="bundle-mixed-flavors">
           <span className="bundle-flavor-label">Flavors</span>
-          <span className="bundle-mixed-tag">Mixed flavors selected by Bob 🍪</span>
+          <span className="bundle-mixed-tag">Bob's top picks — mixed flavors selected by Bob</span>
         </div>
 
         <div className="bundle-qty-row">
@@ -235,8 +235,9 @@ function Bundles({ addToCart, showToast }) {
     );
   }
 
-  const everyday = bundles.filter(b => b.category === "everyday");
-  const samplers  = bundles.filter(b => b.category === "sampler");
+  const regularPacks = bundles.filter(b => b.category === "everyday");
+  const samplers     = bundles.filter(b => b.category === "sampler");
+  const partyPacks   = bundles.filter(b => b.category === "party");
 
   return (
     <main>
@@ -259,21 +260,36 @@ function Bundles({ addToCart, showToast }) {
       {loading ? <Spinner /> : (
         <div className="bundles-page">
 
-          {everyday.length > 0 && (
+          {regularPacks.length > 0 && (
             <section className="bundle-page-section">
-              <h2 className="bundle-section-heading">Build Your Own Box</h2>
+              <h2 className="bundle-section-heading">Regular Packs</h2>
               <p className="bundle-section-subtext">Pick your flavors and fill your box</p>
-              <div className="bundle-grid">{everyday.map(renderBuildCard)}</div>
+              <div className="bundle-grid">{regularPacks.map(renderBuildCard)}</div>
             </section>
           )}
 
           {samplers.length > 0 && (
             <section className="bundle-page-section">
-              <h2 className="bundle-section-heading">Sampler Boxes</h2>
+              <h2 className="bundle-section-heading">Samplers</h2>
               <p className="bundle-section-subtext">Let Bob curate the perfect mix for you</p>
               <div className="bundle-grid">{samplers.map(renderSamplerCard)}</div>
             </section>
           )}
+
+          {partyPacks.length > 0 && (
+            <section className="bundle-page-section">
+              <h2 className="bundle-section-heading">Party Packs</h2>
+              <p className="bundle-section-subtext">Bulk pricing for big gatherings — pick your flavors</p>
+              <div className="bundle-grid">{partyPacks.map(renderBuildCard)}</div>
+            </section>
+          )}
+
+          <section className="bundle-page-section bundle-contact-banner">
+            <p className="bundle-contact-banner-text">
+              Need something bigger or more custom?{" "}
+              <Link to="/contact" className="bundle-contact-link">Contact us</Link> to discuss your order.
+            </p>
+          </section>
 
         </div>
       )}

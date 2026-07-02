@@ -2924,6 +2924,39 @@ select option {
 }
 
 /* ─────────────────────────────────────────
+   Bundles Page — Large/Custom Order Banner
+   Simple gold-accented strip at the bottom
+   pointing customers to the Contact page.
+───────────────────────────────────────── */
+.bundle-contact-banner {
+  margin-top: 60px;
+  padding: 28px 40px;
+  background: linear-gradient(135deg,
+    rgba(201, 150, 58, 0.12) 0%,
+    rgba(232, 184, 109, 0.06) 100%);
+  border: 1px solid rgba(201, 150, 58, 0.35);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+.bundle-contact-banner-text {
+  color: var(--muted);
+  font-size: 1rem;
+  margin: 0;
+}
+
+.bundle-contact-link {
+  color: var(--gold);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bundle-contact-link:hover {
+  color: var(--gold-light);
+}
+
+/* ─────────────────────────────────────────
    Cart Page — Empty State
 ───────────────────────────────────────── */
 .cart-empty-state {
