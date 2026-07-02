@@ -187,6 +187,7 @@ git push
 | DATABASE_URL | your Neon PostgreSQL connection string |
 | CORS_ORIGINS | http://localhost:5173 (will update after Vercel) |
 | SENDGRID_API_KEY | your SendGrid key (add when ready) |
+| FRONTEND_URL | https://bobscookiesco.com |
 
 7. Click "Create Web Service".
 8. Render will build and deploy. Watch the logs for any errors.
