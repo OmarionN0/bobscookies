@@ -320,15 +320,17 @@ def seed_bundles():
             return
 
         bundles = [
+            # ── Build Your Own (customer picks flavors) ─────────────────────
             BundleModel(name="4 Pack", quantity=4, price=14.00, savings=0.0,
-                description="4 cookies of your chosen flavor. Perfect for treating yourself.",
+                description="4 cookies, your choice of flavors. Mix and match or pick one.",
                 isActive=True, isSpecial=False, category="everyday", badge=None),
-            BundleModel(name="8 Pack", quantity=8, price=26.00, savings=2.0,
-                description="8 cookies of your chosen flavor. Save $2.00 when you double up.",
-                isActive=True, isSpecial=False, category="everyday", badge="Most Popular"),
-            BundleModel(name="12 Pack", quantity=12, price=36.00, savings=6.0,
-                description="12 cookies of your chosen flavor. Our best everyday value at $3.00 each.",
+            BundleModel(name="8 Pack", quantity=8, price=28.00, savings=0.0,
+                description="8 cookies, your choice of flavors. Great for sharing.",
                 isActive=True, isSpecial=False, category="everyday", badge=None),
+            BundleModel(name="12 Pack", quantity=12, price=42.00, savings=0.0,
+                description="12 cookies, your choice of flavors. Stock up on your favorites.",
+                isActive=True, isSpecial=False, category="everyday", badge=None),
+            # ── Samplers (Bob picks the mix) ────────────────────────────────
             BundleModel(name="Mini Sampler", quantity=6, price=21.00, savings=0.0,
                 description="Bob's top 6 picks. A little taste of everything we love.",
                 isActive=True, isSpecial=False, category="sampler", badge=None),
@@ -338,18 +340,6 @@ def seed_bundles():
             BundleModel(name="Deluxe Sampler", quantity=24, price=72.00, savings=0.0,
                 description="Two of every flavor. For serious cookie enthusiasts.",
                 isActive=True, isSpecial=False, category="sampler", badge=None),
-            BundleModel(name="Small Party Pack", quantity=24, price=70.00, savings=0.0,
-                description="24 cookies. Serves 8 to 12 guests. You pick the flavors.",
-                isActive=True, isSpecial=False, category="party", badge=None),
-            BundleModel(name="Medium Party Pack", quantity=36, price=100.00, savings=0.0,
-                description="36 cookies. Serves 12 to 18 guests. You pick the flavors.",
-                isActive=True, isSpecial=False, category="party", badge=None),
-            BundleModel(name="Large Party Pack", quantity=48, price=130.00, savings=0.0,
-                description="48 cookies. Serves 16 to 24 guests. You pick the flavors.",
-                isActive=True, isSpecial=False, category="party", badge="Best Value"),
-            BundleModel(name="Custom Box", quantity=0, price=3.50, savings=0.0,
-                description="Build your own box. Pick your flavor and how many you want. Minimum 4 cookies at $3.50 each.",
-                isActive=True, isSpecial=False, category="custom", badge=None),
         ]
         for b in bundles:
             db.add(b)

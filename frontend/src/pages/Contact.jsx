@@ -40,11 +40,10 @@ function Contact() {
       a: "Absolutely! Contact us for custom orders, catering and party packs. We love working with customers on special requests." },
   ];
 
-  // Emoji icons for contact cards
   const CONTACT_CARDS = [
-    { icon: "📧", title: "Email Us",     detail: "ordersbobscookies@gmail.com",
+    { icon: null, img: gmailLogo, title: "Email Us", detail: "ordersbobscookies@gmail.com",
       sub: "We respond within 24 hours", href: "mailto:ordersbobscookies@gmail.com" },
-    { icon: "📍", title: "Location",     detail: "Starkville MS",
+    { icon: "📍", img: null, title: "Location", detail: "Starkville MS",
       sub: "Pickup and delivery available", href: null },
   ];
 
@@ -59,10 +58,13 @@ function Contact() {
 
       {/* ── Contact Info Cards ── */}
       <section className="contact-section">
-        <div className="contact-cards-grid">
+        <div className="contact-cards-grid" style={{ justifyContent: "center" }}>
           {CONTACT_CARDS.map((card, i) => (
             <div key={i} className="contact-card">
-              <span className="contact-card-icon">{card.icon}</span>
+              {card.img
+                ? <img src={card.img} alt={card.title} className="contact-card-icon" style={{ width: "44px", height: "44px", objectFit: "contain" }} />
+                : <span className="contact-card-icon">{card.icon}</span>
+              }
               <h3 className="contact-card-title">{card.title}</h3>
               {card.href ? (
                 <a href={card.href} className="contact-card-detail">{card.detail}</a>
@@ -97,7 +99,7 @@ function Contact() {
       <section className="contact-section">
         <h2 className="contact-section-heading">Follow Us</h2>
         <p className="contact-section-sub">Stay up to date with new flavors and pop-up events</p>
-        <div className="social-cards-grid">
+        <div className="social-cards-grid" style={{ justifyContent: "center" }}>
           <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-platform-card">
             <span className="social-platform-icon">
               <img src={tikLogo} alt="TikTok" width="44" height="44" style={{ objectFit: "contain" }}/>
@@ -111,13 +113,6 @@ function Contact() {
             </span>
             <span className="social-platform-name">Instagram</span>
             <span className="social-platform-handle">@BobsCookies</span>
-          </a>
-          <a href="mailto:ordersbobscookies@gmail.com" className="social-platform-card">
-            <span className="social-platform-icon">
-              <img src={gmailLogo} alt="Gmail" width="44" height="44" style={{ objectFit: "contain" }}/>
-            </span>
-            <span className="social-platform-name">Gmail</span>
-            <span className="social-platform-handle">ordersbobscookies@gmail.com</span>
           </a>
         </div>
       </section>

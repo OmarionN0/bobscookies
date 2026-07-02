@@ -25,7 +25,6 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
         <Link to="/">Home</Link>
         <Link to="/menu">Menu</Link>
         <Link to="/bundles">Bundles</Link>
-        <Link to="/build">Build Your Box</Link>
         <Link to="/contact">Contact</Link>
         <Link to="/about">About</Link>
         {/* This shows the number of items in the customer's cart */}

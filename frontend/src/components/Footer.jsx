@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import gmailLogo from "./gma.png";
+import tikLogo from "./tik.png";
+import igLogo from "./ig.jpg";
 
 function Footer() {
   return (
@@ -26,10 +28,12 @@ function Footer() {
         <div className="footer-links">
           <h4>Follow Us</h4>
           <a href="https://bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-link">
-            📸 Instagram
+            <img src={igLogo} alt="Instagram" width="18" height="18" style={{ objectFit: "contain", borderRadius: "4px", verticalAlign: "middle", marginRight: "6px" }}/>
+            Instagram
           </a>
           <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-link">
-            🎵 TikTok
+            <img src={tikLogo} alt="TikTok" width="18" height="18" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: "6px" }}/>
+            TikTok
           </a>
         </div>
 
@@ -37,7 +41,6 @@ function Footer() {
         <div className="footer-links">
           <h4>Services</h4>
           <Link to="/bundles">Order Bundles</Link>
-          <Link to="/build">Build Your Box</Link>
           <Link to="/catering">Catering and Events</Link>
         </div>
 

@@ -11,7 +11,6 @@ import ResetPassword from "./pages/ResetPassword";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import Catering from "./pages/Catering";
-import BundleBuilder from "./pages/BundleBuilder";
 import OrderSuccess from "./pages/OrderSuccess";
 import Order from "./pages/Order";
 import Cart from "./pages/Cart";
@@ -277,8 +276,7 @@ function App() {
         <Route path="/about"    element={<About />} />
         <Route path="/contact"  element={<Contact />} />
         <Route path="/catering" element={<Catering />} />
-        <Route path="/build"    element={<ProtectedRoute token={token}><BundleBuilder addToCart={addToCart} showToast={showToast} /></ProtectedRoute>} />
-        {/* Pass username so Order can include it in the share link after checkout */}
+{/* Pass username so Order can include it in the share link after checkout */}
         <Route path="/order"    element={<ProtectedRoute token={token}><Order cart={cart} token={token} showToast={showToast} username={username} /></ProtectedRoute>} />
         <Route path="/cart"     element={<ProtectedRoute token={token}><Cart cart={cart} removeFromCart={removeFromCart} /></ProtectedRoute>} />
         <Route path="/register"        element={<Register setToken={setToken} setUsername={setUsername} showToast={showToast} />} />

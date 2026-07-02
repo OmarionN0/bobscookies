@@ -51,7 +51,6 @@ function HamburgerMenu({ cart, token, username, logout, isBirthday, isAdmin, the
           <Link to="/"        onClick={close}>Home</Link>
           <Link to="/menu"    onClick={close}>Menu</Link>
           <Link to="/bundles" onClick={close}>Bundles</Link>
-          <Link to="/build"   onClick={close}>Build Your Box</Link>
           <Link to="/contact" onClick={close}>Contact</Link>
           <Link to="/about"   onClick={close}>About</Link>
 
