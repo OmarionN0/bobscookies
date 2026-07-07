@@ -15,15 +15,29 @@ import useConfetti from "../hooks/useConfetti";
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function OrderSuccess({ token, clearCart }) {
-  const [searchParams]        = useSearchParams();
-  const [order, setOrder]     = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError]     = useState("");
+  const [searchParams]         = useSearchParams();
+  const [order, setOrder]      = useState(null);
+  const [loading, setLoading]  = useState(true);
+  const [error, setError]      = useState("");
+  const [tokenTimedOut, setTokenTimedOut] = useState(false);
 
-  const navigate              = useNavigate();
-  const { fireConfetti }      = useConfetti();
+  const navigate               = useNavigate();
+  const { fireConfetti }       = useConfetti();
 
   const orderId = searchParams.get("order_id");
+
+  // App.jsx may still be loading the token from localStorage on the first
+  // render after Stripe redirects back here. Give it up to 5s to show up
+  // before telling the customer to log in.
+  useEffect(() => {
+    if (token) {
+      setTokenTimedOut(false);
+      return;
+    }
+
+    const timer = setTimeout(() => setTokenTimedOut(true), 5000);
+    return () => clearTimeout(timer);
+  }, [token]);
 
   useEffect(() => {
     // If the user somehow lands here without an order ID, send them home
@@ -31,6 +45,9 @@ function OrderSuccess({ token, clearCart }) {
       navigate("/");
       return;
     }
+
+    // Wait for the token to become available before fetching
+    if (!token) return;
 
     // Fetch order details from the backend
     fetch(`${API}/order-success?order_id=${orderId}&token=${token}`)
@@ -54,6 +71,40 @@ function OrderSuccess({ token, clearCart }) {
       });
   }, [orderId, token]);
 
+
+  // ── Waiting for token state ─────────────────────────────────────────────────
+  if (!token && !tokenTimedOut) {
+    return (
+      <main className="order-wrapper page-transition">
+        <div className="order-form success-page">
+          <div style={{ textAlign: "center", padding: "60px 0" }}>
+            <p style={{ color: "var(--muted)", fontSize: "1rem" }}>
+              Loading your order...
+            </p>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // ── Token never showed up ───────────────────────────────────────────────────
+  if (!token && tokenTimedOut) {
+    return (
+      <main className="order-wrapper page-transition">
+        <div className="order-form success-page">
+          <h1>Payment Received</h1>
+          <p style={{ color: "var(--muted)", margin: "16px 0 24px" }}>
+            Please log in to view your order details.
+          </p>
+          <div className="success-buttons">
+            <Link to="/login">
+              <button>Log In</button>
+            </Link>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   // ── Loading state ──────────────────────────────────────────────────────────
   if (loading) {
