@@ -125,6 +125,17 @@ class OrderModel(Base):
     delivery_method   = Column(String, nullable=True, default="pickup")
     delivery_address  = Column(String, nullable=True)
 
+    # ── Reporting / notification bookkeeping ────────────────────────────────────
+    # total_amount: order total in dollars, set from Stripe's amount_total once the
+    # webhook confirms payment. Used by the daily/weekly/monthly revenue reports.
+    total_amount           = Column(Float, nullable=True)
+    # pending_alert_sent: set once the "order pending 48h" admin alert has fired
+    # for this order, so the scheduled check doesn't re-notify every run.
+    pending_alert_sent     = Column(Boolean, default=False)
+    # reorder_reminder_sent: set once the "come back" reminder email has been sent
+    # for this order (only relevant when it's the customer's most recent order).
+    reorder_reminder_sent  = Column(Boolean, default=False)
+
 
 # ── Referral Table ─────────────────────────────────────────────────────────────
 class ReferralModel(Base):
@@ -231,6 +242,21 @@ class NotificationModel(Base):
     created_at = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
 
 
+# ── Admin Notifications ──────────────────────────────────────────────────────
+# Separate from NotificationModel above (which is per-customer). This is the
+# shared admin inbox: new orders, fraud/pending alerts, and the automated
+# bake list / daily / weekly / monthly reports all post here.
+class AdminNotificationModel(Base):
+    __tablename__ = "admin_notifications"
+    id         = Column(Integer, primary_key=True, index=True)
+    # type: one of "new_order", "daily_recap", "weekly_report", "monthly_report",
+    # "bake_list", "alert", "reorder"
+    type       = Column(String, index=True)
+    message    = Column(String)
+    is_read    = Column(Boolean, default=False)
+    created_at = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 # ── Catering Inquiries ─────────────────────────────────────────────────────────
 class CateringInquiryModel(Base):
     __tablename__ = "catering_inquiries"
@@ -279,6 +305,30 @@ class AuditLog(Base):
 
 # ── Create all tables ──────────────────────────────────────────────────────────
 Base.metadata.create_all(bind=engine)
+
+
+# ── SQLite auto-migration for newly-added columns ─────────────────────────────
+# create_all() only creates missing TABLES, never adds columns to existing ones.
+# For local SQLite dev databases we patch that gap here so existing data (users,
+# past orders) survives when new columns are introduced. Production Postgres
+# still needs a manual migration, same as every other column added to this file.
+def _migrate_sqlite_columns():
+    if "sqlite" not in DATABASE_URL:
+        return
+    with engine.connect() as conn:
+        existing = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(orders)")}
+        new_columns = {
+            "total_amount":          "ALTER TABLE orders ADD COLUMN total_amount FLOAT",
+            "pending_alert_sent":    "ALTER TABLE orders ADD COLUMN pending_alert_sent BOOLEAN DEFAULT 0",
+            "reorder_reminder_sent": "ALTER TABLE orders ADD COLUMN reorder_reminder_sent BOOLEAN DEFAULT 0",
+        }
+        for column, ddl in new_columns.items():
+            if column not in existing:
+                conn.exec_driver_sql(ddl)
+        conn.commit()
+
+
+_migrate_sqlite_columns()
 
 
 # ── Order number generator ─────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import StatusBadge from "../components/StatusBadge";
 import Skeleton from "../components/Skeleton";
+import AdminNotificationBell from "../components/AdminNotificationBell";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -419,7 +420,10 @@ function Admin({ token, showToast }) {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <main className="order-wrapper">
-      <h1>Admin Panel</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <h1 style={{ margin: 0 }}>Admin Panel</h1>
+        <AdminNotificationBell token={token} />
+      </div>
       <div className="order-form">
 
 
@@ -541,9 +545,10 @@ function Admin({ token, showToast }) {
                   <select className="status-select" value={order.status || "Pending"}
                     onChange={e => handleUpdateStatus(order.id, e.target.value)}>
                     <option value="Pending">Pending</option>
+                    <option value="Contacted">Contacted</option>
                     <option value="Baking">Baking</option>
                     <option value="Ready">Ready</option>
-                    <option value="Delivered">Delivered</option>
+                    <option value="Completed">Completed</option>
                   </select>
                 </div>
               )}

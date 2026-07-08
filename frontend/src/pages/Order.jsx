@@ -95,6 +95,15 @@ function Order({ cart, token, showToast, username }) {
       return `${bqty > 1 ? `${bqty}x ` : ""}${item.bundleName || item.name}`;
     }).join(", ");
 
+    // Structured per-flavor breakdown — powers the admin bake list and
+    // flavor/revenue reports (separate from the Stripe-formatted lineItems above).
+    const orderItems = cart.map(item => ({
+      bundle_name:  item.bundleName || item.name,
+      flavor:       item.flavor || "",
+      cookie_count: item.cookieCount || 0,
+      price:        item.price,
+    }));
+
     try {
       const response = await fetch(
         `${API}/create-checkout-session?token=${token}`,
@@ -103,6 +112,7 @@ function Order({ cart, token, showToast, username }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             items:            lineItems,
+            order_items:      orderItems,
             description:      orderDescription,
             name:             name.trim(),
             email:            email.trim(),

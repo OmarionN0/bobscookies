@@ -30,10 +30,14 @@ from database import (
     SessionLocal, UserModel, OrderModel,
     PasswordResetModel, DailyLimitModel, NotificationModel,
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
+    AdminNotificationModel,
     generate_order_number, get_today_limit,
 )
 import json
 from sqlalchemy.orm import Session
+from zoneinfo import ZoneInfo
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
 
 # SECRET_KEY must be set in .env — there is intentionally no insecure default here.
 # Generate one with: python -c "import secrets; print(secrets.token_hex(32))"
@@ -290,7 +294,11 @@ class DailyLimitUpdate(BaseModel):
     total_limit: Optional[int] = None
     is_open: Optional[bool] = None
 
-VALID_STATUSES = ["Pending", "Baking", "Ready", "Delivered"]
+VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
+
+# ── Notification system config ────────────────────────────────────────────────
+ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
+BAKERY_TIMEZONE          = ZoneInfo(os.getenv("TIMEZONE", "America/Chicago"))
 
 
 # ── App setup ──────────────────────────────────────────────────────────────────
@@ -418,11 +426,15 @@ def log_action(
     db.commit()
 
 
-def send_push_notification(db: Session, username: str, title: str, body: str):
+def send_push_notification(db: Session, username: str, title: str, body: str, url: str = "/orders/history"):
     """
     Sends a Web Push notification to all registered devices for a user.
     Silently skips if VAPID keys are not configured.
     Removes expired subscriptions (HTTP 410 Gone) automatically.
+
+    `url` is where the notification should take the user when clicked —
+    defaults to order history (customer notifications), pass "/admin" for
+    admin notifications.
     """
     if not VAPID_PRIVATE_KEY:
         return   # VAPID not configured — skip silently
@@ -436,7 +448,7 @@ def send_push_notification(db: Session, username: str, title: str, body: str):
         PushSubscriptionModel.username == username
     ).all()
 
-    payload = json.dumps({"title": title, "body": body, "icon": "/icon-192.png"})
+    payload = json.dumps({"title": title, "body": body, "icon": "/icon-192.png", "url": url})
 
     for sub in subs:
         try:
@@ -467,6 +479,96 @@ def create_notification(db: Session, username: str, message: str):
     )
     db.add(notif)
     # Caller is responsible for committing
+
+
+def create_admin_notification(db: Session, ntype: str, message: str):
+    """
+    Creates a row in the shared admin inbox (bell icon in the admin navbar).
+    Commits immediately — unlike create_notification, this is called both from
+    request handlers and from standalone scheduled jobs that manage their own
+    DB session, so it can't rely on a caller committing later.
+    """
+    db.add(AdminNotificationModel(
+        type=ntype,
+        message=message,
+        is_read=False,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    ))
+    db.commit()
+
+
+def send_admin_push(db: Session, title: str, body: str, url: str = "/admin"):
+    """Pushes a browser notification to every admin account that has subscribed."""
+    admins = db.query(UserModel).filter(UserModel.isAdmin == True).all()
+    for admin in admins:
+        send_push_notification(db, admin.username, title, body, url=url)
+
+
+# ── Branded email template ─────────────────────────────────────────────────────
+# Shared dark-espresso / gold shell used by every automated email in the
+# notification system, so they all look consistent with the site's theme.
+_EMAIL_BG      = "#1a1008"
+_EMAIL_SURFACE = "#2a1c0e"
+_EMAIL_GOLD    = "#c9963a"
+_EMAIL_GOLD_LT = "#e8b86d"
+_EMAIL_CREAM   = "#f5ead8"
+_EMAIL_MUTED   = "#9a8070"
+
+
+def render_branded_email(heading: str, body_html: str) -> str:
+    return f"""
+    <div style="background:{_EMAIL_BG};padding:32px 16px;font-family:Georgia,'Times New Roman',serif;">
+      <div style="max-width:520px;margin:0 auto;background:{_EMAIL_SURFACE};
+                  border:1px solid rgba(201,150,58,0.25);border-radius:12px;padding:32px 28px;">
+        <p style="color:{_EMAIL_GOLD};font-size:1.4rem;font-weight:700;margin:0 0 20px;letter-spacing:0.5px;">
+          Bob's Cookies
+        </p>
+        <h2 style="color:{_EMAIL_GOLD_LT};font-size:1.15rem;margin:0 0 16px;">{heading}</h2>
+        <div style="color:{_EMAIL_CREAM};font-size:0.98rem;line-height:1.7;">{body_html}</div>
+        <p style="color:{_EMAIL_MUTED};font-size:0.78rem;margin-top:28px;
+                  border-top:1px solid rgba(201,150,58,0.15);padding-top:16px;">
+          Bob's Cookies · Starkville, MS
+        </p>
+      </div>
+    </div>
+    """
+
+
+def send_branded_email(to_email: str, subject: str, heading: str, body_html: str):
+    """Sends an email through SendGrid using the shared branded template. Skips
+    silently if SendGrid isn't configured (e.g. local dev without an API key)."""
+    if not os.environ.get("SENDGRID_API_KEY"):
+        return
+    from sendgrid import SendGridAPIClient
+    from sendgrid.helpers.mail import Mail
+    sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
+    message = Mail(
+        from_email="noreply@bobscookiesco.com",
+        to_emails=to_email,
+        subject=subject,
+        html_content=render_branded_email(heading, body_html),
+    )
+    try:
+        sg.send(message)
+    except Exception as e:
+        # Never let an email provider hiccup break payment confirmation, order
+        # status updates, or a scheduled report — those all still need to
+        # complete (and their DB/notification side effects still need to save)
+        # even if SendGrid itself is down or misconfigured.
+        print(f"send_branded_email failed (to={to_email}, subject={subject!r}): {e!r}")
+
+
+def order_items_summary(db: Session, order_id: int, fallback: str) -> str:
+    """Returns 'Xx Bundle Name (Flavor), ...' for an order, falling back to the
+    free-text description if no structured OrderItemModel rows exist."""
+    items = db.query(OrderItemModel).filter(OrderItemModel.order_id == order_id).all()
+    if not items:
+        return fallback
+    parts = []
+    for i in items:
+        flavor_part = f" ({i.cookie_name})" if i.cookie_name and i.cookie_name != "Mixed flavors" else ""
+        parts.append(f"{i.bundle_name}{flavor_part}")
+    return ", ".join(parts)
 
 
 # ── Public ─────────────────────────────────────────────────────────────────────
@@ -980,21 +1082,41 @@ def update_order_status(order_id: int, update: OrderStatusUpdate, token: str, re
                old_value=old_status, new_value=update.status, request=request)
 
     # ── Create in-app notification for the customer ────────────────────────────
+    # "Contacted" intentionally has no customer-facing notification or email —
+    # it's an internal bookkeeping status for "we've reached out to arrange pickup".
     notif_messages = {
         "Baking":    f"Your order {order_label} is being baked right now! 🍪",
         "Ready":     f"Your order {order_label} is ready for pickup!",
-        "Delivered": f"Your order {order_label} has been delivered. Enjoy!",
+        "Completed": f"Your order {order_label} is complete. Enjoy!",
     }
     push_titles = {
         "Baking":    "Your cookies are in the oven!",
         "Ready":     "Your order is ready!",
-        "Delivered": "Order delivered!",
+        "Completed": "Order complete!",
     }
     if update.status in notif_messages:
         msg = notif_messages[update.status]
         create_notification(db, order.username, msg)
         # Also fire a push notification to the customer's devices
         send_push_notification(db, order.username, push_titles[update.status], msg)
+
+    # ── SendGrid emails for pickup-ready and completed ──────────────────────────
+    if update.status == "Ready" and order.email:
+        send_branded_email(
+            order.email, "Your Bob's Cookies Order is Ready!", "Your order is ready!",
+            f"<p>Hey {order.name}, your order is ready for pickup! We will send you "
+            f"pickup location details shortly. Thanks for your patience!</p>",
+        )
+    elif update.status == "Completed" and order.email:
+        # Rewards points were already awarded when the order was paid (see the
+        # /webhook handler) — this email just confirms they've been applied,
+        # it does not award them a second time.
+        send_branded_email(
+            order.email, "Thanks for your order - Bob's Cookies", "Thank you!",
+            f"<p>Hey {order.name}, thank you so much for your order! We hope you "
+            f"enjoyed every bite. Your rewards points have been added to your "
+            f"account. We can't wait to see you again!</p>",
+        )
 
     db.commit()
     return {"message": f"Order status updated to {update.status}", "status": update.status}
@@ -1009,9 +1131,9 @@ def mark_order_complete(order_id: int, token: str, db: Session = Depends(get_db)
     order = db.query(OrderModel).filter(OrderModel.id == order_id).first()
     if not order:
         return {"error": "Order not found"}
-    order.status = "Delivered"
+    order.status = "Completed"
     order_label  = order.order_number or f"#{order.id}"
-    create_notification(db, order.username, f"Your order {order_label} has been delivered. Enjoy!")
+    create_notification(db, order.username, f"Your order {order_label} is complete. Enjoy!")
     db.commit()
     return {"message": "Order marked as complete!"}
 
@@ -1560,6 +1682,59 @@ def push_unsubscribe(endpoint: str, token: str, db: Session = Depends(get_db)):
     return {"message": "Unsubscribed"}
 
 
+# ── Admin Notifications ─────────────────────────────────────────────────────────
+# The admin inbox: new orders, fraud/pending alerts, and the bake list / daily /
+# weekly / monthly reports all post here. Powers the bell icon in the admin panel.
+
+@app.get("/admin/notifications")
+def get_admin_notifications(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    notifs = db.query(AdminNotificationModel).order_by(AdminNotificationModel.id.desc()).all()
+    return [
+        {"id": n.id, "type": n.type, "message": n.message,
+         "is_read": n.is_read, "created_at": n.created_at}
+        for n in notifs
+    ]
+
+
+@app.put("/admin/notifications/{notif_id}/read")
+def mark_admin_notification_read(notif_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    notif = db.query(AdminNotificationModel).filter(AdminNotificationModel.id == notif_id).first()
+    if not notif:
+        return {"error": "Notification not found"}
+    notif.is_read = True
+    db.commit()
+    return {"message": "Marked as read"}
+
+
+@app.put("/admin/notifications/read-all")
+def mark_all_admin_notifications_read(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db.query(AdminNotificationModel).filter(
+        AdminNotificationModel.is_read == False
+    ).update({"is_read": True})
+    db.commit()
+    return {"message": "All notifications marked as read"}
+
+
+@app.get("/admin/notifications/unread-count")
+def get_admin_notifications_unread_count(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    count = db.query(AdminNotificationModel).filter(
+        AdminNotificationModel.is_read == False
+    ).count()
+    return {"count": count}
+
+
 # ── Audit Log (Security Feature 5) ────────────────────────────────────────────
 # Read-only endpoint. There is intentionally NO delete endpoint.
 # Audit logs are permanent records — even admins cannot remove entries.
@@ -1702,6 +1877,11 @@ async def create_checkout_session(
     gift_recipient       = data.get("gift_recipient", "")
     pickup_time          = data.get("pickup_time", "")
     referral_code        = data.get("referral_code", "")
+    # Structured per-flavor breakdown (bundle_name, flavor, cookie_count, price).
+    # Separate from `items` above (which is Stripe-formatted). Used so the bake
+    # list and revenue reports can aggregate by flavor instead of parsing the
+    # free-text order description.
+    order_items          = data.get("order_items", [])
 
     if not items:
         raise HTTPException(status_code=400, detail="Cart is empty")
@@ -1762,6 +1942,24 @@ async def create_checkout_session(
     db.commit()
     db.refresh(pending_order)
 
+    # ── Persist per-flavor line items ─────────────────────────────────────────
+    # Needed for the bake list and revenue/flavor reports. Harmless if the order
+    # is later abandoned (unpaid) — those rows just never get counted since the
+    # reports filter by payment_status == "paid".
+    for item in order_items:
+        bundle_name  = item.get("bundle_name", "")
+        flavor       = item.get("flavor", "")
+        cookie_count = item.get("cookie_count", 0)
+        price        = item.get("price", 0)
+        if not bundle_name or cookie_count <= 0:
+            continue
+        db.add(OrderItemModel(
+            order_id=pending_order.id, cookie_name=flavor,
+            bundle_name=bundle_name, quantity=cookie_count,
+            price=price, subtotal=price,
+        ))
+    db.commit()
+
     # ── Create the Stripe Checkout Session ────────────────────────────────────
     try:
         session = stripe.checkout.Session.create(
@@ -1810,21 +2008,43 @@ async def create_checkout_session(
     return {"checkout_url": session.url}
 
 
-def send_order_confirmation_email(order: OrderModel, amount_total_cents: int):
-    from sendgrid import SendGridAPIClient
-    from sendgrid.helpers.mail import Mail
-    sg = SendGridAPIClient(os.environ.get("SENDGRID_API_KEY"))
-    message = Mail(
-        from_email="noreply@bobscookiesco.com",
-        to_emails=order.email,
-        subject=f"Your Bob's Cookies order {order.order_number} is confirmed!",
-        html_content=f"<p>Hi {order.name}, thanks for your order!</p>"
-                     f"<p>Order number: <strong>{order.order_number}</strong></p>"
-                     f"<p>{order.cookie} — {order.quanity} cookies</p>"
-                     f"<p>Total paid: ${(amount_total_cents / 100):.2f}</p>"
-                     f"<p>We'll notify you when it's ready.</p>",
+def send_order_confirmation_email(db: Session, order: OrderModel, amount_total_cents: int):
+    """Customer-facing 'Order Confirmed' email, sent right after Stripe payment succeeds."""
+    total = amount_total_cents / 100
+    items_line = order_items_summary(db, order.id, order.cookie)
+    body = (
+        f"<p>Hey {order.name}, your order has been confirmed! We will reach out "
+        f"within 24 hours to arrange your pickup in the Starkville MS area. "
+        f"Thanks for ordering from Bob's Cookies!</p>"
+        f"<p style=\"color:{_EMAIL_MUTED};margin-top:20px;\">"
+        f"Order {order.order_number} &middot; {items_line} &middot; Total: ${total:.2f}</p>"
     )
-    sg.send(message)
+    send_branded_email(order.email, "Order Confirmed - Bob's Cookies", "Your order is confirmed!", body)
+
+
+def send_admin_new_order_email(db: Session, order: OrderModel, amount_total_cents: int):
+    """Full order details emailed to the shop's inbox for every new paid order."""
+    total  = amount_total_cents / 100
+    items_line = order_items_summary(db, order.id, order.cookie)
+    user   = db.query(UserModel).filter(UserModel.username == order.username).first()
+    phone  = user.phonenumber if user else "N/A"
+    body = (
+        f"<p>New order <strong>{order.order_number}</strong> just came in.</p>"
+        f"<p><strong>Customer:</strong> {order.name}<br>"
+        f"<strong>Email:</strong> {order.email}<br>"
+        f"<strong>Phone:</strong> {phone}</p>"
+        f"<p><strong>Items:</strong> {items_line}<br>"
+        f"<strong>Quantity:</strong> {order.quanity} cookies<br>"
+        f"<strong>Total:</strong> ${total:.2f}</p>"
+        f"<p><strong>Pickup time:</strong> {order.pickup_time or 'Not specified'}</p>"
+        + (f"<p><strong>Notes:</strong> {order.instructions}</p>" if order.instructions else "")
+    )
+    send_branded_email(
+        ADMIN_NOTIFICATION_EMAIL,
+        f"New Order {order.order_number} from {order.name}",
+        "New Order Received",
+        body,
+    )
 
 
 @app.post("/webhook")
@@ -1880,15 +2100,49 @@ async def stripe_webhook(
         ).first()
 
         if order:
+            amount_total_cents = session.get("amount_total", 0)
+
             # Update order status — now moves into the normal bakery workflow
-            order.status           = "Pending"
-            order.payment_status   = "paid"
+            order.status            = "Pending"
+            order.payment_status    = "paid"
             order.stripe_payment_id = session.get("payment_intent")
+            order.total_amount      = amount_total_cents / 100
             db.commit()
 
             # Email the customer their order confirmation
             if order.email:
-                send_order_confirmation_email(order, session.get("amount_total", 0))
+                send_order_confirmation_email(db, order, amount_total_cents)
+
+            # ── Admin: new order notification (in-app + email + browser push) ────
+            order_label = order.order_number or f"#{order.id}"
+            items_line  = order_items_summary(db, order.id, order.cookie)
+            create_admin_notification(
+                db, "new_order",
+                f"New order {order_label} from {order.name} - {items_line} - "
+                f"Total: ${order.total_amount:.2f}",
+            )
+            send_admin_new_order_email(db, order, amount_total_cents)
+            send_admin_push(
+                db, "New order received! 🍪",
+                f"{order_label} from {order.name} - ${order.total_amount:.2f}",
+            )
+
+            # ── Fraud check: more than 3 orders from the same customer in 24h ────
+            # Fires once, right when the count first crosses the threshold, so it
+            # doesn't re-alert on every subsequent order from the same customer.
+            if username:
+                day_ago = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+                recent_order_count = db.query(OrderModel).filter(
+                    OrderModel.username == username,
+                    OrderModel.payment_status == "paid",
+                    OrderModel.created_at >= day_ago,
+                ).count()
+                if recent_order_count == 4:
+                    create_admin_notification(
+                        db, "alert",
+                        f"Unusual activity: {order.name} has placed {recent_order_count} "
+                        f"orders in the last 24 hours. Review their account.",
+                    )
 
             # Award loyalty points (30 per cookie) to the customer
             user = db.query(UserModel).filter(
@@ -1928,6 +2182,383 @@ async def stripe_webhook(
 
     # Return 200 to acknowledge receipt — Stripe will retry if we return non-200
     return {"status": "success"}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+#  AUTOMATED REPORTING & SCHEDULED TASKS
+# ══════════════════════════════════════════════════════════════════════════════
+# Wired up to APScheduler at the bottom of this file. Each job opens its own DB
+# session since it runs on a background thread, outside FastAPI's normal
+# request/response dependency injection. Every job skips silently if there's
+# nothing to report, per spec.
+
+def _aggregate_flavors(db: Session, order_ids: list) -> dict:
+    """Returns {flavor_name: total_quantity} across the given order ids."""
+    if not order_ids:
+        return {}
+    rows = db.query(OrderItemModel.cookie_name, OrderItemModel.quantity).filter(
+        OrderItemModel.order_id.in_(order_ids)
+    ).all()
+    counts: dict = {}
+    for name, qty in rows:
+        key = name or "Mixed flavors"
+        counts[key] = counts.get(key, 0) + (qty or 0)
+    return counts
+
+
+def job_check_pending_orders():
+    """Runs hourly. Flags orders that have sat in 'Pending' for 48+ hours
+    without being marked as contacted."""
+    db = SessionLocal()
+    try:
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=48)).isoformat()
+        stale_orders = db.query(OrderModel).filter(
+            OrderModel.status == "Pending",
+            OrderModel.payment_status == "paid",
+            OrderModel.created_at <= cutoff,
+            OrderModel.pending_alert_sent == False,
+        ).all()
+        for order in stale_orders:
+            order_label = order.order_number or f"#{order.id}"
+            create_admin_notification(
+                db, "alert",
+                f"Order {order_label} from {order.name} has been pending for 48 hours. "
+                f"Don't forget to reach out!",
+            )
+            order.pending_alert_sent = True
+        if stale_orders:
+            db.commit()
+    finally:
+        db.close()
+
+
+def job_bake_list():
+    """Runs 8am daily. Aggregates cookie quantities across every paid order
+    that hasn't been completed yet, so Bob knows what to bake today."""
+    db = SessionLocal()
+    try:
+        open_orders = db.query(OrderModel).filter(
+            OrderModel.payment_status == "paid",
+            OrderModel.status.in_(["Pending", "Contacted", "Baking", "Ready"]),
+        ).all()
+        if not open_orders:
+            return   # nothing to bake — skip
+
+        order_ids     = [o.id for o in open_orders]
+        flavor_counts = _aggregate_flavors(db, order_ids)
+
+        if flavor_counts:
+            top = sorted(flavor_counts.items(), key=lambda kv: -kv[1])
+            lines         = "\n".join(f"- {qty}x {flavor}" for flavor, qty in top)
+            html_lines    = "".join(f"<li>{qty}x {flavor}</li>" for flavor, qty in top)
+            total_cookies = sum(flavor_counts.values())
+        else:
+            # Fallback for orders with no structured item data
+            lines         = "\n".join(f"- {o.quanity}x {o.cookie}" for o in open_orders)
+            html_lines    = "".join(f"<li>{o.quanity}x {o.cookie}</li>" for o in open_orders)
+            total_cookies = sum(int(o.quanity or 0) for o in open_orders)
+
+        message = (
+            f"Good morning! Here is your bake list for today:\n{lines}\n"
+            f"Total: {total_cookies} cookies across {len(open_orders)} orders"
+        )
+        create_admin_notification(db, "bake_list", message)
+
+        email_body = (
+            f"<p>Good morning! Here is your bake list for today:</p><ul>{html_lines}</ul>"
+            f"<p>Total: {total_cookies} cookies across {len(open_orders)} orders</p>"
+        )
+        send_branded_email(ADMIN_NOTIFICATION_EMAIL, "Today's Bake List - Bob's Cookies",
+                            "Today's Bake List", email_body)
+    finally:
+        db.close()
+
+
+def job_daily_recap():
+    """Runs 9pm daily. Summarizes today's orders, revenue, and flavor mix."""
+    db = SessionLocal()
+    try:
+        now         = datetime.now(BAKERY_TIMEZONE)
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        today_start_utc = today_start.astimezone(timezone.utc).isoformat()
+
+        todays_orders = db.query(OrderModel).filter(
+            OrderModel.payment_status == "paid",
+            OrderModel.created_at >= today_start_utc,
+        ).all()
+        if not todays_orders:
+            return   # nothing happened today — skip
+
+        total_orders    = len(todays_orders)
+        total_revenue   = sum(o.total_amount or 0 for o in todays_orders)
+        pending_count   = sum(1 for o in todays_orders if o.status == "Pending")
+        completed_count = sum(1 for o in todays_orders if o.status == "Completed")
+
+        flavor_counts = _aggregate_flavors(db, [o.id for o in todays_orders])
+        top_flavors   = sorted(flavor_counts.items(), key=lambda kv: -kv[1])[:5]
+        flavor_lines  = "\n".join(f"- {qty}x {flavor}" for flavor, qty in top_flavors) or "- No flavor data"
+
+        date_str = now.strftime("%B %d, %Y")
+        message = (
+            f"Daily Recap for {date_str}:\n"
+            f"Total orders: {total_orders}\n"
+            f"Total revenue: ${total_revenue:.2f}\n"
+            f"Most ordered flavors:\n{flavor_lines}\n"
+            f"Pending orders not yet contacted: {pending_count}\n"
+            f"Completed orders: {completed_count}"
+        )
+        create_admin_notification(db, "daily_recap", message)
+
+        email_body = (
+            f"<p><strong>Total orders:</strong> {total_orders}<br>"
+            f"<strong>Total revenue:</strong> ${total_revenue:.2f}<br>"
+            f"<strong>Pending orders not yet contacted:</strong> {pending_count}<br>"
+            f"<strong>Completed orders:</strong> {completed_count}</p>"
+            f"<p><strong>Most ordered flavors:</strong></p><ul>"
+            + "".join(f"<li>{qty}x {flavor}</li>" for flavor, qty in top_flavors) + "</ul>"
+        )
+        send_branded_email(ADMIN_NOTIFICATION_EMAIL, f"Bob's Cookies Daily Recap - {date_str}",
+                            "Daily Recap", email_body)
+    finally:
+        db.close()
+
+
+def job_weekly_report():
+    """Runs Sunday 9pm. Summarizes the week (Mon-Sun) — revenue, flavors, new
+    vs returning customers, comparison to last week, busiest day."""
+    db = SessionLocal()
+    try:
+        now              = datetime.now(BAKERY_TIMEZONE)
+        week_start       = (now - timedelta(days=now.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+        prev_week_start  = week_start - timedelta(days=7)
+        week_start_utc      = week_start.astimezone(timezone.utc).isoformat()
+        prev_week_start_utc = prev_week_start.astimezone(timezone.utc).isoformat()
+
+        week_orders = db.query(OrderModel).filter(
+            OrderModel.payment_status == "paid",
+            OrderModel.created_at >= week_start_utc,
+        ).all()
+        if not week_orders:
+            return   # no orders this week — skip
+
+        prev_week_orders = db.query(OrderModel).filter(
+            OrderModel.payment_status == "paid",
+            OrderModel.created_at >= prev_week_start_utc,
+            OrderModel.created_at < week_start_utc,
+        ).all()
+
+        total_orders  = len(week_orders)
+        total_revenue = sum(o.total_amount or 0 for o in week_orders)
+        prev_revenue  = sum(o.total_amount or 0 for o in prev_week_orders)
+
+        flavor_counts = _aggregate_flavors(db, [o.id for o in week_orders])
+        top_flavors   = sorted(flavor_counts.items(), key=lambda kv: -kv[1])[:5]
+
+        # ── New vs returning customers ──────────────────────────────────────────
+        new_customers, returning_customers = 0, 0
+        for uname in {o.username for o in week_orders}:
+            u = db.query(UserModel).filter(UserModel.username == uname).first()
+            if u and u.created_at and u.created_at >= week_start_utc:
+                new_customers += 1
+            else:
+                returning_customers += 1
+
+        # ── Comparison to previous week ─────────────────────────────────────────
+        if prev_revenue > 0:
+            pct_change = ((total_revenue - prev_revenue) / prev_revenue) * 100
+            comparison = f"{'up' if pct_change >= 0 else 'down'} {abs(pct_change):.0f}% vs last week"
+        else:
+            comparison = "no data from last week to compare"
+
+        # ── Busiest day of the week ─────────────────────────────────────────────
+        day_counts: dict = {}
+        for o in week_orders:
+            created = datetime.fromisoformat(o.created_at)
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            day_name = created.astimezone(BAKERY_TIMEZONE).strftime("%A")
+            day_counts[day_name] = day_counts.get(day_name, 0) + 1
+        busiest_day = max(day_counts, key=day_counts.get) if day_counts else "N/A"
+
+        week_label   = week_start.strftime("%B %d, %Y")
+        flavor_lines = "\n".join(f"- {qty}x {flavor}" for flavor, qty in top_flavors) or "- No flavor data"
+
+        message = (
+            f"Weekly Report - Week of {week_label}:\n"
+            f"Total orders: {total_orders}\n"
+            f"Total revenue: ${total_revenue:.2f} ({comparison})\n"
+            f"Most popular flavors:\n{flavor_lines}\n"
+            f"New customers: {new_customers}\n"
+            f"Returning customers: {returning_customers}\n"
+            f"Busiest day: {busiest_day}"
+        )
+        create_admin_notification(db, "weekly_report", message)
+
+        email_body = (
+            f"<p><strong>Total orders:</strong> {total_orders}<br>"
+            f"<strong>Total revenue:</strong> ${total_revenue:.2f} ({comparison})<br>"
+            f"<strong>New customers:</strong> {new_customers}<br>"
+            f"<strong>Returning customers:</strong> {returning_customers}<br>"
+            f"<strong>Busiest day:</strong> {busiest_day}</p>"
+            f"<p><strong>Most popular flavors:</strong></p><ul>"
+            + "".join(f"<li>{qty}x {flavor}</li>" for flavor, qty in top_flavors) + "</ul>"
+        )
+        send_branded_email(ADMIN_NOTIFICATION_EMAIL, f"Bob's Cookies Weekly Report - Week of {week_label}",
+                            "Weekly Report", email_body)
+    finally:
+        db.close()
+
+
+def job_monthly_report():
+    """Runs on the last day of the month at 9pm. Summarizes the full month."""
+    db = SessionLocal()
+    try:
+        now              = datetime.now(BAKERY_TIMEZONE)
+        month_start      = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        month_start_utc  = month_start.astimezone(timezone.utc).isoformat()
+
+        month_orders = db.query(OrderModel).filter(
+            OrderModel.payment_status == "paid",
+            OrderModel.created_at >= month_start_utc,
+        ).all()
+        if not month_orders:
+            return   # no orders this month — skip
+
+        total_orders     = len(month_orders)
+        total_revenue    = sum(o.total_amount or 0 for o in month_orders)
+        avg_order_value  = total_revenue / total_orders if total_orders else 0
+        total_cookies    = sum(int(o.quanity or 0) for o in month_orders)
+        # Points are awarded per cookie (30/cookie) at checkout time — see /webhook.
+        total_points_given = total_cookies * 30
+
+        flavor_counts = _aggregate_flavors(db, [o.id for o in month_orders])
+        top_flavors   = sorted(flavor_counts.items(), key=lambda kv: -kv[1])[:5]
+
+        # ── New customers this month ────────────────────────────────────────────
+        new_customers = 0
+        for uname in {o.username for o in month_orders}:
+            u = db.query(UserModel).filter(UserModel.username == uname).first()
+            if u and u.created_at and u.created_at >= month_start_utc:
+                new_customers += 1
+
+        # ── Busiest week of the month ───────────────────────────────────────────
+        week_counts: dict = {}
+        for o in month_orders:
+            created = datetime.fromisoformat(o.created_at)
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=timezone.utc)
+            local    = created.astimezone(BAKERY_TIMEZONE)
+            week_num = ((local.day - 1) // 7) + 1
+            week_counts[week_num] = week_counts.get(week_num, 0) + 1
+        busiest_week = max(week_counts, key=week_counts.get) if week_counts else None
+        busiest_week_label = f"Week {busiest_week}" if busiest_week else "N/A"
+
+        month_label  = month_start.strftime("%B %Y")
+        flavor_lines = "\n".join(f"- {qty}x {flavor}" for flavor, qty in top_flavors) or "- No flavor data"
+
+        message = (
+            f"Monthly Report - {month_label}:\n"
+            f"Total orders: {total_orders}\n"
+            f"Total revenue: ${total_revenue:.2f}\n"
+            f"Best selling flavors:\n{flavor_lines}\n"
+            f"New customers: {new_customers}\n"
+            f"Busiest week: {busiest_week_label}\n"
+            f"Total rewards points given out: {total_points_given}\n"
+            f"Average order value: ${avg_order_value:.2f}"
+        )
+        create_admin_notification(db, "monthly_report", message)
+
+        email_body = (
+            f"<p><strong>Total orders:</strong> {total_orders}<br>"
+            f"<strong>Total revenue:</strong> ${total_revenue:.2f}<br>"
+            f"<strong>New customers:</strong> {new_customers}<br>"
+            f"<strong>Busiest week:</strong> {busiest_week_label}<br>"
+            f"<strong>Total rewards points given out:</strong> {total_points_given}<br>"
+            f"<strong>Average order value:</strong> ${avg_order_value:.2f}</p>"
+            f"<p><strong>Best selling flavors:</strong></p><ul>"
+            + "".join(f"<li>{qty}x {flavor}</li>" for flavor, qty in top_flavors) + "</ul>"
+        )
+        send_branded_email(ADMIN_NOTIFICATION_EMAIL, f"Bob's Cookies Monthly Report - {month_label}",
+                            "Monthly Report", email_body)
+    finally:
+        db.close()
+
+
+def job_reorder_reminder():
+    """Runs daily 10am. Emails customers whose most recent paid order was
+    placed exactly 30 days ago, inviting them back."""
+    db = SessionLocal()
+    try:
+        today       = datetime.now(BAKERY_TIMEZONE).date()
+        target_date = today - timedelta(days=30)
+
+        usernames = [row[0] for row in db.query(OrderModel.username).filter(
+            OrderModel.payment_status == "paid"
+        ).distinct().all()]
+
+        sent_count = 0
+        for uname in usernames:
+            # Only the customer's MOST RECENT paid order matters — if that one
+            # is 30 days old today, they haven't ordered again since.
+            last_order = db.query(OrderModel).filter(
+                OrderModel.username == uname,
+                OrderModel.payment_status == "paid",
+            ).order_by(OrderModel.created_at.desc()).first()
+
+            if not last_order or last_order.reorder_reminder_sent:
+                continue
+
+            order_date = datetime.fromisoformat(last_order.created_at)
+            if order_date.tzinfo is None:
+                order_date = order_date.replace(tzinfo=timezone.utc)
+            order_local_date = order_date.astimezone(BAKERY_TIMEZONE).date()
+
+            if order_local_date == target_date:
+                send_branded_email(
+                    last_order.email, "We miss you at Bob's Cookies!", "We miss you!",
+                    f"<p>Hey {last_order.name}, it's been a while since your last order! "
+                    f"Come back and treat yourself. Your rewards points are waiting for you.</p>",
+                )
+                last_order.reorder_reminder_sent = True
+                sent_count += 1
+
+        if sent_count:
+            db.commit()
+            create_admin_notification(
+                db, "reorder", f"Sent {sent_count} reorder reminder email(s) to customers today.",
+            )
+    finally:
+        db.close()
+
+
+# ── APScheduler wiring ──────────────────────────────────────────────────────────
+scheduler = BackgroundScheduler(timezone=BAKERY_TIMEZONE)
+
+
+@app.on_event("startup")
+def start_scheduler():
+    if scheduler.running:
+        return
+    scheduler.add_job(job_check_pending_orders, CronTrigger(minute=0),
+                       id="pending_check", replace_existing=True)
+    scheduler.add_job(job_bake_list, CronTrigger(hour=8, minute=0),
+                       id="bake_list", replace_existing=True)
+    scheduler.add_job(job_daily_recap, CronTrigger(hour=21, minute=0),
+                       id="daily_recap", replace_existing=True)
+    scheduler.add_job(job_weekly_report, CronTrigger(day_of_week="sun", hour=21, minute=0),
+                       id="weekly_report", replace_existing=True)
+    scheduler.add_job(job_monthly_report, CronTrigger(day="last", hour=21, minute=0),
+                       id="monthly_report", replace_existing=True)
+    scheduler.add_job(job_reorder_reminder, CronTrigger(hour=10, minute=0),
+                       id="reorder_reminder", replace_existing=True)
+    scheduler.start()
+
+
+@app.on_event("shutdown")
+def stop_scheduler():
+    if scheduler.running:
+        scheduler.shutdown(wait=False)
 
 
 @app.get("/order-success")

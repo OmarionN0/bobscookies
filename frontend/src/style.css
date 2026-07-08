@@ -3918,6 +3918,149 @@ a.contact-card-detail:hover {
 }
 
 /* ═════════════════════════════════════════
+   ADMIN NOTIFICATION BELL
+   Admin Panel header — separate inbox from the customer notif bell above.
+═════════════════════════════════════════ */
+.admin-notif-wrap {
+  position: relative;
+  display:  inline-flex;
+  align-items: center;
+}
+
+.admin-notif-btn {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.25);
+  cursor:        pointer;
+  font-size:     1.2rem;
+  color:         var(--gold);
+  padding:       8px 12px;
+  border-radius: 50px;
+  position:      relative;
+  transition:    background var(--transition);
+  min-height:    unset !important;
+  line-height:   1;
+}
+
+.admin-notif-btn:hover { background: rgba(201, 150, 58, 0.12); }
+
+.admin-notif-badge {
+  position:      absolute;
+  top:           -4px;
+  right:         -4px;
+  background:    #e03030;
+  color:         #fff;
+  font-size:     0.62rem;
+  font-weight:   700;
+  min-width:     18px;
+  height:        18px;
+  border-radius: 50px;
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  padding:       0 4px;
+  line-height:   1;
+  border:        2px solid var(--bg);
+}
+
+.admin-notif-dropdown {
+  position:      absolute;
+  top:           calc(100% + 10px);
+  right:         0;
+  width:         360px;
+  max-height:    440px;
+  overflow-y:    auto;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.3);
+  border-radius: var(--radius);
+  box-shadow:    0 12px 40px rgba(0, 0, 0, 0.5);
+  z-index:       1100;
+  text-align:    left;
+}
+
+.admin-notif-dropdown-header {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+  padding:         14px 16px;
+  border-bottom:   1px solid rgba(201, 150, 58, 0.12);
+  color:           var(--gold-light);
+  font-family:     var(--font-display);
+  font-size:       0.95rem;
+  font-weight:     600;
+}
+
+.admin-notif-mark-all-btn {
+  background:  transparent;
+  border:      none;
+  color:       var(--muted);
+  font-size:   0.75rem;
+  cursor:      pointer;
+  padding:     0;
+  transition:  color var(--transition);
+  min-height:  unset !important;
+}
+
+.admin-notif-mark-all-btn:hover { color: var(--gold-light); }
+
+.admin-notif-enable-push-btn {
+  display:       block;
+  width:         calc(100% - 24px);
+  margin:        10px 12px;
+  background:    rgba(201, 150, 58, 0.1);
+  border:        1px solid rgba(201, 150, 58, 0.3);
+  border-radius: 8px;
+  color:         var(--gold-light);
+  font-size:     0.8rem;
+  padding:       8px 12px;
+  cursor:        pointer;
+  min-height:    unset !important;
+}
+
+.admin-notif-empty {
+  color:      var(--muted);
+  font-size:  0.88rem;
+  text-align: center;
+  padding:    20px 16px;
+  margin:     0;
+}
+
+.admin-notif-item {
+  padding:       12px 16px;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.06);
+}
+
+.admin-notif-item:last-child { border-bottom: none; }
+.admin-notif-item-unread    { background: rgba(201, 150, 58, 0.07); }
+
+.admin-notif-message {
+  color:       var(--cream);
+  font-size:   0.86rem;
+  line-height: 1.5;
+  margin:      0 0 6px;
+  white-space: pre-line;   /* bake list / report messages use newlines */
+}
+
+.admin-notif-item-footer {
+  display:         flex;
+  justify-content: space-between;
+  align-items:     center;
+}
+
+.admin-notif-time { color: var(--muted); font-size: 0.75rem; }
+
+.admin-notif-mark-read-btn {
+  background:  transparent;
+  border:      none;
+  color:       var(--gold);
+  font-size:   0.72rem;
+  cursor:      pointer;
+  padding:     0;
+  min-height:  unset !important;
+}
+
+.admin-notif-mark-read-btn:hover { color: var(--gold-light); }
+
+/* ═════════════════════════════════════════
    AVAILABILITY BANNER
    Shown on Menu and Bundles pages.
    Color changes based on remaining count.

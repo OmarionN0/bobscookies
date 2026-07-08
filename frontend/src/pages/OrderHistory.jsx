@@ -38,9 +38,11 @@ function OrderHistory({ token }) {
 
   // ── Status label helper ────────────────────────────────────────────────────
   function statusMessage(status) {
-    if (status === "Pending")   return "We have received your order and will start baking soon!";
+    if (status === "Pending")   return "We have received your order and will reach out within 24 hours to arrange pickup!";
+    if (status === "Contacted") return "We've reached out to arrange your pickup!";
     if (status === "Baking")    return "Your cookies are in the oven right now!";
-    if (status === "Ready")     return "Your order is ready for pickup or on its way!";
+    if (status === "Ready")     return "Your order is ready for pickup!";
+    if (status === "Completed") return "Enjoy your cookies!";
     if (status === "Delivered") return "Enjoy your cookies!";
     if (status === "Cancelled") return "This order has been cancelled.";
     return "";
