@@ -187,6 +187,10 @@ function OrderSuccess({ token, clearCart }) {
           </p>
         </div>
 
+        <p className="stripe-notice">
+          We will reach out to you within 24 hours to arrange your pickup in the Starkville, MS area.
+        </p>
+
         {/* What happens next */}
         <div className="success-next-steps">
           <p style={{ color: "var(--gold)", fontWeight: 600, marginBottom: "12px" }}>

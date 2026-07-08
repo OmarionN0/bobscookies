@@ -32,8 +32,6 @@ function Order({ cart, token, showToast, username }) {
   const [name, setName]                   = useState("");
   const [email, setEmail]                 = useState("");
   const [instructions, setInstructions]   = useState("");
-  const [delivery, setDelivery]           = useState("pickup");
-  const [address, setAddress]             = useState("");
   const [pickupTime, setPickupTime]       = useState(PICKUP_SLOTS[0]);
   const [referralCode, setReferralCode]   = useState("");
   const [allergenConfirmed, setAllergenConfirmed] = useState(false);
@@ -109,9 +107,9 @@ function Order({ cart, token, showToast, username }) {
             name:             name.trim(),
             email:            email.trim(),
             instructions:     instructions.trim(),
-            delivery_method:  delivery,
-            delivery_address: delivery === "delivery" ? address.trim() : "",
-            pickup_time:      delivery === "pickup"   ? pickupTime : "",
+            delivery_method:  "pickup",
+            delivery_address: "",
+            pickup_time:      pickupTime,
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -257,39 +255,23 @@ function Order({ cart, token, showToast, username }) {
             </>
           )}
 
-          {/* Fulfillment method */}
+          {/* Pickup time */}
           <div className="field-wrapper full-width">
-            <label>How would you like your order?</label>
-            <div style={{ display: "flex", gap: "20px", marginTop: "10px" }}>
-              {["pickup", "delivery"].map(v => (
-                <label key={v} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <input type="radio" name="delivery" value={v}
-                    checked={delivery === v} onChange={e => setDelivery(e.target.value)} />
-                  {v.charAt(0).toUpperCase() + v.slice(1)}
-                </label>
-              ))}
-            </div>
+            <label htmlFor="pickupTime">Pickup Time</label>
+            <select id="pickupTime" value={pickupTime} onChange={e => setPickupTime(e.target.value)}>
+              {PICKUP_SLOTS.map(slot => <option key={slot} value={slot}>{slot}</option>)}
+            </select>
+            <p style={{ color: "var(--gold)", marginTop: "8px", textAlign: "left", fontSize: "0.9rem" }}>
+              ✅ Ready for pickup during your chosen window!
+            </p>
           </div>
 
-          {delivery === "pickup" && (
-            <div className="field-wrapper full-width">
-              <label htmlFor="pickupTime">Pickup Time</label>
-              <select id="pickupTime" value={pickupTime} onChange={e => setPickupTime(e.target.value)}>
-                {PICKUP_SLOTS.map(slot => <option key={slot} value={slot}>{slot}</option>)}
-              </select>
-              <p style={{ color: "var(--gold)", marginTop: "8px", textAlign: "left", fontSize: "0.9rem" }}>
-                ✅ Ready for pickup during your chosen window!
-              </p>
-            </div>
-          )}
-
-          {delivery === "delivery" && (
-            <div className="field-wrapper full-width">
-              <label htmlFor="address">Delivery Address</label>
-              <input id="address" type="text" placeholder="Enter your full delivery address"
-                value={address} onChange={e => setAddress(e.target.value)} required />
-            </div>
-          )}
+          {/* ── Pickup notice ──────────────────────────────────────────────── */}
+          <div className="field-wrapper full-width">
+            <p className="stripe-notice">
+              After placing your order you will be contacted within 24 hours to arrange your pickup in the Starkville, MS area.
+            </p>
+          </div>
 
           {/* ── Referral code ──────────────────────────────────────────────── */}
           <div className="field-wrapper full-width referral-input-section">

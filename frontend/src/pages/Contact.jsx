@@ -6,7 +6,6 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import tikLogo from "../components/tik.png";
 import igLogo from "../components/ig.jpg";
-import gmailLogo from "../components/gma.png";
 
 function Contact() {
   useEffect(() => { document.title = "Bob's Cookies | Contact"; }, []);
@@ -14,24 +13,11 @@ function Contact() {
   const [openFaq, setOpenFaq] = useState(null);
   function toggleFaq(i) { setOpenFaq(openFaq === i ? null : i); }
 
-  // getDay() returns 0 = Sunday, 1 = Monday … 6 = Saturday
-  const TODAY_NUM = new Date().getDay();
-
-  const HOURS = [
-    { day: "Monday",    hours: "9am to 8pm",  dayNum: 1 },
-    { day: "Tuesday",   hours: "9am to 8pm",  dayNum: 2 },
-    { day: "Wednesday", hours: "9am to 8pm",  dayNum: 3 },
-    { day: "Thursday",  hours: "9am to 8pm",  dayNum: 4 },
-    { day: "Friday",    hours: "9am to 9pm",  dayNum: 5 },
-    { day: "Saturday",  hours: "10am to 9pm", dayNum: 6 },
-    { day: "Sunday",    hours: "Closed",       dayNum: 0 },
-  ];
-
   const FAQS = [
     { q: "How far in advance should I order?",
       a: "We recommend ordering at least 24 hours in advance for best results. Same day orders may be available depending on capacity." },
     { q: "Do you deliver?",
-      a: "Yes! We offer delivery in the Starkville and MSU area. A delivery fee may apply depending on distance." },
+      a: "We are pickup only in the Starkville, MS area. After placing your order we will reach out within 24 hours to arrange your pickup." },
     { q: "What is your minimum order?",
       a: "Our minimum online order is 4 cookies. Individual cookies are available at our pop-up events only." },
     { q: "Do you accommodate allergies?",
@@ -41,10 +27,10 @@ function Contact() {
   ];
 
   const CONTACT_CARDS = [
-    { icon: null, img: gmailLogo, title: "Email Us", detail: "ordersbobscookies@gmail.com",
+    { icon: "📩", title: "Email Us", detail: "ordersbobscookies@gmail.com",
       sub: "We respond within 24 hours", href: "mailto:ordersbobscookies@gmail.com" },
-    { icon: "📍", img: null, title: "Location", detail: "Starkville MS",
-      sub: "Pickup and delivery available", href: null },
+    { icon: "📍", title: "Location", detail: "Starkville MS",
+      sub: "Pickup only in the Starkville, MS area", href: null },
   ];
 
   return (
@@ -58,13 +44,10 @@ function Contact() {
 
       {/* ── Contact Info Cards ── */}
       <section className="contact-section">
-        <div className="contact-cards-grid" style={{ justifyContent: "center" }}>
+        <div className="contact-cards-grid">
           {CONTACT_CARDS.map((card, i) => (
             <div key={i} className="contact-card">
-              {card.img
-                ? <img src={card.img} alt={card.title} className="contact-card-icon" style={{ width: "44px", height: "44px", objectFit: "contain" }} />
-                : <span className="contact-card-icon">{card.icon}</span>
-              }
+              <span className="contact-card-icon">{card.icon}</span>
               <h3 className="contact-card-title">{card.title}</h3>
               {card.href ? (
                 <a href={card.href} className="contact-card-detail">{card.detail}</a>
@@ -75,24 +58,9 @@ function Contact() {
             </div>
           ))}
         </div>
-      </section>
-
-      {/* ── Business Hours ── */}
-      <section className="contact-section">
-        <h2 className="contact-section-heading">Business Hours</h2>
-        <div className="hours-table">
-          {HOURS.map((row, i) => (
-            <div key={i} className={`hours-row ${row.dayNum === TODAY_NUM ? "hours-row-today" : ""}`}>
-              <span className="hours-day">
-                {row.day}
-                {row.dayNum === TODAY_NUM && <span className="hours-today-tag">Today</span>}
-              </span>
-              <span className={`hours-time ${row.hours === "Closed" ? "hours-closed" : ""}`}>
-                {row.hours}
-              </span>
-            </div>
-          ))}
-        </div>
+        <p className="stripe-notice" style={{ maxWidth: "560px", margin: "24px auto 0" }}>
+          After placing your order you will be contacted within 24 hours to arrange your pickup.
+        </p>
       </section>
 
       {/* ── Social Media ── */}
@@ -100,7 +68,7 @@ function Contact() {
         <h2 className="contact-section-heading">Follow Us</h2>
         <p className="contact-section-sub">Stay up to date with new flavors and pop-up events</p>
         <div className="social-cards-grid" style={{ justifyContent: "center" }}>
-          <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-platform-card">
+          <a href="https://tiktok.com/@bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
             <span className="social-platform-icon">
               <img src={tikLogo} alt="TikTok" width="44" height="44" style={{ objectFit: "contain" }}/>
             </span>
@@ -112,7 +80,7 @@ function Contact() {
               <img src={igLogo} alt="Instagram" width="44" height="44" style={{ objectFit: "contain", borderRadius: "10px" }}/>
             </span>
             <span className="social-platform-name">Instagram</span>
-            <span className="social-platform-handle">@BobsCookies</span>
+            <span className="social-platform-handle">@bobsCookies.co</span>
           </a>
         </div>
       </section>

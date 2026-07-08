@@ -37,7 +37,9 @@ function Cart({ cart, removeFromCart }) {
             Your cart is empty! Go add some cookies 🍪
           </p>
           <Link to="/bundles">
-            <button style={{ marginTop: "20px" }}>Browse Bundles 🍪</button>
+            <button className="cotm-order-btn" style={{ width: "auto", display: "inline-block", marginTop: "20px" }}>
+              Browse Bundles 🍪
+            </button>
           </Link>
         </div>
 
