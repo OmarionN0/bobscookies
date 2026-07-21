@@ -27,6 +27,16 @@ function Admin({ token, showToast }) {
   const [imageUploading, setImageUploading] = useState(false);
   const [uploadingCookieId, setUploadingCookieId] = useState(null);
 
+  // ── Fan Favorites (homepage carousel) ──────────────────────────────────────
+  const [fanFavorites, setFanFavorites]     = useState([]);
+  const [editingFavorite, setEditingFavorite] = useState(null);
+  const [deleteConfirmFavorite, setDeleteConfirmFavorite] = useState(null);
+  const blankFavoriteForm = { name: "", description: "", image: "", sort_order: "0" };
+  const [favoriteForm, setFavoriteForm]     = useState(blankFavoriteForm);
+  const [showAddFavoriteForm, setShowAddFavoriteForm] = useState(false);
+  const [favoriteImageUploading, setFavoriteImageUploading] = useState(false);
+  const [uploadingFavoriteId, setUploadingFavoriteId] = useState(null);
+
   const [bundles, setBundles]             = useState([]);
   const [editingBundle, setEditingBundle] = useState(null);
   const [deleteConfirmBundle, setDeleteConfirmBundle] = useState(null);
@@ -60,7 +70,7 @@ function Admin({ token, showToast }) {
 
   // ── Load on mount ──────────────────────────────────────────────────────────
   useEffect(() => {
-    fetchOrders(); fetchUsers(); fetchMenuCookies();
+    fetchOrders(); fetchUsers(); fetchMenuCookies(); fetchFanFavorites();
     fetchBundles(); fetchStats(); fetchDailyLimit(); fetchCatering();
     fetchAuditLogs();
   }, []);
@@ -76,6 +86,10 @@ function Admin({ token, showToast }) {
   function fetchMenuCookies() {
     fetch(`${API}/cookies`)
       .then(r => r.json()).then(d => setMenuCookies(Array.isArray(d) ? d : []));
+  }
+  function fetchFanFavorites() {
+    fetch(`${API}/fan-favorites`)
+      .then(r => r.json()).then(d => setFanFavorites(Array.isArray(d) ? d : []));
   }
   function fetchBundles() {
     fetch(`${API}/admin/bundles?token=${token}`)
@@ -329,6 +343,87 @@ function Admin({ token, showToast }) {
     } else { setDeleteConfirmCookie(id); }
   }
 
+  // ── Fan Favorites management ───────────────────────────────────────────────
+  function handleFavoriteField(f, v) { setFavoriteForm(p => ({ ...p, [f]: v })); }
+
+  function handleFavoriteImageUpload(file) {
+    if (!file) return;
+    setFavoriteImageUploading(true);
+    const body = new FormData();
+    body.append("file", file);
+    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
+      .then(r => r.json())
+      .then(d => {
+        setFavoriteImageUploading(false);
+        if (d.error) { setAdminMsg(d.error); return; }
+        handleFavoriteField("image", d.url);
+      })
+      .catch(() => { setFavoriteImageUploading(false); setAdminMsg("Upload failed. Please try again."); });
+  }
+
+  // Per-row upload from the fan favorites list — same pattern as cookie photos:
+  // upload, then immediately save the URL onto that favorite.
+  function handleRowFavoriteImageUpload(favoriteId, file) {
+    if (!file) return;
+    setUploadingFavoriteId(favoriteId);
+    const body = new FormData();
+    body.append("file", file);
+    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { setAdminMsg(d.error); setUploadingFavoriteId(null); return null; }
+        return fetch(`${API}/admin/fan-favorites/${favoriteId}/image?token=${token}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_url: d.url }),
+        }).then(r => r.json());
+      })
+      .then(d => {
+        setUploadingFavoriteId(null);
+        if (!d) return;
+        if (d.error) { setAdminMsg(d.error); return; }
+        setFanFavorites(prev => prev.map(f => f.id === favoriteId ? { ...f, image: d.image } : f));
+        showToast(`${d.name}'s photo updated!`);
+      })
+      .catch(() => { setUploadingFavoriteId(null); setAdminMsg("Upload failed. Please try again."); });
+  }
+
+  function handleAddFavorite(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/fan-favorites?token=${token}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...favoriteForm, sort_order: parseInt(favoriteForm.sort_order) || 0 }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setFavoriteForm(blankFavoriteForm); setShowAddFavoriteForm(false); fetchFanFavorites();
+    });
+  }
+  function startEditingFavorite(favorite) {
+    setEditingFavorite(favorite.id);
+    setFavoriteForm({ name: favorite.name, description: favorite.description,
+      image: favorite.image || "", sort_order: String(favorite.sort_order) });
+    setShowAddFavoriteForm(false);
+  }
+  function handleEditFavorite(e) {
+    e.preventDefault();
+    fetch(`${API}/admin/fan-favorites/${editingFavorite}?token=${token}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...favoriteForm, sort_order: parseInt(favoriteForm.sort_order) || 0 }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setEditingFavorite(null); setFavoriteForm(blankFavoriteForm); fetchFanFavorites();
+    });
+  }
+  function handleDeleteFavorite(id) {
+    if (deleteConfirmFavorite === id) {
+      fetch(`${API}/admin/fan-favorites/${id}?token=${token}`, { method: "DELETE" })
+        .then(r => r.json()).then(d => {
+          if (d.error) { setAdminMsg(d.error); return; }
+          showToast("Fan favorite deleted"); setDeleteConfirmFavorite(null);
+          setFanFavorites(p => p.filter(f => f.id !== id));
+        });
+    } else { setDeleteConfirmFavorite(id); }
+  }
+
   // ── Bundle management ──────────────────────────────────────────────────────
   function handleBundleField(f, v) { setBundleForm(p => ({ ...p, [f]: v })); }
   function handleAddBundle(e) {
@@ -423,6 +518,41 @@ function Admin({ token, showToast }) {
           <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
             {cookieForm.instock ? "Available on the menu" : "Hidden from the menu"}
           </span>
+        </div>
+      </div>
+    );
+  }
+
+  function FavoriteFormFields() {
+    return (
+      <div className="form-grid">
+        <div className="field-wrapper"><label>Flavor Name</label>
+          <input type="text" placeholder="e.g. Brown Butter Toffee" value={favoriteForm.name}
+            onChange={e => handleFavoriteField("name", e.target.value)} required /></div>
+        <div className="field-wrapper"><label>Carousel Order</label>
+          <input type="number" placeholder="0" value={favoriteForm.sort_order}
+            onChange={e => handleFavoriteField("sort_order", e.target.value)} /></div>
+        <div className="field-wrapper full-width"><label>Description</label>
+          <textarea placeholder="Marketing description shown in the carousel..." value={favoriteForm.description}
+            onChange={e => handleFavoriteField("description", e.target.value)} required /></div>
+        <div className="field-wrapper full-width">
+          <label>Photo</label>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            {favoriteForm.image && (
+              <img src={favoriteForm.image} alt="Preview"
+                style={{ width: "56px", height: "56px", objectFit: "cover", borderRadius: "8px",
+                  border: "1px solid rgba(201,150,58,0.3)" }} />
+            )}
+            <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0 }}>
+              {favoriteImageUploading ? "Uploading..." : "Upload Photo"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
+                disabled={favoriteImageUploading}
+                onChange={e => handleFavoriteImageUpload(e.target.files[0])} />
+            </label>
+          </div>
+          <input type="text" placeholder="or paste an image URL" value={favoriteForm.image}
+            onChange={e => handleFavoriteField("image", e.target.value)}
+            style={{ marginTop: "8px" }} />
         </div>
       </div>
     );
@@ -768,6 +898,78 @@ function Admin({ token, showToast }) {
                         padding: "4px 8px", color: "var(--cream)" }}
                     />
                   )}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+
+
+        {/* ── Fan Favorites (Home page carousel) ─────────────────────────────── */}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "36px" }}>
+          <h2 style={{ color: "var(--gold)" }}>Fan Favorites</h2>
+          <button className="admin-action-btn"
+            onClick={() => { setShowAddFavoriteForm(p => !p); setEditingFavorite(null); setFavoriteForm(blankFavoriteForm); }}>
+            {showAddFavoriteForm ? "Cancel" : "+ Add New Favorite"}
+          </button>
+        </div>
+        <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "4px" }}>
+          Shown in the rotating carousel on the homepage, in Carousel Order (lowest first).
+        </p>
+        {showAddFavoriteForm && (
+          <div className="admin-cookie-panel">
+            <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Fan Favorite</h3>
+            <form className="admin-cookie-form" onSubmit={handleAddFavorite}>
+              <FavoriteFormFields />
+              <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                <button type="submit">Add Favorite</button>
+                <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                  onClick={() => { setShowAddFavoriteForm(false); setFavoriteForm(blankFavoriteForm); }}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {fanFavorites.length === 0 ? <p>No fan favorites yet!</p> : (
+          fanFavorites.map(favorite => (
+            <div key={favorite.id}>
+              {editingFavorite === favorite.id ? (
+                <div className="admin-cookie-panel">
+                  <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {favorite.name}</h3>
+                  <form className="admin-cookie-form" onSubmit={handleEditFavorite}>
+                    <FavoriteFormFields />
+                    <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                      <button type="submit">Save Changes</button>
+                      <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                        onClick={() => { setEditingFavorite(null); setFavoriteForm(blankFavoriteForm); }}>Cancel</button>
+                    </div>
+                  </form>
+                </div>
+              ) : (
+                <div className="cart-item admin-cookie-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <div style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px", overflow: "hidden" }}>
+                      <CookieImage src={favorite.image} name={favorite.name} width={100} height={100} />
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                      <span style={{ color: "var(--cream)", fontWeight: 600 }}>{favorite.name}</span>
+                      <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                        Order {favorite.sort_order}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                    <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0, fontSize: "0.78rem", padding: "4px 10px" }}>
+                      {uploadingFavoriteId === favorite.id ? "Uploading..." : "Upload Image"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
+                        disabled={uploadingFavoriteId === favorite.id}
+                        onChange={e => handleRowFavoriteImageUpload(favorite.id, e.target.files[0])} />
+                    </label>
+                    <button className="admin-action-btn" onClick={() => startEditingFavorite(favorite)}>Edit</button>
+                    <button className="admin-action-btn admin-delete-btn"
+                      onClick={() => handleDeleteFavorite(favorite.id)}>
+                      {deleteConfirmFavorite === favorite.id ? `Sure? Delete ${favorite.name}?` : "Delete"}
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

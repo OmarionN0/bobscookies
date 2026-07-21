@@ -1,39 +1,27 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import useScrollReveal from "../hooks/useScrollReveal";
+import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-const FAN_FAVORITES = [
-  { name: "Brown Butter Toffee",
-    description: "Rich brown butter dough packed with caramel toffee bits and finished with a pinch of sea salt.",
-    img: "https://placehold.co/600x360" },
-  { name: "Biscoff Dream",
-    description: "Creamy Biscoff spread swirled through every bite with a crispy spiced cookie crumble on top.",
-    img: "https://placehold.co/600x360" },
-  { name: "Classic Chocolate Chip",
-    description: "The one that started it all. Gooey semi-sweet chocolate chips in a buttery golden dough.",
-    img: "https://placehold.co/600x360" },
-  { name: "Strawberry Shortcake",
-    description: "Soft vanilla cookie base loaded with freeze dried strawberries and a white chocolate drizzle.",
-    img: "https://placehold.co/600x360" },
-];
 
 function Home() {
   useEffect(() => { document.title = "Bob's Cookies | Fresh Baked in Starkville MS"; }, []);
 
   const [current, setCurrent] = useState(0);
-  const [featured, setFeatured] = useState(null);  // Cookie of the Week
+  const [featured, setFeatured] = useState(null);        // Cookie of the Week
+  const [fanFavorites, setFanFavorites] = useState([]);  // admin-editable, from /fan-favorites
 
   const cotmRef    = useScrollReveal({ delay: 100 });
   const cotmwRef   = useScrollReveal({ delay: 50 });
 
   useEffect(() => {
+    if (fanFavorites.length < 2) return;   // nothing to rotate to
     const timer = setInterval(() => {
-      setCurrent(prev => (prev + 1) % FAN_FAVORITES.length);
+      setCurrent(prev => (prev + 1) % fanFavorites.length);
     }, 10000);
     return () => clearInterval(timer);
-  }, []);
+  }, [fanFavorites.length]);
 
   // Fetch the Cookie of the Week from the backend
   useEffect(() => {
@@ -43,7 +31,15 @@ function Home() {
       .catch(() => {});
   }, []);
 
-  const cookie = FAN_FAVORITES[current];
+  // Fetch the Fan Favorites carousel (admin-editable) from the backend
+  useEffect(() => {
+    fetch(`${API}/fan-favorites`)
+      .then(r => r.json())
+      .then(data => setFanFavorites(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
+
+  const cookie = fanFavorites[current];
 
   return (
     <main>
@@ -85,25 +81,29 @@ function Home() {
         </section>
       )}
 
-      {/* ── Fan Favorites carousel ─────────────────────────────────────────── */}
-      <section className="cotm-section" ref={cotmRef}>
-        <div className="cotm-card">
-          <span className="cotm-badge">Fan Favorites</span>
-          <img src={cookie.img} alt={cookie.name} className="fan-fav-img" />
-          <h2>{cookie.name}</h2>
-          <p className="cotm-description">{cookie.description}</p>
-          <div className="fan-fav-dots">
-            {FAN_FAVORITES.map((_, i) => (
-              <button key={i}
-                className={`fan-fav-dot ${i === current ? "dot-active" : ""}`}
-                onClick={() => setCurrent(i)}
-                aria-label={`View ${FAN_FAVORITES[i].name}`}
-              />
-            ))}
+      {/* ── Fan Favorites carousel (only shown once favorites are loaded) ──── */}
+      {cookie && (
+        <section className="cotm-section" ref={cotmRef}>
+          <div className="cotm-card">
+            <span className="cotm-badge">Fan Favorites</span>
+            <CookieImage src={cookie.image} name={cookie.name} width={600} height={360} className="fan-fav-img" />
+            <h2>{cookie.name}</h2>
+            <p className="cotm-description">{cookie.description}</p>
+            {fanFavorites.length > 1 && (
+              <div className="fan-fav-dots">
+                {fanFavorites.map((f, i) => (
+                  <button key={f.id}
+                    className={`fan-fav-dot ${i === current ? "dot-active" : ""}`}
+                    onClick={() => setCurrent(i)}
+                    aria-label={`View ${f.name}`}
+                  />
+                ))}
+              </div>
+            )}
+            <Link to="/menu" className="cotm-order-btn">Order Now 🍪</Link>
           </div>
-          <Link to="/menu" className="cotm-order-btn">Order Now 🍪</Link>
-        </div>
-      </section>
+        </section>
+      )}
 
     </main>
   );

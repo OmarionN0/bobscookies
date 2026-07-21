@@ -160,6 +160,21 @@ class CookieModel(Base):
     featured_tagline = Column(String, nullable=True)
 
 
+# ── Fan Favorites (Home page carousel) ────────────────────────────────────────
+# Admin-editable marketing copy for the rotating "Fan Favorites" section on the
+# homepage. Independent from CookieModel — these are curated highlights, not
+# necessarily tied 1:1 to an actual menu flavor.
+class FanFavoriteModel(Base):
+    __tablename__ = "fan_favorites"
+    id          = Column(Integer, primary_key=True, index=True)
+    name        = Column(String)
+    description = Column(String)
+    image       = Column(String, nullable=True)
+    # Controls carousel order, ascending. Ties broken by id.
+    sort_order  = Column(Integer, default=0)
+    created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 # ── Bundle System ──────────────────────────────────────────────────────────────
 class BundleModel(Base):
     __tablename__ = "bundles"
@@ -412,4 +427,33 @@ def seed_bundles():
         db.close()
 
 
+def seed_fan_favorites():
+    db = SessionLocal()
+    try:
+        if db.query(FanFavoriteModel).count() > 0:
+            return
+
+        favorites = [
+            FanFavoriteModel(name="Brown Butter Toffee", sort_order=0,
+                description="Rich brown butter dough packed with caramel toffee bits and finished with a pinch of sea salt.",
+                image="https://placehold.co/600x360"),
+            FanFavoriteModel(name="Biscoff Dream", sort_order=1,
+                description="Creamy Biscoff spread swirled through every bite with a crispy spiced cookie crumble on top.",
+                image="https://placehold.co/600x360"),
+            FanFavoriteModel(name="Classic Chocolate Chip", sort_order=2,
+                description="The one that started it all. Gooey semi-sweet chocolate chips in a buttery golden dough.",
+                image="https://placehold.co/600x360"),
+            FanFavoriteModel(name="Strawberry Shortcake", sort_order=3,
+                description="Soft vanilla cookie base loaded with freeze dried strawberries and a white chocolate drizzle.",
+                image="https://placehold.co/600x360"),
+        ]
+        for f in favorites:
+            db.add(f)
+        db.commit()
+        print("Fan favorites seeded successfully.")
+    finally:
+        db.close()
+
+
 seed_bundles()
+seed_fan_favorites()

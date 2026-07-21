@@ -27,7 +27,7 @@ except ImportError:
 
 from database import (
     AuditLog,
-    CookieModel, ReferralModel,
+    CookieModel, ReferralModel, FanFavoriteModel,
     BundleModel, OrderItemModel, SamplerFlavorModel,
     SessionLocal, UserModel, OrderModel,
     PasswordResetModel, DailyLimitModel, NotificationModel,
@@ -228,8 +228,14 @@ class CookieCreate(BaseModel):
     image: str = ""
     instock: bool = True
 
-class CookieImageUpdate(BaseModel):
+class ImageUrlUpdate(BaseModel):
     image_url: str
+
+class FanFavoriteCreate(BaseModel):
+    name: str
+    description: str
+    image: str = ""
+    sort_order: int = 0
 
 class BundleCreate(BaseModel):
     name: str
@@ -1301,7 +1307,7 @@ async def upload_image(token: str, db: Session = Depends(get_db), file: UploadFi
 
 
 @app.put("/admin/cookies/{cookie_id}/image")
-def update_cookie_image(cookie_id: int, body: CookieImageUpdate, token: str, db: Session = Depends(get_db)):
+def update_cookie_image(cookie_id: int, body: ImageUrlUpdate, token: str, db: Session = Depends(get_db)):
     """Sets a cookie's image field directly — used by the per-row upload
     button in the Admin Panel so a photo upload doesn't require opening the
     full edit form."""
@@ -1642,6 +1648,85 @@ def unfeature_cookie(cookie_id: int, token: str, db: Session = Depends(get_db)):
     db.query(CookieModel).update({"is_featured": False, "featured_tagline": None})
     db.commit()
     return {"message": "Cookie of the Week cleared"}
+
+
+# ── Fan Favorites (Home page carousel) ─────────────────────────────────────────
+
+def fan_favorite_to_dict(f: FanFavoriteModel) -> dict:
+    return {
+        "id": f.id, "name": f.name, "description": f.description,
+        "image": f.image, "sort_order": f.sort_order,
+    }
+
+
+@app.get("/fan-favorites")
+def get_fan_favorites(db: Session = Depends(get_db)):
+    """Public — powers the rotating Fan Favorites carousel on the homepage."""
+    favorites = db.query(FanFavoriteModel).order_by(
+        FanFavoriteModel.sort_order, FanFavoriteModel.id
+    ).all()
+    return [fan_favorite_to_dict(f) for f in favorites]
+
+
+@app.post("/admin/fan-favorites")
+def add_fan_favorite(favorite: FanFavoriteCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_favorite = FanFavoriteModel(
+        name=favorite.name, description=favorite.description,
+        image=favorite.image, sort_order=favorite.sort_order,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    db.add(db_favorite)
+    db.commit()
+    db.refresh(db_favorite)
+    return {"message": f"{favorite.name} added to Fan Favorites!", "id": db_favorite.id}
+
+
+@app.put("/admin/fan-favorites/{favorite_id}")
+def edit_fan_favorite(favorite_id: int, favorite: FanFavoriteCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_favorite = db.query(FanFavoriteModel).filter(FanFavoriteModel.id == favorite_id).first()
+    if not db_favorite:
+        return {"error": "Fan favorite not found"}
+    db_favorite.name        = favorite.name
+    db_favorite.description = favorite.description
+    db_favorite.image       = favorite.image
+    db_favorite.sort_order  = favorite.sort_order
+    db.commit()
+    return {"message": f"{favorite.name} updated!"}
+
+
+@app.put("/admin/fan-favorites/{favorite_id}/image")
+def update_fan_favorite_image(favorite_id: int, body: ImageUrlUpdate, token: str, db: Session = Depends(get_db)):
+    """Sets a fan favorite's image directly — used by the per-row upload
+    button in the Admin Panel, same pattern as cookie photo uploads."""
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    favorite = db.query(FanFavoriteModel).filter(FanFavoriteModel.id == favorite_id).first()
+    if not favorite:
+        return {"error": "Fan favorite not found"}
+    favorite.image = body.image_url
+    db.commit()
+    db.refresh(favorite)
+    return fan_favorite_to_dict(favorite)
+
+
+@app.delete("/admin/fan-favorites/{favorite_id}")
+def delete_fan_favorite(favorite_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_favorite = db.query(FanFavoriteModel).filter(FanFavoriteModel.id == favorite_id).first()
+    if not db_favorite:
+        return {"error": "Fan favorite not found"}
+    db.delete(db_favorite)
+    db.commit()
+    return {"message": "Fan favorite deleted"}
 
 
 # ── Catering Inquiries ─────────────────────────────────────────────────────────
