@@ -9,7 +9,7 @@ function CookiePolicy() {
         <p style={{color: "var(--muted)"}}>Last updated: June 2026</p>
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>1. The Delicious Kind</h2>
-        <p>Yes, we sell cookies — the Chocolate Chip, Biscoff, Snicker Doodle and Triple Chocolate kind. Fresh baked to order and delivered straight to your door. But this policy is about the digital kind.</p>
+        <p>Yes, we sell cookies — the Chocolate Chip, Biscoff, Red Velvet, Chocolate Fudge Brookie and Triple Chocolate kind. Fresh baked to order and ready for pickup. But this policy is about the digital kind.</p>
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>2. What Are Digital Cookies?</h2>
         <p>Digital cookies are small text files stored on your device when you visit our website. They help us provide you with a better experience by remembering your preferences and keeping you logged in.</p>

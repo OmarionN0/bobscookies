@@ -6,17 +6,16 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CookieCard from "../components/Cookiecard";
 import CookieCardSkeleton from "../components/CookieCardSkeleton";
-import biscoffImg from "../components/biscoff.png";
 import lemonImg from "../components/Lemon (2).png";
-import redVImg from "../components/RedV.png";
 
-const LOCAL_IMAGES = { biscoff: biscoffImg, lemon: lemonImg, red: redVImg };
+// Only "lemon" still needs a local override — there's no Lemon flavor in the
+// database yet. Biscoff, Red Velvet, Triple Chocolate, and Chocolate Fudge
+// Brookie all now have real photos set directly on cookie.image in the DB.
+const LOCAL_IMAGES = { lemon: lemonImg };
 
 function localImage(name) {
   const lower = name.toLowerCase();
-  if (lower.includes("biscoff")) return LOCAL_IMAGES.biscoff;
-  if (lower.includes("lemon"))   return LOCAL_IMAGES.lemon;
-  if (lower.includes("red"))     return LOCAL_IMAGES.red;
+  if (lower.includes("lemon")) return LOCAL_IMAGES.lemon;
   return null;
 }
 
