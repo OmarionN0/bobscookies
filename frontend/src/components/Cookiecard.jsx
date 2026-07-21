@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CookieImage from "./CookieImage";
 
 // CookieCard — displays a single cookie flavor as a flippable card.
 // Clicking anywhere on the card flips it to reveal the full description and allergens.
@@ -19,7 +20,7 @@ function CookieCard({ name, price, description, instock, allergens, image }) {
         {/* ── FRONT OF CARD — shows image and name ── */}
         <div className="card-front">
           {/* cookie photo */}
-          <img src={image} alt={name} />
+          <CookieImage src={image} name={name} width={400} height={300} />
           {/* cookie name */}
           <h2>{name}</h2>
           {/* availability status */}

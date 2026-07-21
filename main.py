@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, Request, HTTPException
+from fastapi import FastAPI, Depends, Request, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -8,6 +8,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 # Use TEST keys (sk_test_...) during development.
 # Only switch to live keys (sk_live_...) when going to production.
 import stripe
+import cloudinary
+import cloudinary.uploader
 from pydantic import BaseModel
 import bcrypt
 from jose import jwt
@@ -226,6 +228,9 @@ class CookieCreate(BaseModel):
     image: str = ""
     instock: bool = True
 
+class CookieImageUpdate(BaseModel):
+    image_url: str
+
 class BundleCreate(BaseModel):
     name: str
     quantity: int
@@ -299,6 +304,22 @@ VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
 BAKERY_TIMEZONE          = ZoneInfo(os.getenv("TIMEZONE", "America/Chicago"))
+
+# ── Cloudinary (admin image uploads) ──────────────────────────────────────────
+# Render's filesystem is ephemeral — anything saved to local disk is wiped on
+# every redeploy — so uploaded cookie photos go to Cloudinary instead. Uploads
+# are disabled (with a clear error) until all three vars are set — config() is
+# harmless to call with blank values, it doesn't connect to anything.
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_API_KEY    = os.getenv("CLOUDINARY_API_KEY", "")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
+
+cloudinary.config(
+    cloud_name=CLOUDINARY_CLOUD_NAME,
+    api_key=CLOUDINARY_API_KEY,
+    api_secret=CLOUDINARY_API_SECRET,
+    secure=True,
+)
 
 
 # ── App setup ──────────────────────────────────────────────────────────────────
@@ -1237,6 +1258,68 @@ def unlock_user(username: str, token: str, db: Session = Depends(get_db)):
     user.locked_until          = None
     db.commit()
     return {"message": f"{username} has been unlocked"}
+
+
+# ── Admin: Image Upload ────────────────────────────────────────────────────────
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMAGE_BYTES     = 8 * 1024 * 1024   # 8MB
+
+@app.post("/admin/upload-image")
+async def upload_image(token: str, db: Session = Depends(get_db), file: UploadFile = File(...)):
+    """
+    Uploads an admin-provided image (cookie photo, etc.) to Cloudinary and
+    returns its URL. The Admin Panel's image fields call this so admins can
+    pick a file directly instead of hosting it somewhere and pasting a URL.
+    """
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+
+    if not (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET):
+        return {"error": "Image upload isn't configured yet. Add CLOUDINARY_CLOUD_NAME, "
+                          "CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to the backend environment."}
+
+    if file.content_type not in ALLOWED_IMAGE_TYPES:
+        return {"error": "Please upload a JPG, PNG, or WEBP image."}
+
+    contents = await file.read()
+    if len(contents) > MAX_IMAGE_BYTES:
+        return {"error": "Image is too large (max 8MB)."}
+
+    try:
+        result = cloudinary.uploader.upload(
+            contents,
+            folder="bobs-cookies",
+            resource_type="image",
+            transformation=[{"width": 1000, "height": 1000, "crop": "limit", "quality": "auto"}],
+        )
+    except Exception as e:
+        return {"error": f"Upload failed: {e}"}
+
+    return {"url": result.get("secure_url")}
+
+
+@app.put("/admin/cookies/{cookie_id}/image")
+def update_cookie_image(cookie_id: int, body: CookieImageUpdate, token: str, db: Session = Depends(get_db)):
+    """Sets a cookie's image field directly — used by the per-row upload
+    button in the Admin Panel so a photo upload doesn't require opening the
+    full edit form."""
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    cookie = db.query(CookieModel).filter(CookieModel.id == cookie_id).first()
+    if not cookie:
+        return {"error": "Cookie not found"}
+    cookie.image = body.image_url
+    db.commit()
+    db.refresh(cookie)
+    return {
+        "id": cookie.id, "name": cookie.name, "description": cookie.description,
+        "price": cookie.price, "instock": cookie.instock, "allergens": cookie.allergens,
+        "image": cookie.image, "is_featured": cookie.is_featured,
+        "featured_tagline": cookie.featured_tagline,
+    }
 
 
 # ── Admin: Cookies ─────────────────────────────────────────────────────────────

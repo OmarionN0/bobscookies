@@ -727,11 +727,28 @@
   gap: 12px;
 }
 
-.card-front img {
+.card-front img,
+.card-front .cookie-image-placeholder {
   width: 100%;
   height: 200px;
   object-fit: cover;
   border-radius: var(--radius);
+}
+
+/* Themed placeholder shown when a cookie has no photo yet */
+.cookie-image-placeholder {
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  text-align:      center;
+  background:      var(--surface-2);
+  border:          1px dashed rgba(201, 150, 58, 0.3);
+  border-radius:   var(--radius);
+  color:           var(--gold-light);
+  font-family:     var(--font-display);
+  font-weight:     600;
+  font-size:       0.95rem;
+  padding:         8px;
 }
 
 .card-back {
@@ -1789,8 +1806,24 @@ body.light-mode {
 }
 
 .bundle-flavor-row-name {
-  font-size: 0.9rem;
-  color: var(--cream);
+  display:     flex;
+  align-items: center;
+  gap:         10px;
+  font-size:   0.9rem;
+  color:       var(--cream);
+}
+
+/* Small flavor thumbnail shown next to each cookie name in the flavor picker */
+.bundle-flavor-thumb {
+  width:         28px;
+  height:        28px;
+  flex-shrink:   0;
+  border-radius: 6px;
+  overflow:      hidden;
+}
+
+.bundle-flavor-thumb .cookie-image-placeholder {
+  font-size: 0;   /* hide the name text at this size, just show the tinted box */
 }
 
 /* +/− stepper group */

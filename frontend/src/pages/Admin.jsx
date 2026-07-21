@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import StatusBadge from "../components/StatusBadge";
 import Skeleton from "../components/Skeleton";
 import AdminNotificationBell from "../components/AdminNotificationBell";
+import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -23,6 +24,8 @@ function Admin({ token, showToast }) {
   const blankCookieForm = { name: "", description: "", price: "", allergens: "", image: "", instock: true };
   const [cookieForm, setCookieForm]       = useState(blankCookieForm);
   const [showAddCookieForm, setShowAddCookieForm] = useState(false);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [uploadingCookieId, setUploadingCookieId] = useState(null);
 
   const [bundles, setBundles]             = useState([]);
   const [editingBundle, setEditingBundle] = useState(null);
@@ -246,6 +249,48 @@ function Admin({ token, showToast }) {
 
   // ── Cookie flavor management ───────────────────────────────────────────────
   function handleCookieField(f, v) { setCookieForm(p => ({ ...p, [f]: v })); }
+
+  function handleCookieImageUpload(file) {
+    if (!file) return;
+    setImageUploading(true);
+    const body = new FormData();
+    body.append("file", file);
+    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
+      .then(r => r.json())
+      .then(d => {
+        setImageUploading(false);
+        if (d.error) { setAdminMsg(d.error); return; }
+        handleCookieField("image", d.url);
+      })
+      .catch(() => { setImageUploading(false); setAdminMsg("Upload failed. Please try again."); });
+  }
+
+  // Per-row upload from the cookie list — uploads the file, then immediately
+  // saves the returned URL onto that cookie, no need to open the edit form.
+  function handleRowImageUpload(cookieId, file) {
+    if (!file) return;
+    setUploadingCookieId(cookieId);
+    const body = new FormData();
+    body.append("file", file);
+    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { setAdminMsg(d.error); setUploadingCookieId(null); return null; }
+        return fetch(`${API}/admin/cookies/${cookieId}/image?token=${token}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_url: d.url }),
+        }).then(r => r.json());
+      })
+      .then(d => {
+        setUploadingCookieId(null);
+        if (!d) return;
+        if (d.error) { setAdminMsg(d.error); return; }
+        setMenuCookies(prev => prev.map(c => c.id === cookieId ? { ...c, image: d.image } : c));
+        showToast(`${d.name}'s photo updated!`);
+      })
+      .catch(() => { setUploadingCookieId(null); setAdminMsg("Upload failed. Please try again."); });
+  }
+
   function handleAddCookie(e) {
     e.preventDefault();
     fetch(`${API}/admin/cookies?token=${token}`, {
@@ -351,9 +396,25 @@ function Admin({ token, showToast }) {
         <div className="field-wrapper"><label>Allergens</label>
           <input type="text" placeholder="e.g. Gluten, Dairy, Nuts" value={cookieForm.allergens}
             onChange={e => handleCookieField("allergens", e.target.value)} /></div>
-        <div className="field-wrapper"><label>Image URL</label>
-          <input type="text" placeholder="https://..." value={cookieForm.image}
-            onChange={e => handleCookieField("image", e.target.value)} /></div>
+        <div className="field-wrapper full-width">
+          <label>Cookie Photo</label>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            {cookieForm.image && (
+              <img src={cookieForm.image} alt="Preview"
+                style={{ width: "56px", height: "56px", objectFit: "cover", borderRadius: "8px",
+                  border: "1px solid rgba(201,150,58,0.3)" }} />
+            )}
+            <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0 }}>
+              {imageUploading ? "Uploading..." : "Upload Photo"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
+                disabled={imageUploading}
+                onChange={e => handleCookieImageUpload(e.target.files[0])} />
+            </label>
+          </div>
+          <input type="text" placeholder="or paste an image URL" value={cookieForm.image}
+            onChange={e => handleCookieField("image", e.target.value)}
+            style={{ marginTop: "8px" }} />
+        </div>
         <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
           <label style={{ marginBottom: 0 }}>In Stock</label>
           <input type="checkbox" checked={cookieForm.instock}
@@ -663,13 +724,24 @@ function Admin({ token, showToast }) {
                 </div>
               ) : (
                 <div className="cart-item admin-cookie-row">
-                  <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
-                    <span style={{ color: "var(--cream)", fontWeight: 600 }}>{cookie.name}</span>
-                    <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                      ${cookie.price.toFixed(2)} · {cookie.instock ? "In Stock" : "Out of Stock"}
-                    </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                    <div style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px", overflow: "hidden" }}>
+                      <CookieImage src={cookie.image} name={cookie.name} width={100} height={100} />
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                      <span style={{ color: "var(--cream)", fontWeight: 600 }}>{cookie.name}</span>
+                      <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                        ${cookie.price.toFixed(2)} · {cookie.instock ? "In Stock" : "Out of Stock"}
+                      </span>
+                    </div>
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+                    <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0, fontSize: "0.78rem", padding: "4px 10px" }}>
+                      {uploadingCookieId === cookie.id ? "Uploading..." : "Upload Image"}
+                      <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
+                        disabled={uploadingCookieId === cookie.id}
+                        onChange={e => handleRowImageUpload(cookie.id, e.target.files[0])} />
+                    </label>
                     {/* Cookie of the Week feature button */}
                     {cookie.is_featured ? (
                       <span style={{ color: "var(--gold)", fontSize: "0.78rem" }}>⭐ Featured</span>

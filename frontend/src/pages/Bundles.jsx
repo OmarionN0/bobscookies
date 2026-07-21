@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Spinner from "../components/Spinner";
+import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -149,7 +150,12 @@ function Bundles({ addToCart, showToast }) {
 
           {cookies.map(cookie => (
             <div key={cookie.id} className="bundle-flavor-row">
-              <span className="bundle-flavor-row-name">{cookie.name}</span>
+              <span className="bundle-flavor-row-name">
+                <span className="bundle-flavor-thumb">
+                  <CookieImage src={cookie.image} name={cookie.name} width={80} height={80} />
+                </span>
+                {cookie.name}
+              </span>
               <div className="bundle-stepper">
                 <button
                   className="bundle-stepper-btn"
