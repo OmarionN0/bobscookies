@@ -31,7 +31,7 @@ function Footer() {
             <img src={igLogo} alt="Instagram" width="18" height="18" style={{ objectFit: "contain", borderRadius: "4px", verticalAlign: "middle", marginRight: "6px" }}/>
             Instagram
           </a>
-          <a href="https://tiktok.com/@MrBakenShake" target="_blank" rel="noopener noreferrer" className="social-link">
+          <a href="https://tiktok.com/@bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-link">
             <img src={tikLogo} alt="TikTok" width="18" height="18" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: "6px" }}/>
             TikTok
           </a>
