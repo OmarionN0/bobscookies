@@ -77,23 +77,28 @@ function Admin({ token, showToast }) {
 
   function fetchOrders() {
     fetch(`${API}/admin/orders?token=${token}`)
-      .then(r => r.json()).then(d => setOrders(Array.isArray(d) ? d : []));
+      .then(r => r.json()).then(d => setOrders(Array.isArray(d) ? d : []))
+      .catch(() => setAdminMsg("Could not load orders. Check your connection and try refreshing."));
   }
   function fetchUsers() {
     fetch(`${API}/admin/users?token=${token}`)
-      .then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []));
+      .then(r => r.json()).then(d => setUsers(Array.isArray(d) ? d : []))
+      .catch(() => setAdminMsg("Could not load users. Check your connection and try refreshing."));
   }
   function fetchMenuCookies() {
     fetch(`${API}/cookies`)
-      .then(r => r.json()).then(d => setMenuCookies(Array.isArray(d) ? d : []));
+      .then(r => r.json()).then(d => setMenuCookies(Array.isArray(d) ? d : []))
+      .catch(() => setAdminMsg("Could not load cookies. Check your connection and try refreshing."));
   }
   function fetchFanFavorites() {
     fetch(`${API}/fan-favorites`)
-      .then(r => r.json()).then(d => setFanFavorites(Array.isArray(d) ? d : []));
+      .then(r => r.json()).then(d => setFanFavorites(Array.isArray(d) ? d : []))
+      .catch(() => setAdminMsg("Could not load fan favorites. Check your connection and try refreshing."));
   }
   function fetchBundles() {
     fetch(`${API}/admin/bundles?token=${token}`)
-      .then(r => r.json()).then(d => setBundles(Array.isArray(d) ? d : []));
+      .then(r => r.json()).then(d => setBundles(Array.isArray(d) ? d : []))
+      .catch(() => setAdminMsg("Could not load bundles. Check your connection and try refreshing."));
   }
   function fetchStats() {
     setStatsLoading(true);
@@ -187,35 +192,41 @@ function Admin({ token, showToast }) {
       body: JSON.stringify({ tagline }),
     })
       .then(r => r.json())
-      .then(d => { if (!d.error) { showToast(d.message); fetchMenuCookies(); } else { setAdminMsg(d.error); } });
+      .then(d => { if (!d.error) { showToast(d.message); fetchMenuCookies(); } else { setAdminMsg(d.error); } })
+      .catch(() => setAdminMsg("Could not update the featured cookie. Please try again."));
   }
 
   function handleUnfeatureAll() {
     fetch(`${API}/admin/cookies/0/unfeature?token=${token}`, { method: "PUT" })
       .then(r => r.json())
-      .then(() => fetchMenuCookies());
+      .then(() => fetchMenuCookies())
+      .catch(() => setAdminMsg("Could not clear the featured cookie. Please try again."));
   }
 
   function handleCateringStatus(id, status) {
     fetch(`${API}/admin/catering/${id}/status?status=${status}&token=${token}`, { method: "PUT" })
       .then(r => r.json())
-      .then(d => { if (!d.error) { showToast(d.message || "Status updated"); fetchCatering(); } });
+      .then(d => { if (!d.error) { showToast(d.message || "Status updated"); fetchCatering(); } })
+      .catch(() => setAdminMsg("Could not update the inquiry status. Please try again."));
   }
 
   function fetchDailyLimit() {
     fetch(`${API}/availability`)
       .then(r => r.json())
-      .then(d => { setDailyLimit(d); setLimitInput(String(d.total || 100)); });
+      .then(d => { setDailyLimit(d); setLimitInput(String(d.total || 100)); })
+      .catch(() => setAdminMsg("Could not load the daily limit. Check your connection and try refreshing."));
   }
 
   // ── User management ────────────────────────────────────────────────────────
   function handleSearch() {
     fetch(`${API}/admin/users/search?query=${searchQuery}&token=${token}`)
-      .then(r => r.json()).then(d => setFoundUser(d));
+      .then(r => r.json()).then(d => setFoundUser(d))
+      .catch(() => setAdminMsg("Search failed. Please try again."));
   }
   function handleResetPassword() {
     fetch(`${API}/admin/users/reset-password?username=${foundUser.username}&new_password=${newPassword}&token=${token}`,
-      { method: "PUT" }).then(r => r.json()).then(d => setAdminMsg(d.message));
+      { method: "PUT" }).then(r => r.json()).then(d => setAdminMsg(d.message))
+      .catch(() => setAdminMsg("Could not reset the password. Please try again."));
   }
   function handleUnlockUser(username) {
     fetch(`${API}/admin/users/unlock?username=${username}&token=${token}`, { method: "PUT" })
@@ -224,7 +235,8 @@ function Admin({ token, showToast }) {
         if (d.error) { setAdminMsg(d.error); return; }
         showToast(`${username} has been unlocked`);
         fetchUsers();
-      });
+      })
+      .catch(() => setAdminMsg("Could not unlock the account. Please try again."));
   }
 
   // ── Order management ───────────────────────────────────────────────────────
@@ -236,7 +248,8 @@ function Admin({ token, showToast }) {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast("Order status updated!");
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
-    });
+    })
+      .catch(() => setAdminMsg("Could not update the order status. Please try again."));
   }
 
   // ── Daily limit management ─────────────────────────────────────────────────
@@ -248,7 +261,8 @@ function Admin({ token, showToast }) {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast("Daily limit updated!");
       fetchDailyLimit();
-    });
+    })
+      .catch(() => setAdminMsg("Could not update the daily limit. Please try again."));
   }
   function handleToggleOrders(isOpen) {
     fetch(`${API}/admin/daily-limit?token=${token}`, {
@@ -258,7 +272,8 @@ function Admin({ token, showToast }) {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(isOpen ? "Orders reopened!" : "Orders closed early!");
       fetchDailyLimit();
-    });
+    })
+      .catch(() => setAdminMsg("Could not update order availability. Please try again."));
   }
 
   // ── Cookie flavor management ───────────────────────────────────────────────
@@ -313,7 +328,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setCookieForm(blankCookieForm); setShowAddCookieForm(false); fetchMenuCookies();
-    });
+    })
+      .catch(() => setAdminMsg("Could not add the cookie. Please try again."));
   }
   function startEditingCookie(cookie) {
     setEditingCookie(cookie.id);
@@ -330,7 +346,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setEditingCookie(null); setCookieForm(blankCookieForm); fetchMenuCookies();
-    });
+    })
+      .catch(() => setAdminMsg("Could not save changes. Please try again."));
   }
   function handleDeleteCookie(id, name) {
     if (deleteConfirmCookie === id) {
@@ -339,7 +356,8 @@ function Admin({ token, showToast }) {
           if (d.error) { setAdminMsg(d.error); return; }
           showToast("Cookie deleted successfully"); setDeleteConfirmCookie(null);
           setMenuCookies(p => p.filter(c => c.id !== id));
-        });
+        })
+        .catch(() => { setDeleteConfirmCookie(null); setAdminMsg("Could not delete the cookie. Please try again."); });
     } else { setDeleteConfirmCookie(id); }
   }
 
@@ -395,7 +413,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setFavoriteForm(blankFavoriteForm); setShowAddFavoriteForm(false); fetchFanFavorites();
-    });
+    })
+      .catch(() => setAdminMsg("Could not add the favorite. Please try again."));
   }
   function startEditingFavorite(favorite) {
     setEditingFavorite(favorite.id);
@@ -411,7 +430,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setEditingFavorite(null); setFavoriteForm(blankFavoriteForm); fetchFanFavorites();
-    });
+    })
+      .catch(() => setAdminMsg("Could not save changes. Please try again."));
   }
   function handleDeleteFavorite(id) {
     if (deleteConfirmFavorite === id) {
@@ -420,7 +440,8 @@ function Admin({ token, showToast }) {
           if (d.error) { setAdminMsg(d.error); return; }
           showToast("Fan favorite deleted"); setDeleteConfirmFavorite(null);
           setFanFavorites(p => p.filter(f => f.id !== id));
-        });
+        })
+        .catch(() => { setDeleteConfirmFavorite(null); setAdminMsg("Could not delete the favorite. Please try again."); });
     } else { setDeleteConfirmFavorite(id); }
   }
 
@@ -436,7 +457,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setBundleForm(blankBundleForm); setShowAddBundleForm(false); fetchBundles();
-    });
+    })
+      .catch(() => setAdminMsg("Could not add the bundle. Please try again."));
   }
   function startEditingBundle(bundle) {
     setEditingBundle(bundle.id);
@@ -456,7 +478,8 @@ function Admin({ token, showToast }) {
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setEditingBundle(null); setBundleForm(blankBundleForm); fetchBundles();
-    });
+    })
+      .catch(() => setAdminMsg("Could not save changes. Please try again."));
   }
   function handleDeleteBundle(id) {
     if (deleteConfirmBundle === id) {
@@ -465,14 +488,16 @@ function Admin({ token, showToast }) {
           if (d.error) { setAdminMsg(d.error); return; }
           showToast("Bundle deleted"); setDeleteConfirmBundle(null);
           setBundles(p => p.filter(b => b.id !== id));
-        });
+        })
+        .catch(() => { setDeleteConfirmBundle(null); setAdminMsg("Could not delete the bundle. Please try again."); });
     } else { setDeleteConfirmBundle(id); }
   }
   function handleToggleBundleActive(bundle) {
     fetch(`${API}/admin/bundles/${bundle.id}?token=${token}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...bundle, isActive: !bundle.isActive, badge: bundle.badge }),
-    }).then(r => r.json()).then(d => { if (!d.error) { showToast(d.message); fetchBundles(); } });
+    }).then(r => r.json()).then(d => { if (!d.error) { showToast(d.message); fetchBundles(); } })
+      .catch(() => setAdminMsg("Could not update the bundle. Please try again."));
   }
 
   // ── Shared form field renderers ────────────────────────────────────────────
