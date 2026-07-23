@@ -18,12 +18,21 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./bobs_cookies.db")
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-# SQLite needs check_same_thread=False for FastAPI's async threading model.
-# PostgreSQL does not need (or accept) that argument.
-_connect_args = {} if "postgresql" in DATABASE_URL else {"check_same_thread": False}
-
 # creates the database engine
-engine = create_engine(DATABASE_URL, connect_args=_connect_args)
+if "postgresql" in DATABASE_URL:
+    # Neon closes idle connections after a period of inactivity, so
+    # pool_pre_ping tests each connection before use and transparently
+    # reconnects if Neon already dropped it.
+    engine = create_engine(
+        DATABASE_URL,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        pool_size=5,
+        max_overflow=10,
+    )
+else:
+    # SQLite needs check_same_thread=False for FastAPI's async threading model.
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 
 # creates a session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
