@@ -290,7 +290,7 @@ function App() {
           </ProtectedRoute>
         } />
         <Route path="/profile"        element={<ProtectedRoute token={token}><Profile token={token} /></ProtectedRoute>} />
-        <Route path="/orders/history" element={<ProtectedRoute token={token}><OrderHistory token={token} /></ProtectedRoute>} />
+        <Route path="/orders/history" element={<ProtectedRoute token={token}><OrderHistory token={token} addToCart={addToCart} showToast={showToast} /></ProtectedRoute>} />
         <Route path="/rewards"        element={<ProtectedRoute token={token}><Rewards token={token} /></ProtectedRoute>} />
         {/* adminOnly + isAdmin means non-admins are redirected to home, not just non-logged-in users */}
         <Route path="/admin" element={

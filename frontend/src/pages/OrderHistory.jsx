@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import OrderSkeleton from "../components/OrderSkeleton";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-function OrderHistory({ token }) {
+function OrderHistory({ token, addToCart, showToast }) {
+  const navigate = useNavigate();
   const [orders, setOrders]               = useState([]);
   const [loading, setLoading]             = useState(true);
   const [lastRefreshed, setLastRefreshed] = useState(null);
@@ -61,6 +63,24 @@ function OrderHistory({ token }) {
     fetch(`${API}/orders/${order.id}/cancel?token=${token}`, { method: "PUT" })
       .then(r => r.json())
       .then(() => { setCancelPending(null); fetchOrders(); });
+  }
+
+  // ── Reorder ────────────────────────────────────────────────────────────────
+  // Re-adds each bundle from a past order back into the cart, then sends the
+  // customer to /cart to review before checking out.
+  function handleReorder(order) {
+    order.items.forEach(item => {
+      addToCart({
+        bundleName:  item.bundle_name,
+        bundleQty:   1,
+        cookieCount: item.cookie_count || 0,
+        flavor:      item.flavor || "",
+        price:       item.price,
+        savings:     0,
+      });
+    });
+    if (showToast) showToast("Order added to your cart! 🍪");
+    navigate("/cart");
   }
 
   return (
@@ -154,6 +174,15 @@ function OrderHistory({ token }) {
                   {order.pickup_time ? ` · ${order.pickup_time}` : ""}
                 </span>
               </div>
+
+              {/* ── Reorder button (only when we have bundle data to replay) ── */}
+              {order.items && order.items.length > 0 && (
+                <div style={{ marginTop: "8px" }}>
+                  <button className="refresh-btn" onClick={() => handleReorder(order)}>
+                    Reorder
+                  </button>
+                </div>
+              )}
 
               {/* ── Cancel button (only for eligible orders) ── */}
               {isEligibleToCancel(order) && (

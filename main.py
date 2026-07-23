@@ -914,7 +914,8 @@ def get_user_orders(token: str, db: Session = Depends(get_db)):
             "gift_recipient": o.gift_recipient,
             "gift_message":   o.gift_message,
             "items": [
-                {"bundle_name": i.bundle_name, "flavor": i.cookie_name, "price": i.price}
+                {"bundle_name": i.bundle_name, "flavor": i.cookie_name,
+                 "price": i.price, "cookie_count": i.quantity}
                 for i in items
             ],
         })
