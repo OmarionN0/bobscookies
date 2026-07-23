@@ -434,6 +434,7 @@ function Admin({ token, showToast }) {
       .catch(() => setAdminMsg("Could not save changes. Please try again."));
   }
   function handleDeleteFavorite(id) {
+    console.log("handleDeleteFavorite called with id:", id);
     // First click just arms the confirmation — the actual DELETE only fires
     // once deleteConfirmFavorite already equals this id, i.e. on a second,
     // deliberate click. cancelDeleteFavorite (wired to the Cancel button)
