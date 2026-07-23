@@ -92,7 +92,11 @@ function Admin({ token, showToast }) {
   }
   function fetchFanFavorites() {
     fetch(`${API}/fan-favorites`)
-      .then(r => r.json()).then(d => setFanFavorites(Array.isArray(d) ? d : []))
+      .then(r => r.json()).then(d => {
+        const data = Array.isArray(d) ? d : [];
+        setFanFavorites(data);
+        console.log("fanFavorites state set to:", data);
+      })
       .catch(() => setAdminMsg("Could not load fan favorites. Check your connection and try refreshing."));
   }
   function fetchBundles() {
