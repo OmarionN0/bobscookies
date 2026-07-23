@@ -877,7 +877,7 @@ function Admin({ token, showToast }) {
           <div className="admin-cookie-panel">
             <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Cookie Flavor</h3>
             <form className="admin-cookie-form" onSubmit={handleAddCookie}>
-              <CookieFormFields />
+              {CookieFormFields()}
               <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                 <button type="submit">Add to Menu</button>
                 <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
@@ -893,7 +893,7 @@ function Admin({ token, showToast }) {
                 <div className="admin-cookie-panel">
                   <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {cookie.name}</h3>
                   <form className="admin-cookie-form" onSubmit={handleEditCookie}>
-                    <CookieFormFields />
+                    {CookieFormFields()}
                     <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                       <button type="submit">Save Changes</button>
                       <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
@@ -969,7 +969,7 @@ function Admin({ token, showToast }) {
           <div className="admin-cookie-panel">
             <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Fan Favorite</h3>
             <form className="admin-cookie-form" onSubmit={handleAddFavorite}>
-              <FavoriteFormFields />
+              {FavoriteFormFields()}
               <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                 <button type="submit">Add Favorite</button>
                 <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
@@ -985,7 +985,7 @@ function Admin({ token, showToast }) {
                 <div className="admin-cookie-panel">
                   <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {favorite.name}</h3>
                   <form className="admin-cookie-form" onSubmit={handleEditFavorite}>
-                    <FavoriteFormFields />
+                    {FavoriteFormFields()}
                     <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                       <button type="submit">Save Changes</button>
                       <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
@@ -1050,7 +1050,7 @@ function Admin({ token, showToast }) {
           <div className="admin-cookie-panel">
             <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Bundle</h3>
             <form className="admin-cookie-form" onSubmit={handleAddBundle}>
-              <BundleFormFields />
+              {BundleFormFields()}
               <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                 <button type="submit">Add Bundle</button>
                 <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
@@ -1073,7 +1073,7 @@ function Admin({ token, showToast }) {
                     <div className="admin-cookie-panel">
                       <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>Editing: {bundle.name}</h3>
                       <form className="admin-cookie-form" onSubmit={handleEditBundle}>
-                        <BundleFormFields />
+                        {BundleFormFields()}
                         <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
                           <button type="submit">Save Changes</button>
                           <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}

@@ -45,11 +45,18 @@ self.addEventListener("notificationclick", event => {
 
 // Strategy:
 //   Static assets (JS, CSS, fonts, images) → Cache First
-//   API calls (/api, /bundles, /cookies, etc.) → Network First with cache fallback
+//   API calls (bobscookies.onrender.com and the local dev API) → Network only, never cached
 //   Navigation requests (HTML pages) → Network First, fallback to offline.html
 
-const CACHE_NAME     = "bobscookies-v1";
+const CACHE_NAME     = "bobscookies-v2";
 const OFFLINE_URL    = "/offline.html";
+
+// The backend API is a separate origin from the static frontend, in both prod
+// and dev. Matching by host (rather than by a path-prefix allowlist, which
+// previously missed routes like /fan-favorites and /admin/* and let them fall
+// through to the Cache First static-asset handler below) guarantees every API
+// request — present or future — is always network-only and never cached.
+const API_HOSTS = ["bobscookies.onrender.com", "127.0.0.1:8000", "localhost:8000"];
 
 // Assets to cache immediately on install
 const PRECACHE_URLS = [
@@ -101,29 +108,11 @@ self.addEventListener("fetch", event => {
   // ── Skip Vite HMR websocket in development ──
   if (url.pathname.startsWith("/@")) return;
 
-  // ── API calls: Network First, fallback to cached response ──
-  // These are the FastAPI backend endpoints
-  const isApiCall = (
-    url.pathname.startsWith("/cookies") ||
-    url.pathname.startsWith("/bundles") ||
-    url.pathname.startsWith("/orders")  ||
-    url.pathname.startsWith("/me")      ||
-    url.pathname.startsWith("/login")   ||
-    url.pathname.startsWith("/register")||
-    url.pathname.startsWith("/availability")
-  );
-
-  if (isApiCall) {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          // Store a copy in cache so it's available offline
-          const cloned = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(request, cloned));
-          return response;
-        })
-        .catch(() => caches.match(request))
-    );
+  // ── API calls: network only, never cached, never served from cache ──
+  // These are the FastAPI backend endpoints. Always hit the network so the
+  // admin panel (and everything else) never sees stale data.
+  if (API_HOSTS.includes(url.host)) {
+    event.respondWith(fetch(request));
     return;
   }
 
