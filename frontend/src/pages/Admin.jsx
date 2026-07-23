@@ -434,15 +434,34 @@ function Admin({ token, showToast }) {
       .catch(() => setAdminMsg("Could not save changes. Please try again."));
   }
   function handleDeleteFavorite(id) {
-    if (deleteConfirmFavorite === id) {
-      fetch(`${API}/admin/fan-favorites/${id}?token=${token}`, { method: "DELETE" })
-        .then(r => r.json()).then(d => {
-          if (d.error) { setAdminMsg(d.error); return; }
-          showToast("Fan favorite deleted"); setDeleteConfirmFavorite(null);
-          setFanFavorites(p => p.filter(f => f.id !== id));
-        })
-        .catch(() => { setDeleteConfirmFavorite(null); setAdminMsg("Could not delete the favorite. Please try again."); });
-    } else { setDeleteConfirmFavorite(id); }
+    // First click just arms the confirmation — the actual DELETE only fires
+    // once deleteConfirmFavorite already equals this id, i.e. on a second,
+    // deliberate click. cancelDeleteFavorite (wired to the Cancel button)
+    // is the only other thing that touches this state, so it can't reset
+    // between clicks unless the admin explicitly backs out.
+    if (deleteConfirmFavorite !== id) {
+      setDeleteConfirmFavorite(id);
+      return;
+    }
+
+    fetch(`${API}/admin/fan-favorites/${id}?token=${token}`, { method: "DELETE" })
+      .then(r => r.json())
+      .then(d => {
+        console.log("DELETE /admin/fan-favorites response:", d);
+        if (d.error) { setAdminMsg(d.error); return; }
+        showToast("Fan favorite deleted");
+        setDeleteConfirmFavorite(null);
+        setFanFavorites(prev => prev.filter(f => f.id !== id));
+      })
+      .catch(err => {
+        console.error("DELETE /admin/fan-favorites failed:", err);
+        setDeleteConfirmFavorite(null);
+        setAdminMsg("Could not delete the favorite. Please try again.");
+      });
+  }
+
+  function cancelDeleteFavorite() {
+    setDeleteConfirmFavorite(null);
   }
 
   // ── Bundle management ──────────────────────────────────────────────────────
@@ -990,10 +1009,22 @@ function Admin({ token, showToast }) {
                         onChange={e => handleRowFavoriteImageUpload(favorite.id, e.target.files[0])} />
                     </label>
                     <button className="admin-action-btn" onClick={() => startEditingFavorite(favorite)}>Edit</button>
-                    <button className="admin-action-btn admin-delete-btn"
-                      onClick={() => handleDeleteFavorite(favorite.id)}>
-                      {deleteConfirmFavorite === favorite.id ? `Sure? Delete ${favorite.name}?` : "Delete"}
-                    </button>
+                    {deleteConfirmFavorite === favorite.id ? (
+                      <>
+                        <button className="admin-action-btn admin-delete-btn"
+                          onClick={() => handleDeleteFavorite(favorite.id)}>
+                          Confirm Delete?
+                        </button>
+                        <button className="admin-action-btn" onClick={cancelDeleteFavorite}>
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button className="admin-action-btn admin-delete-btn"
+                        onClick={() => handleDeleteFavorite(favorite.id)}>
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
