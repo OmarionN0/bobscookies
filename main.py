@@ -32,7 +32,7 @@ from database import (
     SessionLocal, UserModel, OrderModel,
     PasswordResetModel, DailyLimitModel, NotificationModel,
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
-    AdminNotificationModel,
+    AdminNotificationModel, RewardRedemptionModel,
     generate_order_number, get_today_limit,
 )
 import json
@@ -61,6 +61,36 @@ FRONTEND_URL             = os.getenv("FRONTEND_URL", "http://localhost:5173")
 # ── Frontend URL (used in CSP connect-src) ────────────────────────────────────
 # This allows the browser to make API calls back to this backend from the frontend.
 FRONTEND_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+
+
+# ── Rewards Program ────────────────────────────────────────────────────────────
+# Points are earned at 30/cookie (see /orders and /webhook). These are the
+# redemption tiers a customer can cash points in for. Keyed by points spent.
+#
+#   free_cookie:         flat dollar credit, sized to a single cookie
+#   percent_off_capped:  percent off the order subtotal, capped in dollars so it
+#                        can't blow up on a large party-pack order
+#   free_bundle:         flat dollar credit equal to that bundle's price
+REWARD_TIERS = {
+    400:  {"type": "free_cookie",        "label": "Free Cookie",        "value": 3.50},
+    1200: {"type": "percent_off_capped", "label": "25% off (up to $7)", "percent": 0.25, "cap": 7.00},
+    2000: {"type": "free_bundle",        "label": "Free 4-Pack",        "value": 14.00},
+    4000: {"type": "free_bundle",        "label": "Free 12-Pack",       "value": 42.00},
+}
+
+# Once a tier is claimed, the resulting code is a liability sitting unused —
+# give it a shelf life instead of letting redeemed codes stockpile forever.
+# Only the *claimed code* expires; the underlying points were already spent
+# at claim time, so there's nothing to refund when a code lapses unused.
+REDEMPTION_EXPIRY_DAYS = 60
+
+# How many days before a claimed code expires to send the "use it soon"
+# reminder — see job_reward_expiry_reminder, wired up with APScheduler below.
+REDEMPTION_REMINDER_DAYS_BEFORE = 7
+
+
+def generate_reward_code() -> str:
+    return "BC-" + secrets.token_hex(4).upper()
 
 
 # ── SQL Injection Prevention (Security Feature 1) ─────────────────────────────
@@ -300,6 +330,10 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str
     new_password: str
+
+class RewardRedeemRequest(BaseModel):
+    tier_points: int
+
 
 class DailyLimitUpdate(BaseModel):
     total_limit: Optional[int] = None
@@ -980,6 +1014,20 @@ def cancel_order(order_id: int, token: str, db: Session = Depends(get_db)):
     limit = get_today_limit(db)
     limit.cookies_ordered = max(0, limit.cookies_ordered - total_cookies)
 
+    # If a reward code was applied to this order, reactivate it so the customer
+    # can retry it on a new order — the discount was never actually used. Points
+    # were already spent at claim time and stay spent; only the code itself is
+    # restored, otherwise cancelling would refund the points AND leave the code
+    # valid, granting the reward twice.
+    redemption = db.query(RewardRedemptionModel).filter(
+        RewardRedemptionModel.order_id == order.id,
+        RewardRedemptionModel.used == True,
+    ).first()
+    if redemption:
+        redemption.used     = False
+        redemption.used_at  = None
+        redemption.order_id = None
+
     order.cancelled   = True
     order.cancelled_at = datetime.now(timezone.utc).isoformat()
     order.status      = "Cancelled"
@@ -1011,6 +1059,134 @@ def apply_referral(referral_code: str, token: str, db: Session = Depends(get_db)
     db.add(ReferralModel(referrer_username=referrer.username, referred_username=username))
     db.commit()
     return {"message": f"Referral code accepted! You and {referrer.username} each earned 100 bonus points!"}
+
+
+# ── Rewards ──────────────────────────────────────────────────────────────────────
+@app.get("/rewards/tiers")
+def get_reward_tiers():
+    return [{"points": pts, **info} for pts, info in sorted(REWARD_TIERS.items())]
+
+
+@app.post("/rewards/redeem")
+def redeem_reward(body: RewardRedeemRequest, token: str, db: Session = Depends(get_db)):
+    """Spends points on a reward tier and issues a single-use code to apply at checkout."""
+    user = verify_token(token, db)
+    tier = REWARD_TIERS.get(body.tier_points)
+    if not tier:
+        raise HTTPException(status_code=400, detail="Invalid reward tier")
+    if user.points < body.tier_points:
+        raise HTTPException(status_code=400, detail="Not enough points for this reward")
+
+    user.points -= body.tier_points
+
+    code = generate_reward_code()
+    while db.query(RewardRedemptionModel).filter(RewardRedemptionModel.code == code).first():
+        code = generate_reward_code()
+
+    expires_at = (datetime.now(timezone.utc) + timedelta(days=REDEMPTION_EXPIRY_DAYS)).isoformat()
+    redemption = RewardRedemptionModel(
+        username=user.username, code=code, tier_points=body.tier_points,
+        reward_type=tier["type"], reward_label=tier["label"], expires_at=expires_at,
+    )
+    db.add(redemption)
+    db.commit()
+
+    create_notification(
+        db, user.username,
+        f"You redeemed {tier['label']}! Use code {code} at checkout within {REDEMPTION_EXPIRY_DAYS} days.",
+    )
+
+    return {"message": f"Redeemed! Use code {code} at checkout.", "code": code, "label": tier["label"], "expires_at": expires_at}
+
+
+@app.get("/rewards/my-redemptions")
+def get_my_redemptions(token: str, db: Session = Depends(get_db)):
+    user = verify_token(token, db)
+    redemptions = (
+        db.query(RewardRedemptionModel)
+        .filter(RewardRedemptionModel.username == user.username)
+        .order_by(RewardRedemptionModel.created_at.desc())
+        .all()
+    )
+    now = datetime.now(timezone.utc)
+    return [
+        {
+            "code": r.code, "label": r.reward_label, "used": r.used, "created_at": r.created_at,
+            "expires_at": r.expires_at,
+            "expired": bool(r.expires_at and not r.used and datetime.fromisoformat(r.expires_at) < now),
+        }
+        for r in redemptions
+    ]
+
+
+@app.get("/admin/rewards/redemptions")
+def admin_get_redemptions(
+    token:     str,
+    username:  str = None,
+    code:      str = None,
+    status:    str = None,   # "used" | "unused" | "expired" (unused + past expiry)
+    page:      int = 1,
+    page_size: int = 20,
+    db: Session = Depends(get_db),
+):
+    """Support/cost-tracking view of every reward code ever issued."""
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+
+    query = db.query(RewardRedemptionModel)
+    if username:
+        query = query.filter(RewardRedemptionModel.username == username)
+    if code:
+        query = query.filter(RewardRedemptionModel.code == code.strip().upper())
+
+    now = datetime.now(timezone.utc)
+
+    def is_expired(r):
+        return bool(r.expires_at and not r.used and datetime.fromisoformat(r.expires_at) < now)
+
+    all_matching = query.all()
+    if status == "used":
+        all_matching = [r for r in all_matching if r.used]
+    elif status == "unused":
+        all_matching = [r for r in all_matching if not r.used and not is_expired(r)]
+    elif status == "expired":
+        all_matching = [r for r in all_matching if is_expired(r)]
+
+    all_matching.sort(key=lambda r: r.id, reverse=True)
+    total = len(all_matching)
+    page_items = all_matching[(page - 1) * page_size: (page - 1) * page_size + page_size]
+
+    # Cost estimate: for percent_off_capped tiers the actual discount varies per
+    # order, so the cap (worst case) is used as a conservative upper bound.
+    def tier_cost(r):
+        tier = REWARD_TIERS.get(r.tier_points, {})
+        return tier.get("cap", tier.get("value", 0))
+
+    used_redemptions = [r for r in query.all() if r.used]
+    summary = {
+        "total_issued":            query.count(),
+        "total_used":              len(used_redemptions),
+        "total_unused_active":     len([r for r in query.all() if not r.used and not is_expired(r)]),
+        "total_expired_unused":    len([r for r in query.all() if is_expired(r)]),
+        "estimated_cost_redeemed": round(sum(tier_cost(r) for r in used_redemptions), 2),
+    }
+
+    return {
+        "total":     total,
+        "page":      page,
+        "page_size": page_size,
+        "summary":   summary,
+        "redemptions": [
+            {
+                "id": r.id, "username": r.username, "code": r.code, "tier_points": r.tier_points,
+                "label": r.reward_label, "used": r.used, "created_at": r.created_at,
+                "expires_at": r.expires_at, "expired": is_expired(r),
+                "used_at": r.used_at, "order_id": r.order_id,
+            }
+            for r in page_items
+        ],
+    }
 
 
 # ── Notifications ──────────────────────────────────────────────────────────────
@@ -2046,6 +2222,7 @@ async def create_checkout_session(
     gift_recipient       = data.get("gift_recipient", "")
     pickup_time          = data.get("pickup_time", "")
     referral_code        = data.get("referral_code", "")
+    reward_code          = data.get("reward_code", "").strip().upper()
     # Structured per-flavor breakdown (bundle_name, flavor, cookie_count, price).
     # Separate from `items` above (which is Stripe-formatted). Used so the bake
     # list and revenue reports can aggregate by flavor instead of parsing the
@@ -2081,6 +2258,31 @@ async def create_checkout_session(
 
     if not line_items:
         raise HTTPException(status_code=400, detail="No valid items in cart")
+
+    # ── Apply a reward redemption code, if one was entered ────────────────────
+    # The code was issued by POST /rewards/redeem when the customer spent
+    # points on a tier. It's only marked "used" in the webhook once payment is
+    # actually confirmed — abandoning checkout leaves the code valid to retry.
+    redemption = None
+    discount_cents = 0
+    if reward_code:
+        redemption = db.query(RewardRedemptionModel).filter(
+            RewardRedemptionModel.code == reward_code,
+            RewardRedemptionModel.username == user.username,
+            RewardRedemptionModel.used == False,
+        ).first()
+        if not redemption:
+            raise HTTPException(status_code=400, detail="Invalid or already-used reward code")
+        if redemption.expires_at and datetime.fromisoformat(redemption.expires_at) < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="This reward code has expired")
+
+        tier = REWARD_TIERS.get(redemption.tier_points, {})
+        subtotal_cents = sum(li["price_data"]["unit_amount"] * li["quantity"] for li in line_items)
+        if tier.get("type") == "percent_off_capped":
+            discount_cents = min(int(subtotal_cents * tier["percent"]), int(tier["cap"] * 100))
+        else:
+            discount_cents = int(tier.get("value", 0) * 100)
+        discount_cents = min(discount_cents, subtotal_cents)  # never discount below $0
 
     # ── Create the pending order in our database FIRST ────────────────────────
     # We save it now (before redirecting) so:
@@ -2131,6 +2333,17 @@ async def create_checkout_session(
 
     # ── Create the Stripe Checkout Session ────────────────────────────────────
     try:
+        # Reward discount → Stripe coupon. Stripe checkout doesn't take a raw
+        # dollar-off number, so a one-time coupon is created for exactly this
+        # order's discount amount.
+        discounts_param = None
+        if discount_cents > 0:
+            coupon = stripe.Coupon.create(
+                amount_off=discount_cents, currency="usd", duration="once",
+                name=redemption.reward_label,
+            )
+            discounts_param = [{"coupon": coupon.id}]
+
         session = stripe.checkout.Session.create(
             payment_method_types=["card", "cashapp"],
             # Apple Pay and Google Pay are automatically shown when the customer's
@@ -2139,6 +2352,7 @@ async def create_checkout_session(
                 "cashapp": {"setup_future_usage": None},
             },
             line_items=line_items,
+            discounts=discounts_param,
             mode="payment",
             customer_email=customer_email,
             # success_url: where Stripe redirects after payment.
@@ -2160,6 +2374,7 @@ async def create_checkout_session(
                 "username":     user.username,
                 "order_number": pending_order.order_number,
                 "referral_code": referral_code,
+                "redemption_id": str(redemption.id) if redemption else "",
             },
         )
     except stripe.StripeError as e:
@@ -2260,6 +2475,7 @@ async def stripe_webhook(
         order_id      = session.get("metadata", {}).get("order_id")
         username      = session.get("metadata", {}).get("username")
         referral_code = session.get("metadata", {}).get("referral_code", "")
+        redemption_id = session.get("metadata", {}).get("redemption_id", "")
 
         if not order_id:
             return {"status": "ignored"}   # event not related to our orders
@@ -2338,6 +2554,17 @@ async def stripe_webhook(
                         referrer_username=referrer.username,
                         referred_username=username,
                     ))
+                    db.commit()
+
+            # Mark the reward redemption code as used, now that payment is confirmed
+            if redemption_id:
+                redemption = db.query(RewardRedemptionModel).filter(
+                    RewardRedemptionModel.id == int(redemption_id)
+                ).first()
+                if redemption and not redemption.used:
+                    redemption.used    = True
+                    redemption.used_at = datetime.now(timezone.utc).isoformat()
+                    redemption.order_id = order.id
                     db.commit()
 
             # Audit log — "system" as admin_username since no human triggered this
@@ -2701,6 +2928,46 @@ def job_reorder_reminder():
         db.close()
 
 
+def job_reward_expiry_reminder():
+    """Runs daily. Notifies customers whose claimed-but-unused reward code
+    expires in REDEMPTION_REMINDER_DAYS_BEFORE days, so it doesn't lapse
+    silently. Each redemption is only reminded once (expiry_reminder_sent)."""
+    db = SessionLocal()
+    try:
+        today        = datetime.now(BAKERY_TIMEZONE).date()
+        target_date  = today + timedelta(days=REDEMPTION_REMINDER_DAYS_BEFORE)
+
+        candidates = db.query(RewardRedemptionModel).filter(
+            RewardRedemptionModel.used == False,
+            RewardRedemptionModel.expiry_reminder_sent == False,
+            RewardRedemptionModel.expires_at.isnot(None),
+        ).all()
+
+        sent_count = 0
+        for redemption in candidates:
+            expires_at = datetime.fromisoformat(redemption.expires_at)
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)
+            expires_local_date = expires_at.astimezone(BAKERY_TIMEZONE).date()
+
+            if expires_local_date == target_date:
+                create_notification(
+                    db, redemption.username,
+                    f"Your reward code {redemption.code} ({redemption.reward_label}) expires in "
+                    f"{REDEMPTION_REMINDER_DAYS_BEFORE} days — use it before it lapses!",
+                )
+                redemption.expiry_reminder_sent = True
+                sent_count += 1
+
+        if sent_count:
+            db.commit()
+            create_admin_notification(
+                db, "reward_expiry", f"Sent {sent_count} reward-code expiry reminder(s) to customers today.",
+            )
+    finally:
+        db.close()
+
+
 # ── APScheduler wiring ──────────────────────────────────────────────────────────
 scheduler = BackgroundScheduler(timezone=BAKERY_TIMEZONE)
 
@@ -2721,6 +2988,8 @@ def start_scheduler():
                        id="monthly_report", replace_existing=True)
     scheduler.add_job(job_reorder_reminder, CronTrigger(hour=10, minute=0),
                        id="reorder_reminder", replace_existing=True)
+    scheduler.add_job(job_reward_expiry_reminder, CronTrigger(hour=9, minute=30),
+                       id="reward_expiry_reminder", replace_existing=True)
     scheduler.start()
 
 

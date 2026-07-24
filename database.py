@@ -218,6 +218,28 @@ class SamplerFlavorModel(Base):
     quantity    = Column(Integer, default=1)
 
 
+# ── Reward Redemptions ────────────────────────────────────────────────────────
+# Created when a customer spends points on a reward tier (see REWARD_TIERS in
+# main.py). `code` is what they enter at checkout to apply the discount.
+# `used` only flips to True once the Stripe webhook confirms the order that
+# applied it was actually paid — mirrors how points themselves are only
+# awarded in the webhook, never at checkout-session creation.
+class RewardRedemptionModel(Base):
+    __tablename__ = "reward_redemptions"
+    id           = Column(Integer, primary_key=True, index=True)
+    username     = Column(String, index=True)
+    code         = Column(String, unique=True, index=True)
+    tier_points  = Column(Integer)    # points spent — identifies which tier was claimed
+    reward_type  = Column(String)     # "free_cookie" | "percent_off_capped" | "free_bundle"
+    reward_label = Column(String)     # human-readable, e.g. "Free 4-Pack"
+    created_at   = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+    expires_at   = Column(String)     # set at claim time (see REDEMPTION_EXPIRY_DAYS in main.py)
+    used         = Column(Boolean, default=False)
+    used_at      = Column(String, nullable=True)
+    order_id     = Column(Integer, nullable=True)
+    expiry_reminder_sent = Column(Boolean, default=False)  # see job_reward_expiry_reminder in main.py
+
+
 # ── Two-Factor Authentication Codes ───────────────────────────────────────────
 # Admin-only. One row per verification attempt.
 # Code is a 6-digit string. Expires after 10 minutes. Can only be used once.
@@ -349,6 +371,13 @@ def _migrate_sqlite_columns():
         for column, ddl in new_columns.items():
             if column not in existing:
                 conn.exec_driver_sql(ddl)
+
+        existing_redemptions = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(reward_redemptions)")}
+        if "expires_at" not in existing_redemptions:
+            conn.exec_driver_sql("ALTER TABLE reward_redemptions ADD COLUMN expires_at VARCHAR")
+        if "expiry_reminder_sent" not in existing_redemptions:
+            conn.exec_driver_sql("ALTER TABLE reward_redemptions ADD COLUMN expiry_reminder_sent BOOLEAN DEFAULT 0")
+
         conn.commit()
 
 

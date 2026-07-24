@@ -175,11 +175,13 @@ function App() {
   // We also read isAdmin here so the Admin nav link only shows for admins.
   const [isBirthday, setIsBirthday] = useState(false);
   const [isAdmin, setIsAdmin]       = useState(false);
+  const [points, setPoints]         = useState(0);
 
   useEffect(() => {
     if (!token) {
       setIsBirthday(false);
       setIsAdmin(false);
+      setPoints(0);
       return;
     }
     fetch(`${API}/me?token=${token}`)
@@ -196,8 +198,10 @@ function App() {
         }
         // Admin flag — drives visibility of the Admin nav link
         setIsAdmin(Boolean(data.isAdmin));
+        // Points — drives the glow on the navbar's profile cookie icon
+        setPoints(data.points || 0);
       })
-      .catch(() => { setIsBirthday(false); setIsAdmin(false); });
+      .catch(() => { setIsBirthday(false); setIsAdmin(false); setPoints(0); });
   }, [token]);
 
 
@@ -264,6 +268,7 @@ function App() {
         toggleTheme={toggleTheme}
         isBirthday={isBirthday}
         isAdmin={isAdmin}
+        points={points}
       />
 
       {/* Routes decides which page to show based on the URL */}
@@ -291,7 +296,7 @@ function App() {
         } />
         <Route path="/profile"        element={<ProtectedRoute token={token}><Profile token={token} /></ProtectedRoute>} />
         <Route path="/orders/history" element={<ProtectedRoute token={token}><OrderHistory token={token} addToCart={addToCart} showToast={showToast} /></ProtectedRoute>} />
-        <Route path="/rewards"        element={<ProtectedRoute token={token}><Rewards token={token} /></ProtectedRoute>} />
+        <Route path="/rewards"        element={<ProtectedRoute token={token}><Rewards token={token} showToast={showToast} /></ProtectedRoute>} />
         {/* adminOnly + isAdmin means non-admins are redirected to home, not just non-logged-in users */}
         <Route path="/admin" element={
           <ProtectedRoute token={token} adminOnly isAdmin={isAdmin}>

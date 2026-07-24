@@ -1,17 +1,16 @@
 // CookieJar — animated SVG cookie jar that fills up as the user earns points.
 //
-// Fill levels (out of 500 max points):
-//   0       → empty jar
-//   1–124   → one cookie (quarter full)
-//   125–249 → two cookies (half full)
-//   250–374 → four cookies (three quarters full)
-//   375–499 → five cookies (full)
-//   500+    → full and glowing gold
+// Fill levels (out of `max` points, default 500):
+//   0                → empty jar
+//   1–24%            → one cookie (quarter full)
+//   25–49%           → two cookies (half full)
+//   50–74%           → four cookies (three quarters full)
+//   75–99%           → five cookies (full)
+//   100%+            → full and glowing gold
 
-function CookieJar({ points = 0 }) {
-  const MAX   = 500;
-  const level = Math.min(points / MAX, 1);         // 0 to 1
-  const isFull = points >= MAX;
+function CookieJar({ points = 0, max = 500 }) {
+  const level = Math.min(points / max, 1);         // 0 to 1
+  const isFull = points >= max;
 
   // How many of the 6 cookie slots to fill
   const POSITIONS = [

@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import HamburgerMenu from "./HamburgerMenu";
 import NotificationBell from "./NotificationBell";
+import ProfileCookieIcon from "./ProfileCookieIcon";
 
 // theme / toggleTheme come from App.jsx so the preference is shared site-wide
 // isBirthday comes from App.jsx — true when today matches the user's saved birthday
-function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday, isAdmin }) {
+// points comes from App.jsx — drives the glow on the profile cookie icon
+function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday, isAdmin, points }) {
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -55,7 +57,7 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
             >
               {/* Show a birthday cake next to the username on their special day */}
               {isBirthday && <span title="Happy Birthday!">🎂 </span>}
-              👤 {username}
+              <ProfileCookieIcon points={points} /> {username}
             </span>
             {dropdownOpen && (
               <div className="dropdown-menu">

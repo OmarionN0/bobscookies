@@ -12,6 +12,7 @@
 //      webhook cannot).
 
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import AllergenWarning from "../components/AllergenWarning";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
@@ -34,6 +35,7 @@ function Order({ cart, token, showToast, username }) {
   const [instructions, setInstructions]   = useState("");
   const [pickupTime, setPickupTime]       = useState(PICKUP_SLOTS[0]);
   const [referralCode, setReferralCode]   = useState("");
+  const [rewardCode, setRewardCode]       = useState("");
   const [allergenConfirmed, setAllergenConfirmed] = useState(false);
 
   // ── Gift message state ─────────────────────────────────────────────────────
@@ -125,6 +127,7 @@ function Order({ cart, token, showToast, username }) {
             gift_message:     isGift ? giftMessage : "",
             gift_recipient:   isGift ? giftRecipient : "",
             referral_code:    referralCode.trim(),
+            reward_code:      rewardCode.trim(),
           }),
         }
       );
@@ -289,6 +292,14 @@ function Order({ cart, token, showToast, username }) {
             <p>Enter a friend's code and you both earn 100 bonus points!</p>
             <input id="referralCode" type="text" placeholder="e.g. FriendName1234"
               value={referralCode} onChange={e => setReferralCode(e.target.value)} />
+          </div>
+
+          {/* ── Reward code ──────────────────────────────────────────────── */}
+          <div className="field-wrapper full-width referral-input-section">
+            <label htmlFor="rewardCode">Have a reward code? (optional)</label>
+            <p>Claimed a reward on your <Link to="/rewards">Rewards</Link> page? Enter its code here to apply it.</p>
+            <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
+              value={rewardCode} onChange={e => setRewardCode(e.target.value)} />
           </div>
 
         </div>
