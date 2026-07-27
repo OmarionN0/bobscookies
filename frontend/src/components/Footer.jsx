@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import gmailLogo from "./gma.png";
 import tikLogo from "./tik.png";
 import igLogo from "./ig.jpg";
 
@@ -11,7 +10,7 @@ function Footer() {
         {/* Brand */}
         <div className="footer-brand">
           <h3>Bob's Cookies 🍪</h3>
-          <p>Freshly baked. Made with love.</p>
+          <p>Comfort in every bite.</p>
           <p>Starkville, MS</p>
         </div>
 
@@ -48,8 +47,7 @@ function Footer() {
         <div className="footer-links">
           <h4>Contact</h4>
           <a href="mailto:ordersbobscookies@gmail.com" className="social-link">
-            <img src={gmailLogo} alt="Gmail" width="20" height="20" style={{ objectFit: "contain", verticalAlign: "middle", marginRight: "6px" }}/>
-            ordersbobscookies@gmail.com
+            📩 ordersbobscookies@gmail.com
           </a>
           
           <span className="social-link" style={{ cursor: "default" }}>

@@ -37,6 +37,20 @@
     color: var(--cream); /*default color for all texts */
     min-height: 100vh; /*page is always at least full screen height */
   }
+
+  /* Sticky footer: #root (the React mount point) is the flex column that
+     spans the viewport; every page's <main> grows to fill the leftover
+     space so the footer sits flush at the bottom instead of floating
+     mid-screen on short pages. */
+  #root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  main {
+    flex: 1 0 auto;
+  }
   
   /* ─────────────────────────────────────────
      Navbar
@@ -1214,6 +1228,157 @@ body.light-mode {
   color: var(--bg);
 }
 
+/* ═════════════════════════════════════════
+   COOKIE QUIZ (Home page)
+   "Which Bob's Cookie Are You?" — three
+   questions, gold-bordered answer buttons,
+   result card reuses .cotm-order-btn.
+═════════════════════════════════════════ */
+.quiz-section {
+  max-width: 680px;
+  margin: 60px auto;
+  padding: 0 20px;
+}
+
+.quiz-heading {
+  font-family: var(--font-display);
+  color: var(--gold);
+  font-size: 2rem;
+  text-align: center;
+  margin-bottom: 8px;
+}
+
+.quiz-subheading {
+  text-align: center;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.quiz-card {
+  background: var(--surface);
+  border: 2px solid var(--gold);
+  border-radius: var(--radius);
+  padding: 40px 36px;
+  box-shadow: 0 0 30px rgba(201, 150, 58, 0.2);
+}
+
+.quiz-progress {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.quiz-progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid rgba(201, 150, 58, 0.5);
+  transition: background var(--transition), transform var(--transition);
+}
+
+.quiz-progress-dot-active {
+  background: var(--gold);
+  transform: scale(1.25);
+}
+
+.quiz-progress-dot-done {
+  background: var(--gold-light);
+  border-color: var(--gold-light);
+}
+
+.quiz-progress-label {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin-bottom: 28px;
+}
+
+.quiz-question {
+  font-family: var(--font-display);
+  color: var(--cream);
+  text-align: center;
+  font-size: 1.3rem;
+  margin: 0 0 24px;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quiz-option-btn {
+  background: transparent;
+  border: 2px solid var(--gold);
+  border-radius: var(--radius);
+  color: var(--cream);
+  padding: 14px 20px;
+  font-size: 1rem;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--transition);
+}
+
+.quiz-option-btn:hover,
+.quiz-option-btn:focus-visible {
+  background: var(--gold);
+  color: var(--bg);
+}
+
+.quiz-result {
+  text-align: center;
+}
+
+.quiz-result-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--gold);
+  display: block;
+  margin-bottom: 8px;
+}
+
+.quiz-result-name {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 1.8rem;
+  margin: 0 0 16px;
+}
+
+.quiz-result-description {
+  color: var(--cream);
+  line-height: 1.6;
+  margin: 0 0 28px;
+}
+
+.quiz-order-btn {
+  margin-bottom: 14px;
+}
+
+.quiz-retake-btn {
+  background: transparent;
+  border: 1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  color: var(--muted);
+  padding: 10px 24px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.quiz-retake-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold-light);
+}
+
+@media (max-width: 600px) {
+  .quiz-card { padding: 28px 22px; }
+}
+
 /* ─────────────────────────────────────────
    Social Share Buttons (Order Confirmation)
 ───────────────────────────────────────── */
@@ -2376,6 +2541,15 @@ select option {
 ───────────────────────────────────────── */
 
 /* Toolbar with refresh button and timestamp */
+/* Groups title + toolbar + list/empty-state into one column, since
+   .order-wrapper itself lays direct children out in a row. */
+.order-history-page {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  width:          100%;
+}
+
 .order-history-toolbar {
   display:         flex;
   align-items:     center;
@@ -2383,6 +2557,36 @@ select option {
   justify-content: center;
   margin:          8px 0 28px;
   flex-wrap:       wrap;
+}
+
+/* Empty state — no orders placed yet */
+.order-history-empty {
+  display:         flex;
+  flex-direction:  column;
+  align-items:     center;
+  justify-content: center;
+  text-align:      center;
+  gap:             10px;
+  width:           100%;
+  min-height:      50vh;
+  padding:         80px 20px;
+}
+
+.order-history-empty-title {
+  color:      var(--cream);
+  font-size:  1.15rem;
+  font-weight: 600;
+}
+
+.order-history-empty-sub {
+  color: var(--muted);
+}
+
+.order-history-empty-btn {
+  margin-top: 16px;
+  display:    inline-block;
+  width:      auto;
+  padding:    14px 36px;
 }
 
 /* Manual refresh button */

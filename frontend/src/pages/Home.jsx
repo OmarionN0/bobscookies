@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import useScrollReveal from "../hooks/useScrollReveal";
 import CookieImage from "../components/CookieImage";
+import CookieQuiz from "../components/CookieQuiz";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -49,6 +50,9 @@ function Home() {
         <h1>Bob's Cookies</h1>
         <p>Freshly Baked Cookies</p>
       </section>
+
+      {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
+      <CookieQuiz />
 
       {/* ── Cookie of the Week (only shown when admin has set one) ─────────── */}
       {featured && (

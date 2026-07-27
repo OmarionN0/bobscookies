@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import OrderSkeleton from "../components/OrderSkeleton";
 
@@ -85,6 +85,10 @@ function OrderHistory({ token, addToCart, showToast }) {
 
   return (
     <main className="order-wrapper">
+      {/* .order-wrapper lays its direct children out in a row by default, so
+          everything below is grouped into one column so the title, toolbar,
+          and order list stack vertically the way they're meant to. */}
+      <div className="order-history-page">
       <h1>Order History</h1>
 
       {/* ── Refresh controls ── */}
@@ -104,9 +108,11 @@ function OrderHistory({ token, addToCart, showToast }) {
         </div>
 
       ) : orders.length === 0 ? (
-        <p style={{ color: "var(--muted)", textAlign: "center", marginTop: "40px" }}>
-          No orders have been placed yet.
-        </p>
+        <div className="order-history-empty">
+          <p className="order-history-empty-title">No orders have been placed yet.</p>
+          <p className="order-history-empty-sub">Your delicious cookies are just an order away 🍪</p>
+          <Link to="/order" className="cotm-order-btn order-history-empty-btn">Order Now</Link>
+        </div>
 
       ) : (
         <div className="order-history-list">
@@ -214,6 +220,7 @@ function OrderHistory({ token, addToCart, showToast }) {
           ))}
         </div>
       )}
+      </div>
     </main>
   );
 }
