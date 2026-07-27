@@ -68,19 +68,19 @@ function Contact() {
         <h2 className="contact-section-heading">Follow Us</h2>
         <p className="contact-section-sub">Stay up to date with new flavors and pop-up events</p>
         <div className="social-cards-grid" style={{ justifyContent: "center" }}>
-          <a href="https://tiktok.com/@bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
+          <a href="https://www.tiktok.com/@bobscookie.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
             <span className="social-platform-icon">
               <img src={tikLogo} alt="TikTok" width="44" height="44" style={{ objectFit: "contain" }}/>
             </span>
             <span className="social-platform-name">TikTok</span>
-            <span className="social-platform-handle">@bobscookies.co</span>
+            <span className="social-platform-handle">@bobscookie.co</span>
           </a>
-          <a href="https://bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
+          <a href="https://www.instagram.com/bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
             <span className="social-platform-icon">
               <img src={igLogo} alt="Instagram" width="44" height="44" style={{ objectFit: "contain", borderRadius: "10px" }}/>
             </span>
             <span className="social-platform-name">Instagram</span>
-            <span className="social-platform-handle">@bobsCookies.co</span>
+            <span className="social-platform-handle">@bobscookies.co</span>
           </a>
         </div>
       </section>
@@ -95,7 +95,7 @@ function Contact() {
           </p>
           <p className="popup-events-price">
             Individual cookies available at pop-up events for{" "}
-            <strong style={{ color: "var(--gold)" }}>$3.50 each</strong>.
+            <strong style={{ color: "var(--gold)" }}>$3 each</strong>.
           </p>
         </div>
       </section>
