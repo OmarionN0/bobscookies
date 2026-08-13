@@ -2355,6 +2355,8 @@ async def create_checkout_session(
             discounts=discounts_param,
             mode="payment",
             customer_email=customer_email,
+            automatic_tax={"enabled": True},
+            billing_address_collection="required",
             # success_url: where Stripe redirects after payment.
             # {CHECKOUT_SESSION_ID} is a Stripe template placeholder — it is NOT a
             # Python variable.  The doubled braces escape the f-string so Stripe
