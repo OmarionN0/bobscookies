@@ -145,6 +145,26 @@ class OrderModel(Base):
     # for this order (only relevant when it's the customer's most recent order).
     reorder_reminder_sent  = Column(Boolean, default=False)
 
+    # ── Pay-at-pickup lifecycle ─────────────────────────────────────────────────
+    # Separate from `status` (bakery workflow: Pending/Baking/Ready/...) and
+    # `payment_status` (Stripe-era: unpaid/pending/paid). Under the pay-at-pickup
+    # model there's no Stripe webhook to confirm payment, so pickup_status tracks
+    # that lifecycle instead: "pending" -> "confirmed" -> "picked_up", advanced by
+    # an admin action once the customer has paid in person (Square) and left with
+    # their order. points_awarded prevents double-crediting rewards points if the
+    # admin action fires more than once for the same order.
+    pickup_status  = Column(String, default="pending")
+    points_awarded = Column(Boolean, default=False)
+
+    # discount_applied/total_due are the reward-code discount and final total
+    # computed at order-creation time (see create_checkout_session in main.py).
+    # For Stripe-paid orders, total_amount (set from Stripe's real amount_total
+    # once the webhook confirms payment) remains authoritative; total_due is
+    # the pre-payment estimate. For pay-at-pickup orders there's no later
+    # Stripe confirmation, so total_due is what's actually owed at pickup.
+    discount_applied = Column(Float, default=0.0)
+    total_due        = Column(Float, nullable=True)
+
 
 # ── Referral Table ─────────────────────────────────────────────────────────────
 class ReferralModel(Base):
@@ -367,6 +387,10 @@ def _migrate_sqlite_columns():
             "total_amount":          "ALTER TABLE orders ADD COLUMN total_amount FLOAT",
             "pending_alert_sent":    "ALTER TABLE orders ADD COLUMN pending_alert_sent BOOLEAN DEFAULT 0",
             "reorder_reminder_sent": "ALTER TABLE orders ADD COLUMN reorder_reminder_sent BOOLEAN DEFAULT 0",
+            "pickup_status":         "ALTER TABLE orders ADD COLUMN pickup_status VARCHAR DEFAULT 'pending'",
+            "points_awarded":        "ALTER TABLE orders ADD COLUMN points_awarded BOOLEAN DEFAULT 0",
+            "discount_applied":      "ALTER TABLE orders ADD COLUMN discount_applied FLOAT DEFAULT 0.0",
+            "total_due":             "ALTER TABLE orders ADD COLUMN total_due FLOAT",
         }
         for column, ddl in new_columns.items():
             if column not in existing:

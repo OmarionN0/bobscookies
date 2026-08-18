@@ -55,6 +55,28 @@ if not SECRET_KEY:
 stripe.api_key           = os.getenv("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET    = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 
+# ── Pay-at-pickup mode ─────────────────────────────────────────────────────────
+# Feature flag for the planned switch away from online Stripe checkout to
+# in-person payment (Square) at pickup. OFF by default so the existing Stripe
+# flow keeps working unchanged. When flipped on, create_checkout_session()
+# skips Stripe entirely (reserves the order instead) and the Stripe webhook
+# becomes a no-op — both code paths stay fully intact underneath, just
+# unreachable, so this can be flipped back off if needed.
+#
+# NOTE: the frontend still expects create_checkout_session() to return a
+# Stripe {"checkout_url": ...} response. Don't enable this in production until
+# the frontend's order flow is updated to handle the pay-at-pickup response
+# shape instead (see the "reserved" branch below).
+PAY_AT_PICKUP_MODE       = os.getenv("PAY_AT_PICKUP_MODE", "false").lower() == "true"
+
+# Flat Mississippi sales tax rate, applied to the post-discount order total
+# in create_checkout_session() instead of Stripe's automatic_tax (which only
+# ever ran for the online-payment path and never applied to pay-at-pickup
+# orders in the first place). 0.07 is MS's general statewide rate as of this
+# writing — VERIFY with MS Dept of Revenue / an accountant before launch,
+# this is not tax advice.
+MS_SALES_TAX_RATE       = float(os.getenv("MS_SALES_TAX_RATE", "0.07"))
+
 # Base URL of the React frontend — used to build the Stripe success/cancel redirect URLs
 FRONTEND_URL             = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
@@ -334,12 +356,20 @@ class PasswordResetConfirm(BaseModel):
 class RewardRedeemRequest(BaseModel):
     tier_points: int
 
+class PickupStatusUpdate(BaseModel):
+    status: str
+
 
 class DailyLimitUpdate(BaseModel):
     total_limit: Optional[int] = None
     is_open: Optional[bool] = None
 
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
+
+# Pay-at-pickup lifecycle — separate from VALID_STATUSES above, which governs
+# the bakery workflow (Pending/Baking/Ready/...). This one tracks whether the
+# order has been paid for and collected in person.
+VALID_PICKUP_STATUSES = ["pending", "confirmed", "picked_up"]
 
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
@@ -1342,6 +1372,61 @@ def mark_order_complete(order_id: int, token: str, db: Session = Depends(get_db)
     return {"message": "Order marked as complete!"}
 
 
+@app.patch("/admin/orders/{order_id}/status")
+def update_pickup_status(order_id: int, update: PickupStatusUpdate, token: str, request: Request, db: Session = Depends(get_db)):
+    """
+    Pay-at-pickup lifecycle: pending -> confirmed -> picked_up. Separate from
+    PUT /admin/orders/{id}/status, which manages the bakery workflow field
+    (Pending/Baking/Ready/...) — this one tracks payment collection.
+
+    On transition to "picked_up": marks payment collected, folds the reserved
+    total_due into total_amount so revenue reports include this order, awards
+    rewards points exactly once (guarded by points_awarded — this is the
+    pay-at-pickup equivalent of what the Stripe webhook does for online
+    orders), and marks any reward code used on this order as spent.
+    """
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    if update.status not in VALID_PICKUP_STATUSES:
+        return {"error": f"Invalid status. Use one of: {', '.join(VALID_PICKUP_STATUSES)}"}
+    order = db.query(OrderModel).filter(OrderModel.id == order_id).first()
+    if not order:
+        return {"error": "Order not found"}
+
+    old_pickup_status   = order.pickup_status
+    order.pickup_status = update.status
+    order_label = order.order_number or f"#{order.id}"
+    log_action(db, admin.username, "order_pickup_status_update", order_label,
+               old_value=old_pickup_status, new_value=update.status, request=request)
+
+    if update.status == "picked_up":
+        order.payment_status = "paid"
+        if order.total_due is not None:
+            order.total_amount = order.total_due
+
+        # Award loyalty points exactly once, mirroring the webhook's formula.
+        user = db.query(UserModel).filter(UserModel.username == order.username).first()
+        if user and not order.points_awarded:
+            points_earned = int(order.quanity or 0) * 30
+            user.points  += points_earned
+            order.points_awarded = True
+            create_notification(db, order.username, f"You earned {points_earned} points for order {order_label}!")
+
+        # Spend any reward code linked to this order (see create_checkout_session,
+        # which links it at reservation time but leaves it unused until now).
+        redemption = db.query(RewardRedemptionModel).filter(
+            RewardRedemptionModel.order_id == order.id,
+            RewardRedemptionModel.used == False,
+        ).first()
+        if redemption:
+            redemption.used    = True
+            redemption.used_at = datetime.now(timezone.utc).isoformat()
+
+    db.commit()
+    return {"message": f"Order {order_label} status updated to {update.status}", "pickup_status": order.pickup_status}
+
+
 # ── Admin: Daily Limit ─────────────────────────────────────────────────────────
 
 @app.put("/admin/daily-limit")
@@ -2261,8 +2346,10 @@ async def create_checkout_session(
 
     # ── Apply a reward redemption code, if one was entered ────────────────────
     # The code was issued by POST /rewards/redeem when the customer spent
-    # points on a tier. It's only marked "used" in the webhook once payment is
-    # actually confirmed — abandoning checkout leaves the code valid to retry.
+    # points on a tier. It's only marked "used" once payment is actually
+    # confirmed (Stripe webhook, or the pay-at-pickup admin action) —
+    # abandoning checkout leaves the code valid to retry.
+    subtotal_cents = sum(li["price_data"]["unit_amount"] * li["quantity"] for li in line_items)
     redemption = None
     discount_cents = 0
     if reward_code:
@@ -2277,12 +2364,21 @@ async def create_checkout_session(
             raise HTTPException(status_code=400, detail="This reward code has expired")
 
         tier = REWARD_TIERS.get(redemption.tier_points, {})
-        subtotal_cents = sum(li["price_data"]["unit_amount"] * li["quantity"] for li in line_items)
         if tier.get("type") == "percent_off_capped":
             discount_cents = min(int(subtotal_cents * tier["percent"]), int(tier["cap"] * 100))
         else:
             discount_cents = int(tier.get("value", 0) * 100)
         discount_cents = min(discount_cents, subtotal_cents)  # never discount below $0
+
+    # ── Sales tax + total due ──────────────────────────────────────────────────
+    # Computed here (not via Stripe's automatic_tax) so pay-at-pickup orders —
+    # which never touch Stripe — still get a correct total. Applied to the
+    # post-discount amount. MS_SALES_TAX_RATE is a flat estimate; confirm the
+    # exact rate/rules with MS Dept of Revenue before relying on this for
+    # real filings.
+    taxable_cents  = subtotal_cents - discount_cents
+    tax_cents      = round(taxable_cents * MS_SALES_TAX_RATE)
+    total_due_cents = taxable_cents + tax_cents
 
     # ── Create the pending order in our database FIRST ────────────────────────
     # We save it now (before redirecting) so:
@@ -2308,6 +2404,13 @@ async def create_checkout_session(
         is_gift=is_gift,
         gift_message=gift_message,
         gift_recipient=gift_recipient,
+        # discount_applied/total_due are the reserved-at-order-time figures.
+        # For Stripe orders, total_amount (set from Stripe's real amount_total
+        # in the webhook) remains authoritative once payment is confirmed —
+        # these are the pre-payment estimate. For pay-at-pickup orders, there
+        # is no later Stripe confirmation, so total_due IS what's owed.
+        discount_applied=discount_cents / 100,
+        total_due=total_due_cents / 100,
     )
     db.add(pending_order)
     db.commit()
@@ -2330,6 +2433,30 @@ async def create_checkout_session(
             price=price, subtotal=price,
         ))
     db.commit()
+
+    # ── Pay-at-pickup mode: skip Stripe, reserve the order instead ────────────
+    # No online payment is collected — the customer pays in person at pickup,
+    # so there's nothing for Stripe (or its webhook) to do here.
+    if PAY_AT_PICKUP_MODE:
+        pending_order.status = "Pending"
+        pending_order.pickup_status = "pending"
+        # Link the code to this order now so PATCH .../status can find and
+        # mark it used once payment is actually collected at pickup — it
+        # stays unused (and re-enterable elsewhere) until then, same as the
+        # Stripe path only marks a code used once the webhook confirms payment.
+        if redemption:
+            redemption.order_id = pending_order.id
+        db.commit()
+        return {
+            "pay_at_pickup":    True,
+            "order_id":         pending_order.id,
+            "order_number":     pending_order.order_number,
+            "subtotal":         subtotal_cents / 100,
+            "discount_applied": discount_cents / 100,
+            "tax":              tax_cents / 100,
+            "total_due":        total_due_cents / 100,
+            "message":          "Order reserved! Pay in person (card, chip, or swipe) when you pick it up.",
+        }
 
     # ── Create the Stripe Checkout Session ────────────────────────────────────
     try:
@@ -2452,6 +2579,12 @@ async def stripe_webhook(
         stripe listen --forward-to localhost:8000/webhook
         Copy the whsec_... secret into .env as STRIPE_WEBHOOK_SECRET.
     """
+    if PAY_AT_PICKUP_MODE:
+        # Payment is collected in person (Square), not through Stripe, so
+        # there's nothing here to confirm. Everything below stays intact and
+        # unreachable in case Stripe checkout is turned back on later.
+        return {"status": "bypassed", "reason": "pay_at_pickup_mode"}
+
     payload    = await request.body()
     sig_header = request.headers.get("stripe-signature")
 
@@ -2531,13 +2664,16 @@ async def stripe_webhook(
                         f"orders in the last 24 hours. Review their account.",
                     )
 
-            # Award loyalty points (30 per cookie) to the customer
+            # Award loyalty points (30 per cookie) to the customer. Guarded by
+            # points_awarded so this can't double-credit if an order is ever
+            # also marked picked_up (see PATCH /admin/orders/{id}/status).
             user = db.query(UserModel).filter(
                 UserModel.username == username
             ).first()
-            if user:
+            if user and not order.points_awarded:
                 points_earned = int(order.quanity or 0) * 30
                 user.points  += points_earned
+                order.points_awarded = True
                 db.commit()
 
             # Apply referral code bonus if one was provided at checkout
