@@ -282,7 +282,7 @@ function App() {
         <Route path="/contact"  element={<Contact />} />
         <Route path="/catering" element={<Catering />} />
 {/* Pass username so Order can include it in the share link after checkout */}
-        <Route path="/order"    element={<ProtectedRoute token={token}><Order cart={cart} token={token} showToast={showToast} username={username} /></ProtectedRoute>} />
+        <Route path="/order"    element={<ProtectedRoute token={token}><Order cart={cart} token={token} showToast={showToast} username={username} clearCart={clearCart} /></ProtectedRoute>} />
         <Route path="/cart"     element={<ProtectedRoute token={token}><Cart cart={cart} removeFromCart={removeFromCart} /></ProtectedRoute>} />
         <Route path="/register"        element={<Register setToken={setToken} setUsername={setUsername} showToast={showToast} />} />
         <Route path="/login"           element={<Login setToken={setToken} setUsername={setUsername} showToast={showToast} />} />

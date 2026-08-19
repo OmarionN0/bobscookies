@@ -6,6 +6,13 @@ import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
+// Kept in sync with PICKUP_TIME_WINDOWS in main.py.
+const PICKUP_WINDOW_LABELS = {
+  morning:   "Morning, 9am-12pm",
+  afternoon: "Afternoon, 12pm-4pm",
+  evening:   "Evening, 4pm-7pm",
+};
+
 function Admin({ token, showToast }) {
 
   useEffect(() => { document.title = "Bob's Cookies | Admin Panel"; }, []);
@@ -67,6 +74,12 @@ function Admin({ token, showToast }) {
   const [auditFilter, setAuditFilter]     = useState({
     action: "", admin_username: "", start_date: "", end_date: "",
   });
+
+  // ── Pickup lifecycle (pay-at-pickup + pickup date/time confirmation) ───────
+  // orderId currently showing the "set official pickup time" picker, and the
+  // datetime-local input value for it.
+  const [confirmingPickup, setConfirmingPickup]     = useState(null);
+  const [officialPickupInput, setOfficialPickupInput] = useState("");
 
   // ── Reward redemptions ────────────────────────────────────────────────────
   const [redemptions, setRedemptions]           = useState([]);
@@ -288,6 +301,36 @@ function Admin({ token, showToast }) {
       setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
     })
       .catch(() => setAdminMsg("Could not update the order status. Please try again."));
+  }
+
+  // ── Pickup lifecycle: pending -> confirmed -> picked_up ────────────────────
+  // Separate from handleUpdateStatus above, which manages the bakery workflow
+  // field. "confirmed" requires an official pickup datetime and triggers the
+  // customer confirmation email; "picked_up" awards points / spends any
+  // reward code / folds total_due into total_amount (all handled backend-side).
+  function handlePickupStatusUpdate(orderId, newStatus, officialPickupDatetime = null) {
+    const body = { status: newStatus };
+    if (officialPickupDatetime) {
+      // datetime-local inputs omit seconds — pad so the backend's
+      // datetime.fromisoformat() has a fully-formed string to parse.
+      body.official_pickup_datetime = officialPickupDatetime.length === 16
+        ? `${officialPickupDatetime}:00` : officialPickupDatetime;
+    }
+    fetch(`${API}/admin/orders/${orderId}/status?token=${token}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(
+        newStatus === "confirmed" ? "Pickup confirmed — customer notified by email!" :
+        newStatus === "picked_up" ? "Order marked as picked up!" :
+        "Pickup status updated!"
+      );
+      setConfirmingPickup(null);
+      setOfficialPickupInput("");
+      fetchOrders();
+    })
+      .catch(() => setAdminMsg("Could not update pickup status. Please try again."));
   }
 
   // ── Daily limit management ─────────────────────────────────────────────────
@@ -803,6 +846,29 @@ function Admin({ token, showToast }) {
                   {order.username} · {order.delivery || "pickup"}
                   {order.pickup_time ? ` (${order.pickup_time})` : ""}
                 </span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                  {order.payment_method === "pay_at_pickup" ? "🤝 Pay at pickup" : "💳 Paid online"}
+                  {order.pickup_date && ` · Prefers ${order.pickup_date}`}
+                  {order.pickup_time_window && ` (${PICKUP_WINDOW_LABELS[order.pickup_time_window] || order.pickup_time_window})`}
+                </span>
+                {order.official_pickup_datetime && (
+                  <span style={{ color: "var(--gold)", fontSize: "0.82rem", fontWeight: 600 }}>
+                    ✅ Official pickup: {new Date(order.official_pickup_datetime).toLocaleString(undefined, {
+                      dateStyle: "medium", timeStyle: "short",
+                    })}
+                  </span>
+                )}
+                {/* Charge THIS amount on Square — total_due already has any reward discount + tax applied */}
+                {typeof order.total_due === "number" && (
+                  <span style={{ color: "var(--gold)", fontSize: "0.88rem", fontWeight: 700 }}>
+                    💵 Charge on Square: ${order.total_due.toFixed(2)}
+                    {order.reward_code && (
+                      <span style={{ color: "var(--muted)", fontWeight: 500 }}>
+                        {" "}(code {order.reward_code}, -${order.discount_applied?.toFixed(2)} discount applied)
+                      </span>
+                    )}
+                  </span>
+                )}
                 {order.items && order.items.length > 0 ? order.items.map((item, i) => (
                   <span key={i} style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                     {item.bundle_name} · {item.flavor} · ${item.price.toFixed(2)}
@@ -824,6 +890,46 @@ function Admin({ token, showToast }) {
                     <option value="Ready">Ready</option>
                     <option value="Completed">Completed</option>
                   </select>
+                </div>
+              )}
+
+              {/* ── Pickup lifecycle: pending -> confirmed -> picked_up ── */}
+              {!order.cancelled && (
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" }}>
+                  <span style={{
+                    fontSize: "0.72rem", fontWeight: 700, padding: "2px 10px", borderRadius: "50px",
+                    color: order.pickup_status === "picked_up" ? "#22c55e" : order.pickup_status === "confirmed" ? "var(--gold)" : "var(--muted)",
+                    background: order.pickup_status === "picked_up" ? "rgba(34,197,94,0.14)" : order.pickup_status === "confirmed" ? "rgba(201,150,58,0.14)" : "rgba(107,114,128,0.14)",
+                  }}>
+                    Pickup: {order.pickup_status === "picked_up" ? "Picked Up" : order.pickup_status === "confirmed" ? "Confirmed" : "Pending"}
+                  </span>
+
+                  {order.pickup_status !== "picked_up" && (
+                    confirmingPickup === order.id ? (
+                      <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <input type="datetime-local" className="admin-datetime-input"
+                          value={officialPickupInput}
+                          onChange={e => setOfficialPickupInput(e.target.value)} />
+                        <button className="admin-action-btn" disabled={!officialPickupInput}
+                          onClick={() => handlePickupStatusUpdate(order.id, "confirmed", officialPickupInput)}>
+                          Save
+                        </button>
+                        <button className="admin-action-btn"
+                          onClick={() => { setConfirmingPickup(null); setOfficialPickupInput(""); }}>
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <div style={{ display: "flex", gap: "6px" }}>
+                        <button className="admin-action-btn" onClick={() => setConfirmingPickup(order.id)}>
+                          {order.pickup_status === "confirmed" ? "Reschedule" : "Confirm Pickup"}
+                        </button>
+                        <button className="admin-action-btn" onClick={() => handlePickupStatusUpdate(order.id, "picked_up")}>
+                          Mark Picked Up
+                        </button>
+                      </div>
+                    )
+                  )}
                 </div>
               )}
               {order.cancelled && <StatusBadge status="Cancelled" />}

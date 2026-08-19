@@ -2305,6 +2305,32 @@ body.light-mode {
   padding-top: 10px;
 }
 
+/* Reward code discount breakdown — live preview on the order form */
+.reward-discount-breakdown {
+  background: var(--surface-2);
+  border: 1px solid rgba(201, 150, 58, 0.25);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-top: 10px;
+}
+
+.reward-discount-row {
+  display: flex;
+  justify-content: space-between;
+  color: var(--cream);
+  font-size: 0.9rem;
+  padding: 4px 0;
+}
+
+.reward-discount-total {
+  font-weight: 700;
+  color: var(--gold-light);
+  font-size: 1rem;
+  border-top: 1px solid rgba(201, 150, 58, 0.2);
+  margin-top: 6px;
+  padding-top: 8px;
+}
+
 /* Savings line below the total */
 .order-savings-line {
   text-align: right;
@@ -2528,6 +2554,23 @@ body.light-mode {
 .status-select option {
   background-color: #2a1c0e;  /* var(--surface) as a plain hex so browsers apply it */
   color:            #f5ead8;  /* var(--cream) */
+}
+
+/* Official pickup datetime picker (admin "Confirm Pickup" flow) */
+.admin-datetime-input {
+  background:      var(--surface-2);
+  color:           var(--cream);
+  border:          1px solid rgba(201, 150, 58, 0.3);
+  border-radius:   8px;
+  padding:         6px 10px;
+  font-family:     var(--font-body);
+  font-size:       0.82rem;
+  outline:         none;
+  transition:      border-color var(--transition);
+}
+
+.admin-datetime-input:focus {
+  border-color: var(--gold);
 }
 
 /* Same fix for every other <select> in forms (bundle builder, catering, order, etc.) */
@@ -5084,6 +5127,64 @@ button:active {
   font-size: 0.8rem;
   margin:    0;
   text-align: right;
+}
+
+/* ─────────────────────────────────────────
+   Pickup Time Window (Order page) —
+   selectable cards, gold border when chosen,
+   matching the builder-cookie-card pattern.
+   (Payment-method cards were removed along
+   with online Stripe checkout — pay-at-pickup
+   is the only path now.)
+───────────────────────────────────────── */
+.pickup-window-options {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.pickup-window-card {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 2px solid rgba(201,150,58,0.2);
+  border-radius: var(--radius);
+  padding: 16px 14px;
+  text-align: center;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.pickup-window-card:hover {
+  border-color: rgba(201,150,58,0.5);
+  transform: translateY(-2px);
+}
+
+.pickup-window-card-selected {
+  border-color: var(--gold);
+  background: rgba(201,150,58,0.08);
+}
+
+.pickup-window-card input[type="radio"] {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.pickup-window-label {
+  color: var(--cream);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.pickup-window-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 /* Gift badge on order history */

@@ -1,50 +1,81 @@
 // Order.jsx — the checkout form.
 //
-// Payment flow (Stripe hosted checkout):
-//   1. Customer fills in name, email, delivery details, etc.
-//   2. They click "Pay Now".
-//   3. We call POST /create-checkout-session on our backend.
-//   4. The backend creates a pending order in the DB and returns a Stripe URL.
-//   5. We redirect the browser to that Stripe-hosted checkout page.
-//   6. After payment, Stripe redirects the customer to /order-success.
-//   7. Stripe ALSO sends a webhook to /webhook — that is where we actually
-//      confirm payment and award points (the success URL can be faked; the
-//      webhook cannot).
+// Pay-at-pickup is the ONLY order path — Stripe online checkout has been
+// retired (the backend endpoint/webhook are disabled, not deleted; see
+// main.py). The flow:
+//   1. We call POST /create-checkout-session with payment_method:
+//      "pay_at_pickup" — the backend reserves the order (no online charge).
+//   2. The response has pay_at_pickup: true, so we show a confirmation
+//      message in place of the form instead of redirecting anywhere.
+//   3. The customer pays in person (card, chip, or swipe) when they pick up.
+//
+// A pickup date + time window preference is required (see
+// PICKUP_TIME_WINDOWS) — a preference, not a guarantee; the admin sets the
+// real official pickup time later and that's what triggers the confirmation
+// and 24hr-reminder emails.
 
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import AllergenWarning from "../components/AllergenWarning";
+import OrderConfirmation from "../components/OrderConfirmation";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-const PICKUP_SLOTS = [
-  "9:00 AM to 11:00 AM",
-  "11:00 AM to 1:00 PM",
-  "1:00 PM to 3:00 PM",
-  "3:00 PM to 5:00 PM",
-  "5:00 PM to 7:00 PM",
+const PICKUP_TIME_WINDOWS = [
+  { value: "morning",   label: "Morning",   sub: "9am - 12pm" },
+  { value: "afternoon", label: "Afternoon", sub: "12pm - 4pm" },
+  { value: "evening",   label: "Evening",   sub: "4pm - 7pm" },
 ];
+
+// Local-calendar-day formatting (not toISOString, which is UTC and can land
+// on the wrong day depending on the customer's timezone/time of day).
+function toLocalDateInput(d) {
+  const yyyy = d.getFullYear();
+  const mm   = String(d.getMonth() + 1).padStart(2, "0");
+  const dd   = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+// Legacy Stripe redirect — kept intact but unreachable now that the backend
+// always reserves the order instead (Stripe checkout is retired). Not
+// deleted in case Stripe checkout is ever turned back on.
+function redirectToStripeCheckout(url) {
+  window.location.href = url;
+}
 
 const MAX_GIFT_MSG = 200;
 
-function Order({ cart, token, showToast, username }) {
+function Order({ cart, token, showToast, username, clearCart }) {
   useEffect(() => { document.title = "Bob's Cookies | Place Your Order"; }, []);
+  const navigate = useNavigate();
 
   const [name, setName]                   = useState("");
   const [email, setEmail]                 = useState("");
   const [instructions, setInstructions]   = useState("");
-  const [pickupTime, setPickupTime]       = useState(PICKUP_SLOTS[0]);
   const [referralCode, setReferralCode]   = useState("");
   const [rewardCode, setRewardCode]       = useState("");
   const [allergenConfirmed, setAllergenConfirmed] = useState(false);
+
+  // ── Reward code live validation (preview, before final checkout) ───────────
+  const [rewardValidation, setRewardValidation] = useState(null); // { valid, label, subtotal, discount_applied, tax, total_due } | { error }
+  const [validatingReward, setValidatingReward] = useState(false);
+
+  // ── Pickup date/time preference (required) ─────────────────────────────────
+  const [pickupDate, setPickupDate]             = useState("");
+  const [pickupTimeWindow, setPickupTimeWindow] = useState("");
+  const todayLocal = new Date();
+  const minPickupDate = toLocalDateInput(new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate() + 1));
+  const maxPickupDate = toLocalDateInput(new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate() + 7));
+
+  // ── Pay-at-pickup confirmation (shown instead of redirecting to Stripe) ────
+  const [pickupConfirmation, setPickupConfirmation] = useState(null);
 
   // ── Gift message state ─────────────────────────────────────────────────────
   const [isGift, setIsGift]               = useState(false);
   const [giftRecipient, setGiftRecipient] = useState("");
   const [giftMessage, setGiftMessage]     = useState("");
 
-  // ── Stripe payment state ───────────────────────────────────────────────────
-  // loading: true while we are creating the checkout session and redirecting
+  // loading: true while we are reserving the order with the backend
   const [loading, setLoading]             = useState(false);
 
   const totalPrice   = cart.reduce((sum, i) => sum + i.price, 0);
@@ -70,6 +101,10 @@ function Order({ cart, token, showToast, username }) {
     }
     if (!allergenConfirmed) {
       showToast("Please confirm the allergen information");
+      return;
+    }
+    if (!pickupDate || !pickupTimeWindow) {
+      showToast("Please select a preferred pickup date and time window");
       return;
     }
 
@@ -121,7 +156,9 @@ function Order({ cart, token, showToast, username }) {
             instructions:     instructions.trim(),
             delivery_method:  "pickup",
             delivery_address: "",
-            pickup_time:      pickupTime,
+            payment_method:      "pay_at_pickup",
+            pickup_date:         pickupDate,
+            pickup_time_window:  pickupTimeWindow,
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -134,10 +171,28 @@ function Order({ cart, token, showToast, username }) {
 
       const data = await response.json();
 
-      if (data.checkout_url) {
-        // Redirect the browser to the Stripe-hosted checkout page.
-        // The customer pays there, then Stripe redirects back to /order-success.
-        window.location.href = data.checkout_url;
+      if (data.pay_at_pickup) {
+        // No Stripe redirect — the order is reserved, show the confirmation
+        // message in place of the form instead. Snapshot the cart/derived
+        // totals now, since clearCart() below will empty the live `cart`
+        // prop and we still need to render the items list.
+        setPickupConfirmation({
+          orderNumber:      data.order_number,
+          message:          data.message,
+          subtotal:         data.subtotal,
+          discountApplied:  data.discount_applied,
+          tax:              data.tax,
+          totalDue:         data.total_due,
+          rewardCode:       data.reward_code,
+          items:            cart,
+          totalSavings,
+          totalCookies,
+          pickupTimeLabel:  `${pickupDate} — ${PICKUP_TIME_WINDOWS.find(w => w.value === pickupTimeWindow)?.label || pickupTimeWindow}`,
+        });
+        if (clearCart) clearCart();
+        setLoading(false);
+      } else if (data.checkout_url) {
+        redirectToStripeCheckout(data.checkout_url);
       } else {
         const errMsg = data.detail || "Something went wrong. Please try again.";
         showToast(errMsg);
@@ -149,6 +204,64 @@ function Order({ cart, token, showToast, username }) {
     }
   }
 
+  // ── handleValidateRewardCode ────────────────────────────────────────────────
+  // Live preview of the discount breakdown before checkout — doesn't spend the
+  // code or create an order. Uses the same math as the final checkout call
+  // (calculate_order_totals on the backend), so it can't drift from what's
+  // actually charged.
+  async function handleValidateRewardCode() {
+    const code = rewardCode.trim();
+    if (!code) return;
+    setValidatingReward(true);
+    setRewardValidation(null);
+    try {
+      const response = await fetch(`${API}/rewards/validate-code?token=${token}`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reward_code:    code,
+          subtotal_cents: Math.round(totalPrice * 100),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setRewardValidation({ error: data.detail || "Could not validate that code." });
+      } else {
+        setRewardValidation(data);
+      }
+    } catch {
+      setRewardValidation({ error: "Could not connect to the server. Please try again." });
+    } finally {
+      setValidatingReward(false);
+    }
+  }
+
+
+  // ── Pay-at-pickup confirmation screen ───────────────────────────────────────
+  if (pickupConfirmation) {
+    return (
+      <main className="order-wrapper page-transition">
+        <OrderConfirmation
+          orderData={{
+            name, email,
+            delivery: "pickup",
+            pickup_time: pickupConfirmation.pickupTimeLabel,
+            totalPrice:   pickupConfirmation.subtotal,
+            totalSavings: pickupConfirmation.totalSavings,
+            totalCookies: pickupConfirmation.totalCookies,
+          }}
+          cart={pickupConfirmation.items}
+          message={pickupConfirmation.message}
+          orderNumber={pickupConfirmation.orderNumber}
+          username={username}
+          totalDue={pickupConfirmation.totalDue}
+          discountApplied={pickupConfirmation.discountApplied}
+          rewardCode={pickupConfirmation.rewardCode}
+          onNewOrder={() => { setPickupConfirmation(null); navigate("/bundles"); }}
+        />
+      </main>
+    );
+  }
 
   return (
     <main>
@@ -268,21 +381,38 @@ function Order({ cart, token, showToast, username }) {
             </>
           )}
 
-          {/* Pickup time */}
+          {/* ── Pickup date/time preference (required) ──────────────────────── */}
           <div className="field-wrapper full-width">
-            <label htmlFor="pickupTime">Pickup Time</label>
-            <select id="pickupTime" value={pickupTime} onChange={e => setPickupTime(e.target.value)}>
-              {PICKUP_SLOTS.map(slot => <option key={slot} value={slot}>{slot}</option>)}
-            </select>
-            <p style={{ color: "var(--gold)", marginTop: "8px", textAlign: "left", fontSize: "0.9rem" }}>
-              ✅ Ready for pickup during your chosen window!
+            <label htmlFor="pickupDate">Preferred Pickup Date</label>
+            <input id="pickupDate" type="date" value={pickupDate}
+              min={minPickupDate} max={maxPickupDate}
+              onChange={e => setPickupDate(e.target.value)} required />
+            <p style={{ color: "var(--muted)", marginTop: "6px", textAlign: "left", fontSize: "0.82rem" }}>
+              This is a preference, not a guaranteed time — we'll confirm your official pickup slot after you order.
             </p>
+          </div>
+
+          <div className="field-wrapper full-width">
+            <label>Preferred Time Window</label>
+            <div className="pickup-window-options">
+              {PICKUP_TIME_WINDOWS.map(w => (
+                <label key={w.value}
+                  className={`pickup-window-card ${pickupTimeWindow === w.value ? "pickup-window-card-selected" : ""}`}>
+                  <input type="radio" name="pickupTimeWindow" value={w.value}
+                    checked={pickupTimeWindow === w.value}
+                    onChange={() => setPickupTimeWindow(w.value)}
+                    style={{ accentColor: "var(--gold)" }} />
+                  <span className="pickup-window-label">{w.label}</span>
+                  <span className="pickup-window-sub">{w.sub}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           {/* ── Pickup notice ──────────────────────────────────────────────── */}
           <div className="field-wrapper full-width">
             <p className="stripe-notice">
-              After placing your order you will be contacted within 24 hours to arrange your pickup in the Starkville, MS area.
+              After placing your order you will be contacted within 24 hours to confirm your official pickup time in the Starkville, MS area.
             </p>
           </div>
 
@@ -298,34 +428,72 @@ function Order({ cart, token, showToast, username }) {
           <div className="field-wrapper full-width referral-input-section">
             <label htmlFor="rewardCode">Have a reward code? (optional)</label>
             <p>Claimed a reward on your <Link to="/rewards">Rewards</Link> page? Enter its code here to apply it.</p>
-            <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
-              value={rewardCode} onChange={e => setRewardCode(e.target.value)} />
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
+                style={{ flex: "1 1 200px" }}
+                value={rewardCode}
+                onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
+              <button type="button" className="refresh-btn"
+                disabled={!rewardCode.trim() || validatingReward}
+                onClick={handleValidateRewardCode}>
+                {validatingReward ? "Checking..." : "Check Code"}
+              </button>
+            </div>
+
+            {rewardValidation?.error && (
+              <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
+                {rewardValidation.error}
+              </p>
+            )}
+            {rewardValidation?.valid && (
+              <div className="reward-discount-breakdown">
+                {rewardValidation.label && (
+                  <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "6px" }}>
+                    ✅ {rewardValidation.label} applied
+                  </p>
+                )}
+                <div className="reward-discount-row"><span>Subtotal</span><span>${rewardValidation.subtotal.toFixed(2)}</span></div>
+                <div className="reward-discount-row" style={{ color: "#4caf70" }}>
+                  <span>Discount</span><span>-${rewardValidation.discount_applied.toFixed(2)}</span>
+                </div>
+                <div className="reward-discount-row"><span>Tax</span><span>${rewardValidation.tax.toFixed(2)}</span></div>
+                <div className="reward-discount-row reward-discount-total">
+                  <span>Total due at pickup</span><span>${rewardValidation.total_due.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* ── Payment notice ───────────────────────────────────────────── */}
+          <div className="field-wrapper full-width">
+            <p className="stripe-notice">
+              🤝 Pay at pickup — cash or card (tap, chip, or swipe) accepted when you pick up your order.
+            </p>
           </div>
 
         </div>
 
-        {/* ── Stripe notice ── */}
-        <div className="stripe-notice">
-          <i className="ti ti-lock" style={{ color: "var(--gold)", marginRight: "6px" }} />
-          Payments are secured by Stripe. We accept cards, Apple Pay, Google Pay and Cash App.
-        </div>
-
-        {/* ── Pay Now button ── */}
+        {/* ── Submit button ── */}
         {cart.length === 0 ? (
           <p style={{ color: "var(--muted)", textAlign: "center" }}>
             Add some bundles to your cart before placing an order.
           </p>
         ) : (
-          <button
-            type="submit"
-            disabled={!allergenConfirmed || loading}
-            style={{
-              opacity:  allergenConfirmed && !loading ? 1 : 0.45,
-              cursor:   allergenConfirmed && !loading ? "pointer" : "not-allowed",
-            }}
-          >
-            {loading ? "Redirecting to payment..." : `Pay Now $${totalPrice.toFixed(2)}`}
-          </button>
+          (() => {
+            const canSubmit = allergenConfirmed && pickupDate && pickupTimeWindow && !loading;
+            return (
+              <button
+                type="submit"
+                disabled={!canSubmit}
+                style={{
+                  opacity:  canSubmit ? 1 : 0.45,
+                  cursor:   canSubmit ? "pointer" : "not-allowed",
+                }}
+              >
+                {loading ? "Placing order..." : "Place Order"}
+              </button>
+            );
+          })()
         )}
       </form>
     </main>

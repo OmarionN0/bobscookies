@@ -145,16 +145,32 @@ class OrderModel(Base):
     # for this order (only relevant when it's the customer's most recent order).
     reorder_reminder_sent  = Column(Boolean, default=False)
 
-    # ── Pay-at-pickup lifecycle ─────────────────────────────────────────────────
+    # ── Pickup lifecycle ─────────────────────────────────────────────────────────
     # Separate from `status` (bakery workflow: Pending/Baking/Ready/...) and
-    # `payment_status` (Stripe-era: unpaid/pending/paid). Under the pay-at-pickup
-    # model there's no Stripe webhook to confirm payment, so pickup_status tracks
-    # that lifecycle instead: "pending" -> "confirmed" -> "picked_up", advanced by
-    # an admin action once the customer has paid in person (Square) and left with
-    # their order. points_awarded prevents double-crediting rewards points if the
-    # admin action fires more than once for the same order.
+    # `payment_status` (Stripe-era: unpaid/pending/paid). pickup_status tracks
+    # pickup logistics for EVERY order regardless of payment method:
+    # "pending" -> "confirmed" (admin has set an official pickup datetime) ->
+    # "picked_up" (customer collected their order — also when pay-at-pickup
+    # payment is actually collected). points_awarded prevents double-crediting
+    # rewards points if the picked_up transition fires more than once, or on
+    # top of points already awarded via the Stripe webhook.
     pickup_status  = Column(String, default="pending")
     points_awarded = Column(Boolean, default=False)
+
+    # payment_method: "online" (Stripe) or "pay_at_pickup" (Square, in person).
+    # Customer-selected at checkout — see create_checkout_session in main.py.
+    payment_method = Column(String, default="online")
+
+    # ── Pickup date/time preference ─────────────────────────────────────────────
+    # pickup_date/pickup_time_window are the CUSTOMER's preference, collected at
+    # checkout — a preference, not a guarantee. official_pickup_datetime is the
+    # real scheduled time the admin sets when moving pickup_status to
+    # "confirmed", which triggers the pickup-confirmed email; pickup_reminder_sent
+    # guards the ~24hr-before reminder job so it only fires once.
+    pickup_date              = Column(String, nullable=True)   # "YYYY-MM-DD"
+    pickup_time_window       = Column(String, nullable=True)   # "morning" | "afternoon" | "evening"
+    official_pickup_datetime = Column(String, nullable=True)   # ISO datetime, admin-set
+    pickup_reminder_sent     = Column(Boolean, default=False)
 
     # discount_applied/total_due are the reward-code discount and final total
     # computed at order-creation time (see create_checkout_session in main.py).
@@ -391,6 +407,11 @@ def _migrate_sqlite_columns():
             "points_awarded":        "ALTER TABLE orders ADD COLUMN points_awarded BOOLEAN DEFAULT 0",
             "discount_applied":      "ALTER TABLE orders ADD COLUMN discount_applied FLOAT DEFAULT 0.0",
             "total_due":             "ALTER TABLE orders ADD COLUMN total_due FLOAT",
+            "payment_method":            "ALTER TABLE orders ADD COLUMN payment_method VARCHAR DEFAULT 'online'",
+            "pickup_date":               "ALTER TABLE orders ADD COLUMN pickup_date VARCHAR",
+            "pickup_time_window":        "ALTER TABLE orders ADD COLUMN pickup_time_window VARCHAR",
+            "official_pickup_datetime":  "ALTER TABLE orders ADD COLUMN official_pickup_datetime VARCHAR",
+            "pickup_reminder_sent":      "ALTER TABLE orders ADD COLUMN pickup_reminder_sent BOOLEAN DEFAULT 0",
         }
         for column, ddl in new_columns.items():
             if column not in existing:

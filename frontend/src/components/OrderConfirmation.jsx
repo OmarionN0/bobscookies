@@ -4,7 +4,13 @@
 
 import { useState } from "react";
 
-function OrderConfirmation({ orderData, cart, message, orderNumber, onNewOrder, username, referralMsg }) {
+function OrderConfirmation({
+  orderData, cart, message, orderNumber, onNewOrder, username, referralMsg,
+  // Pay-at-pickup discount/total breakdown — optional, only present when a
+  // reward code was applied (or always, for the pay-at-pickup flow, since
+  // total due there includes tax and can differ from the raw cart total).
+  totalDue, discountApplied, rewardCode,
+}) {
 
   // ── Totals ──────────────────────────────────────────────────────────────────
   // Pull from orderData if the page was loaded fresh, otherwise recalculate
@@ -105,6 +111,16 @@ function OrderConfirmation({ orderData, cart, message, orderNumber, onNewOrder, 
       {totalSavings > 0 && (
         <div className="confirm-eta" style={{ background: "rgba(52,168,83,0.1)", borderColor: "rgba(52,168,83,0.3)" }}>
           🎉 &nbsp;You saved <strong>${totalSavings.toFixed(2)}</strong> by ordering in bundles!
+        </div>
+      )}
+
+      {/* ── Total due at pickup (pay-at-pickup — includes tax + any reward discount) ── */}
+      {typeof totalDue === "number" && (
+        <div className="confirm-eta" style={{ background: "rgba(201,150,58,0.1)", borderColor: "rgba(201,150,58,0.35)" }}>
+          💵 &nbsp;<strong>Total due at pickup: ${totalDue.toFixed(2)}</strong>
+          {discountApplied > 0 && (
+            <> (includes ${discountApplied.toFixed(2)} reward discount{rewardCode ? ` — code ${rewardCode}` : ""})</>
+          )}
         </div>
       )}
 

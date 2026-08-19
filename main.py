@@ -49,30 +49,17 @@ if not SECRET_KEY:
                        "Add it to your .env file before starting the server.")
 
 # ── Stripe configuration ───────────────────────────────────────────────────────
-# stripe.api_key authenticates every Stripe API call made by this backend.
-# STRIPE_WEBHOOK_SECRET is used to verify that webhook events actually came from
-# Stripe's servers and were not forged by a bad actor hitting /webhook directly.
+# Stripe ONLINE CHECKOUT is retired — pay-at-pickup (Square, in person) is the
+# only order path now. stripe.api_key / STRIPE_WEBHOOK_SECRET and the Stripe
+# package itself (see requirements.txt) are kept for a possible future Stripe
+# Terminal (in-person card reader) integration, NOT for hosted checkout.
+# create_checkout_session() and /webhook below are both disabled — the code
+# stays intact underneath (unreachable), it isn't deleted.
 stripe.api_key           = os.getenv("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET    = os.getenv("STRIPE_WEBHOOK_SECRET", "")
 
-# ── Pay-at-pickup mode ─────────────────────────────────────────────────────────
-# Feature flag for the planned switch away from online Stripe checkout to
-# in-person payment (Square) at pickup. OFF by default so the existing Stripe
-# flow keeps working unchanged. When flipped on, create_checkout_session()
-# skips Stripe entirely (reserves the order instead) and the Stripe webhook
-# becomes a no-op — both code paths stay fully intact underneath, just
-# unreachable, so this can be flipped back off if needed.
-#
-# NOTE: the frontend still expects create_checkout_session() to return a
-# Stripe {"checkout_url": ...} response. Don't enable this in production until
-# the frontend's order flow is updated to handle the pay-at-pickup response
-# shape instead (see the "reserved" branch below).
-PAY_AT_PICKUP_MODE       = os.getenv("PAY_AT_PICKUP_MODE", "false").lower() == "true"
-
 # Flat Mississippi sales tax rate, applied to the post-discount order total
-# in create_checkout_session() instead of Stripe's automatic_tax (which only
-# ever ran for the online-payment path and never applied to pay-at-pickup
-# orders in the first place). 0.07 is MS's general statewide rate as of this
+# in create_checkout_session(). 0.07 is MS's general statewide rate as of this
 # writing — VERIFY with MS Dept of Revenue / an accountant before launch,
 # this is not tax advice.
 MS_SALES_TAX_RATE       = float(os.getenv("MS_SALES_TAX_RATE", "0.07"))
@@ -356,8 +343,13 @@ class PasswordResetConfirm(BaseModel):
 class RewardRedeemRequest(BaseModel):
     tier_points: int
 
+class RewardCodeValidateRequest(BaseModel):
+    reward_code:    str
+    subtotal_cents: int
+
 class PickupStatusUpdate(BaseModel):
     status: str
+    official_pickup_datetime: Optional[str] = None  # ISO datetime, required when status == "confirmed"
 
 
 class DailyLimitUpdate(BaseModel):
@@ -366,10 +358,18 @@ class DailyLimitUpdate(BaseModel):
 
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 
-# Pay-at-pickup lifecycle — separate from VALID_STATUSES above, which governs
-# the bakery workflow (Pending/Baking/Ready/...). This one tracks whether the
-# order has been paid for and collected in person.
+# Pickup lifecycle — separate from VALID_STATUSES above, which governs the
+# bakery workflow (Pending/Baking/Ready/...). This one tracks pickup logistics
+# (official pickup time set + collected) for every order.
 VALID_PICKUP_STATUSES = ["pending", "confirmed", "picked_up"]
+
+# Customer's preferred pickup time window (see create_checkout_session) —
+# a preference, not a guarantee; the admin sets the real official time later.
+PICKUP_TIME_WINDOWS = {
+    "morning":   "Morning (9am - 12pm)",
+    "afternoon": "Afternoon (12pm - 4pm)",
+    "evening":   "Evening (4pm - 7pm)",
+}
 
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
@@ -647,6 +647,46 @@ def send_branded_email(to_email: str, subject: str, heading: str, body_html: str
         # complete (and their DB/notification side effects still need to save)
         # even if SendGrid itself is down or misconfigured.
         print(f"send_branded_email failed (to={to_email}, subject={subject!r}): {e!r}")
+
+
+def calculate_order_totals(db: Session, user: UserModel, reward_code: str, subtotal_cents: int):
+    """
+    Shared by /rewards/validate-code (live preview) and create_checkout_session
+    (final order creation) so the discount/tax math can never drift between
+    what the customer previews and what actually gets charged.
+
+    Returns (redemption_or_None, discount_cents, tax_cents, total_due_cents).
+    Raises HTTPException(400) if reward_code is set but invalid/expired.
+    """
+    redemption = None
+    discount_cents = 0
+    if reward_code:
+        redemption = db.query(RewardRedemptionModel).filter(
+            RewardRedemptionModel.code == reward_code,
+            RewardRedemptionModel.username == user.username,
+            RewardRedemptionModel.used == False,
+        ).first()
+        if not redemption:
+            raise HTTPException(status_code=400, detail="Invalid or already-used reward code")
+        if redemption.expires_at and datetime.fromisoformat(redemption.expires_at) < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="This reward code has expired")
+
+        tier = REWARD_TIERS.get(redemption.tier_points, {})
+        if tier.get("type") == "percent_off_capped":
+            discount_cents = min(int(subtotal_cents * tier["percent"]), int(tier["cap"] * 100))
+        else:
+            discount_cents = int(tier.get("value", 0) * 100)
+        discount_cents = min(discount_cents, subtotal_cents)  # never discount below $0
+
+    # Sales tax — computed here (not via Stripe) so pay-at-pickup orders still
+    # get a correct total. Applied to the post-discount amount.
+    # MS_SALES_TAX_RATE is a flat estimate; confirm the exact rate/rules with
+    # MS Dept of Revenue before relying on this for real filings.
+    taxable_cents   = subtotal_cents - discount_cents
+    tax_cents       = round(taxable_cents * MS_SALES_TAX_RATE)
+    total_due_cents = taxable_cents + tax_cents
+
+    return redemption, discount_cents, tax_cents, total_due_cents
 
 
 def order_items_summary(db: Session, order_id: int, fallback: str) -> str:
@@ -1097,6 +1137,28 @@ def get_reward_tiers():
     return [{"points": pts, **info} for pts, info in sorted(REWARD_TIERS.items())]
 
 
+@app.post("/rewards/validate-code")
+def validate_reward_code(body: RewardCodeValidateRequest, token: str, db: Session = Depends(get_db)):
+    """Live preview for the order form — shows the discount breakdown before
+    checkout, without spending the code or creating an order. Uses the exact
+    same math as create_checkout_session (calculate_order_totals), so the
+    preview can never drift from what's actually charged at pickup."""
+    user = verify_token(token, db)
+    reward_code = body.reward_code.strip().upper()
+    redemption, discount_cents, tax_cents, total_due_cents = calculate_order_totals(
+        db, user, reward_code, body.subtotal_cents
+    )
+    return {
+        "valid":            True,
+        "reward_code":      redemption.code if redemption else None,
+        "label":            redemption.reward_label if redemption else None,
+        "subtotal":         body.subtotal_cents / 100,
+        "discount_applied": discount_cents / 100,
+        "tax":              tax_cents / 100,
+        "total_due":        total_due_cents / 100,
+    }
+
+
 @app.post("/rewards/redeem")
 def redeem_reward(body: RewardRedeemRequest, token: str, db: Session = Depends(get_db)):
     """Spends points on a reward tier and issues a single-use code to apply at checkout."""
@@ -1272,6 +1334,16 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
     if not admin:
         return {"error": "Access denied"}
     orders = db.query(OrderModel).all()
+
+    # Batch-fetch reward codes linked to these orders (avoids one query per
+    # order) — shown alongside discount_applied/total_due so the admin knows
+    # exactly what to charge on Square without doing mental math.
+    order_ids = [o.id for o in orders]
+    redemptions_by_order = {
+        r.order_id: r.code
+        for r in db.query(RewardRedemptionModel).filter(RewardRedemptionModel.order_id.in_(order_ids)).all()
+    } if order_ids else {}
+
     result = []
     for o in orders:
         items = db.query(OrderItemModel).filter(OrderItemModel.order_id == o.id).all()
@@ -1288,6 +1360,14 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
             "delivery":     getattr(o, "delivery", "pickup"),
             "pickup_time":  getattr(o, "pickup_time", ""),
             "created_at":   o.created_at,
+            "payment_method":            getattr(o, "payment_method", "online"),
+            "pickup_status":             getattr(o, "pickup_status", "pending"),
+            "pickup_date":               getattr(o, "pickup_date", None),
+            "pickup_time_window":        getattr(o, "pickup_time_window", None),
+            "official_pickup_datetime":  getattr(o, "official_pickup_datetime", None),
+            "total_due":                 getattr(o, "total_due", None),
+            "discount_applied":          getattr(o, "discount_applied", 0.0),
+            "reward_code":               redemptions_by_order.get(o.id),
             "items": [
                 {"bundle_name": i.bundle_name, "flavor": i.cookie_name,
                  "quantity": i.quantity, "price": i.price}
@@ -1375,9 +1455,14 @@ def mark_order_complete(order_id: int, token: str, db: Session = Depends(get_db)
 @app.patch("/admin/orders/{order_id}/status")
 def update_pickup_status(order_id: int, update: PickupStatusUpdate, token: str, request: Request, db: Session = Depends(get_db)):
     """
-    Pay-at-pickup lifecycle: pending -> confirmed -> picked_up. Separate from
+    Pickup lifecycle: pending -> confirmed -> picked_up. Separate from
     PUT /admin/orders/{id}/status, which manages the bakery workflow field
-    (Pending/Baking/Ready/...) — this one tracks payment collection.
+    (Pending/Baking/Ready/...) — this one tracks pickup logistics.
+
+    On transition to "confirmed": requires official_pickup_datetime (the real
+    scheduled time, as opposed to the customer's pickup_date/pickup_time_window
+    preference), and emails the customer a pickup-confirmed notice. The ~24hr
+    reminder is sent later by job_pickup_reminder (APScheduler).
 
     On transition to "picked_up": marks payment collected, folds the reserved
     total_due into total_amount so revenue reports include this order, awards
@@ -1394,11 +1479,30 @@ def update_pickup_status(order_id: int, update: PickupStatusUpdate, token: str, 
     if not order:
         return {"error": "Order not found"}
 
+    if update.status == "confirmed":
+        if not update.official_pickup_datetime:
+            return {"error": "official_pickup_datetime is required to confirm an order"}
+        try:
+            official_dt = datetime.fromisoformat(update.official_pickup_datetime)
+        except ValueError:
+            return {"error": "Invalid official_pickup_datetime"}
+
     old_pickup_status   = order.pickup_status
     order.pickup_status = update.status
     order_label = order.order_number or f"#{order.id}"
     log_action(db, admin.username, "order_pickup_status_update", order_label,
                old_value=old_pickup_status, new_value=update.status, request=request)
+
+    if update.status == "confirmed":
+        order.official_pickup_datetime = update.official_pickup_datetime
+        order.pickup_reminder_sent     = False  # reset in case this is a reschedule
+        date_label = official_dt.strftime("%B %-d, %Y")
+        time_label = official_dt.strftime("%-I:%M %p")
+        send_branded_email(
+            order.email, "Your Bob's Cookies pickup is confirmed!", "Pickup confirmed!",
+            f"<p>Hey {order.name}, your order is confirmed for pickup on {date_label} at "
+            f"{time_label} in Starkville, MS. We can't wait for you to try your cookies!</p>",
+        )
 
     if update.status == "picked_up":
         order.payment_status = "paid"
@@ -2305,9 +2409,17 @@ async def create_checkout_session(
     is_gift              = data.get("is_gift", False)
     gift_message         = data.get("gift_message", "")
     gift_recipient       = data.get("gift_recipient", "")
-    pickup_time          = data.get("pickup_time", "")
     referral_code        = data.get("referral_code", "")
     reward_code          = data.get("reward_code", "").strip().upper()
+    # Stripe online checkout is retired — pay-at-pickup is the only order path
+    # now, regardless of what the client sends. Kept as a variable (rather
+    # than inlined) so the Stripe branch further down still reads naturally
+    # as intact-but-unreachable code, not deleted.
+    payment_method       = "pay_at_pickup"
+    # Customer's pickup PREFERENCE, not a guarantee — the admin sets the real
+    # official_pickup_datetime later (see PATCH /admin/orders/{id}/status).
+    pickup_date          = data.get("pickup_date", "")
+    pickup_time_window   = data.get("pickup_time_window", "")
     # Structured per-flavor breakdown (bundle_name, flavor, cookie_count, price).
     # Separate from `items` above (which is Stripe-formatted). Used so the bake
     # list and revenue reports can aggregate by flavor instead of parsing the
@@ -2318,6 +2430,23 @@ async def create_checkout_session(
         raise HTTPException(status_code=400, detail="Cart is empty")
     if not customer_name or not customer_email:
         raise HTTPException(status_code=400, detail="Name and email are required")
+
+    # ── Pickup date/time preference (required) ────────────────────────────────
+    if not pickup_date or not pickup_time_window:
+        raise HTTPException(status_code=400, detail="Please select a preferred pickup date and time window")
+    if pickup_time_window not in PICKUP_TIME_WINDOWS:
+        raise HTTPException(status_code=400, detail="Invalid pickup time window")
+    try:
+        parsed_pickup_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid pickup date")
+    today_local = datetime.now(BAKERY_TIMEZONE).date()
+    if not (today_local + timedelta(days=1) <= parsed_pickup_date <= today_local + timedelta(days=7)):
+        raise HTTPException(status_code=400, detail="Pickup date must be between 1 and 7 days from today")
+    # Legacy human-readable label — keeps every existing display/email that
+    # reads order.pickup_time (admin panel, confirmation emails) meaningful
+    # without needing to touch each of them individually.
+    pickup_time = f"{parsed_pickup_date.strftime('%b %-d')} — {PICKUP_TIME_WINDOWS[pickup_time_window]}"
 
     # ── Build Stripe line items ───────────────────────────────────────────────
     # Each line item uses "price_data" so we don't need pre-created Stripe Products.
@@ -2344,41 +2473,16 @@ async def create_checkout_session(
     if not line_items:
         raise HTTPException(status_code=400, detail="No valid items in cart")
 
-    # ── Apply a reward redemption code, if one was entered ────────────────────
+    # ── Reward code discount + tax + total due ─────────────────────────────────
     # The code was issued by POST /rewards/redeem when the customer spent
     # points on a tier. It's only marked "used" once payment is actually
-    # confirmed (Stripe webhook, or the pay-at-pickup admin action) —
-    # abandoning checkout leaves the code valid to retry.
+    # collected (the pay-at-pickup admin action) — abandoning checkout leaves
+    # the code valid to retry. Same calculation as the live preview in
+    # /rewards/validate-code, via calculate_order_totals, so the two can't drift.
     subtotal_cents = sum(li["price_data"]["unit_amount"] * li["quantity"] for li in line_items)
-    redemption = None
-    discount_cents = 0
-    if reward_code:
-        redemption = db.query(RewardRedemptionModel).filter(
-            RewardRedemptionModel.code == reward_code,
-            RewardRedemptionModel.username == user.username,
-            RewardRedemptionModel.used == False,
-        ).first()
-        if not redemption:
-            raise HTTPException(status_code=400, detail="Invalid or already-used reward code")
-        if redemption.expires_at and datetime.fromisoformat(redemption.expires_at) < datetime.now(timezone.utc):
-            raise HTTPException(status_code=400, detail="This reward code has expired")
-
-        tier = REWARD_TIERS.get(redemption.tier_points, {})
-        if tier.get("type") == "percent_off_capped":
-            discount_cents = min(int(subtotal_cents * tier["percent"]), int(tier["cap"] * 100))
-        else:
-            discount_cents = int(tier.get("value", 0) * 100)
-        discount_cents = min(discount_cents, subtotal_cents)  # never discount below $0
-
-    # ── Sales tax + total due ──────────────────────────────────────────────────
-    # Computed here (not via Stripe's automatic_tax) so pay-at-pickup orders —
-    # which never touch Stripe — still get a correct total. Applied to the
-    # post-discount amount. MS_SALES_TAX_RATE is a flat estimate; confirm the
-    # exact rate/rules with MS Dept of Revenue before relying on this for
-    # real filings.
-    taxable_cents  = subtotal_cents - discount_cents
-    tax_cents      = round(taxable_cents * MS_SALES_TAX_RATE)
-    total_due_cents = taxable_cents + tax_cents
+    redemption, discount_cents, tax_cents, total_due_cents = calculate_order_totals(
+        db, user, reward_code, subtotal_cents
+    )
 
     # ── Create the pending order in our database FIRST ────────────────────────
     # We save it now (before redirecting) so:
@@ -2399,6 +2503,9 @@ async def create_checkout_session(
         delivery_method=delivery_method,
         delivery_address=delivery_address,
         pickup_time=pickup_time,
+        payment_method=payment_method,
+        pickup_date=pickup_date,
+        pickup_time_window=pickup_time_window,
         order_number=generate_order_number(db),
         created_at=datetime.now(timezone.utc).isoformat(),
         is_gift=is_gift,
@@ -2434,10 +2541,12 @@ async def create_checkout_session(
         ))
     db.commit()
 
-    # ── Pay-at-pickup mode: skip Stripe, reserve the order instead ────────────
-    # No online payment is collected — the customer pays in person at pickup,
-    # so there's nothing for Stripe (or its webhook) to do here.
-    if PAY_AT_PICKUP_MODE:
+    # ── Pay-at-pickup: skip Stripe, reserve the order instead ─────────────────
+    # Always taken — payment_method is forced above since Stripe online
+    # checkout is retired. No online payment is collected; the customer pays
+    # in person at pickup, so there's nothing for Stripe (or its webhook) to
+    # do here.
+    if payment_method == "pay_at_pickup":
         pending_order.status = "Pending"
         pending_order.pickup_status = "pending"
         # Link the code to this order now so PATCH .../status can find and
@@ -2447,6 +2556,36 @@ async def create_checkout_session(
         if redemption:
             redemption.order_id = pending_order.id
         db.commit()
+
+        # ── Initial reservation email ──────────────────────────────────────
+        order_item_rows = db.query(OrderItemModel).filter(
+            OrderItemModel.order_id == pending_order.id
+        ).all()
+        if order_item_rows:
+            items_html = "".join(
+                f"<li>{i.quantity}x {i.bundle_name}"
+                f"{f' ({i.cookie_name})' if i.cookie_name and i.cookie_name != 'Mixed flavors' else ''}"
+                f" — ${i.price:.2f}</li>"
+                for i in order_item_rows
+            )
+        else:
+            items_html = f"<li>{order_description}</li>"
+        discount_line = (
+            f"Discount: -${discount_cents / 100:.2f}<br>" if discount_cents > 0 else ""
+        )
+        send_branded_email(
+            pending_order.email, "Order Received - Bob's Cookies", "Order received!",
+            f"<p>Hey {pending_order.name}, we received your order and will reach out "
+            f"within 24 hours to confirm your pickup time in Starkville, MS.</p>"
+            f"<p><strong>Order Summary:</strong></p>"
+            f"<ul>{items_html}</ul>"
+            f"<p>Subtotal: ${subtotal_cents / 100:.2f}<br>"
+            f"{discount_line}"
+            f"Tax: ${tax_cents / 100:.2f}<br>"
+            f"<strong>Total Due at Pickup: ${total_due_cents / 100:.2f}</strong></p>"
+            f"<p>Payment is collected in person at pickup — card, chip, or swipe accepted.</p>",
+        )
+
         return {
             "pay_at_pickup":    True,
             "order_id":         pending_order.id,
@@ -2455,7 +2594,8 @@ async def create_checkout_session(
             "discount_applied": discount_cents / 100,
             "tax":              tax_cents / 100,
             "total_due":        total_due_cents / 100,
-            "message":          "Order reserved! Pay in person (card, chip, or swipe) when you pick it up.",
+            "reward_code":      redemption.code if redemption else None,
+            "message":          "Your order has been placed! We will reach out within 24 hours to arrange your pickup.",
         }
 
     # ── Create the Stripe Checkout Session ────────────────────────────────────
@@ -2482,8 +2622,6 @@ async def create_checkout_session(
             discounts=discounts_param,
             mode="payment",
             customer_email=customer_email,
-            automatic_tax={"enabled": True},
-            billing_address_collection="required",
             # success_url: where Stripe redirects after payment.
             # {CHECKOUT_SESSION_ID} is a Stripe template placeholder — it is NOT a
             # Python variable.  The doubled braces escape the f-string so Stripe
@@ -2579,11 +2717,11 @@ async def stripe_webhook(
         stripe listen --forward-to localhost:8000/webhook
         Copy the whsec_... secret into .env as STRIPE_WEBHOOK_SECRET.
     """
-    if PAY_AT_PICKUP_MODE:
-        # Payment is collected in person (Square), not through Stripe, so
-        # there's nothing here to confirm. Everything below stays intact and
-        # unreachable in case Stripe checkout is turned back on later.
-        return {"status": "bypassed", "reason": "pay_at_pickup_mode"}
+    # Stripe online checkout is retired — payment is collected in person
+    # (Square) at pickup, so there's nothing here to confirm. Everything
+    # below stays intact and unreachable, not deleted, in case Stripe
+    # checkout is ever needed again.
+    return {"status": "disabled", "reason": "stripe_checkout_retired"}
 
     payload    = await request.body()
     sig_header = request.headers.get("stripe-signature")
@@ -3106,6 +3244,48 @@ def job_reward_expiry_reminder():
         db.close()
 
 
+def job_pickup_reminder():
+    """Runs hourly (needs finer granularity than a daily date match, since
+    official_pickup_datetime is a specific time, not just a day). Emails
+    customers whose confirmed order's official pickup time is within the next
+    24 hours. Each order is only reminded once (pickup_reminder_sent)."""
+    db = SessionLocal()
+    try:
+        now = datetime.now(timezone.utc)
+
+        candidates = db.query(OrderModel).filter(
+            OrderModel.pickup_status == "confirmed",
+            OrderModel.pickup_reminder_sent == False,
+            OrderModel.official_pickup_datetime.isnot(None),
+        ).all()
+
+        sent_count = 0
+        for order in candidates:
+            official_dt = datetime.fromisoformat(order.official_pickup_datetime)
+            if official_dt.tzinfo is None:
+                official_dt = official_dt.replace(tzinfo=timezone.utc)
+
+            hours_until = (official_dt - now).total_seconds() / 3600
+            if 0 < hours_until <= 24:
+                local_dt   = official_dt.astimezone(BAKERY_TIMEZONE)
+                time_label = local_dt.strftime("%-I:%M %p")
+                send_branded_email(
+                    order.email, "Your Bob's Cookies pickup is tomorrow!", "See you soon!",
+                    f"<p>Hey {order.name}, just a reminder that your cookie order is ready for "
+                    f"pickup tomorrow at {time_label}. See you soon!</p>",
+                )
+                order.pickup_reminder_sent = True
+                sent_count += 1
+
+        if sent_count:
+            db.commit()
+            create_admin_notification(
+                db, "pickup_reminder", f"Sent {sent_count} pickup reminder email(s) to customers.",
+            )
+    finally:
+        db.close()
+
+
 # ── APScheduler wiring ──────────────────────────────────────────────────────────
 scheduler = BackgroundScheduler(timezone=BAKERY_TIMEZONE)
 
@@ -3128,6 +3308,8 @@ def start_scheduler():
                        id="reorder_reminder", replace_existing=True)
     scheduler.add_job(job_reward_expiry_reminder, CronTrigger(hour=9, minute=30),
                        id="reward_expiry_reminder", replace_existing=True)
+    scheduler.add_job(job_pickup_reminder, CronTrigger(minute=15),
+                       id="pickup_reminder", replace_existing=True)
     scheduler.start()
 
 
