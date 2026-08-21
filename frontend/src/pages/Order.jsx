@@ -9,10 +9,11 @@
 //      message in place of the form instead of redirecting anywhere.
 //   3. The customer pays in person (card, chip, or swipe) when they pick up.
 //
-// A pickup date + time window preference is required (see
-// PICKUP_TIME_WINDOWS) — a preference, not a guarantee; the admin sets the
-// real official pickup time later and that's what triggers the confirmation
-// and 24hr-reminder emails.
+// Pickup date is admin-controlled now, not customer-chosen — we fetch the
+// single active next_pickup_date + available_time_slots from
+// GET /pickup-settings and the customer just picks a slot. If nothing's
+// configured, ordering is shown as paused rather than letting the form
+// submit into a 400.
 
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -20,21 +21,6 @@ import AllergenWarning from "../components/AllergenWarning";
 import OrderConfirmation from "../components/OrderConfirmation";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-const PICKUP_TIME_WINDOWS = [
-  { value: "morning",   label: "Morning",   sub: "9am - 12pm" },
-  { value: "afternoon", label: "Afternoon", sub: "12pm - 4pm" },
-  { value: "evening",   label: "Evening",   sub: "4pm - 7pm" },
-];
-
-// Local-calendar-day formatting (not toISOString, which is UTC and can land
-// on the wrong day depending on the customer's timezone/time of day).
-function toLocalDateInput(d) {
-  const yyyy = d.getFullYear();
-  const mm   = String(d.getMonth() + 1).padStart(2, "0");
-  const dd   = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
 
 // Legacy Stripe redirect — kept intact but unreachable now that the backend
 // always reserves the order instead (Stripe checkout is retired). Not
@@ -60,12 +46,22 @@ function Order({ cart, token, showToast, username, clearCart }) {
   const [rewardValidation, setRewardValidation] = useState(null); // { valid, label, subtotal, discount_applied, tax, total_due } | { error }
   const [validatingReward, setValidatingReward] = useState(false);
 
-  // ── Pickup date/time preference (required) ─────────────────────────────────
-  const [pickupDate, setPickupDate]             = useState("");
-  const [pickupTimeWindow, setPickupTimeWindow] = useState("");
-  const todayLocal = new Date();
-  const minPickupDate = toLocalDateInput(new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate() + 1));
-  const maxPickupDate = toLocalDateInput(new Date(todayLocal.getFullYear(), todayLocal.getMonth(), todayLocal.getDate() + 7));
+  // ── Pickup settings (admin-controlled date + slots) ─────────────────────────
+  const [pickupSettings, setPickupSettings] = useState(null); // { next_pickup_date, available_time_slots } | null while loading
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [timeSlot, setTimeSlot] = useState("");
+
+  useEffect(() => {
+    fetch(`${API}/pickup-settings`)
+      .then(res => res.json())
+      .then(data => setPickupSettings(data))
+      .catch(() => setPickupSettings({ next_pickup_date: null, available_time_slots: [] }))
+      .finally(() => setSettingsLoading(false));
+  }, []);
+
+  const orderingPaused = !settingsLoading && (
+    !pickupSettings?.next_pickup_date || !pickupSettings?.available_time_slots?.length
+  );
 
   // ── Pay-at-pickup confirmation (shown instead of redirecting to Stripe) ────
   const [pickupConfirmation, setPickupConfirmation] = useState(null);
@@ -103,8 +99,12 @@ function Order({ cart, token, showToast, username, clearCart }) {
       showToast("Please confirm the allergen information");
       return;
     }
-    if (!pickupDate || !pickupTimeWindow) {
-      showToast("Please select a preferred pickup date and time window");
+    if (orderingPaused) {
+      showToast("Ordering is temporarily paused — no pickup date is available right now");
+      return;
+    }
+    if (!timeSlot) {
+      showToast("Please select a pickup time slot");
       return;
     }
 
@@ -157,8 +157,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
             delivery_method:  "pickup",
             delivery_address: "",
             payment_method:      "pay_at_pickup",
-            pickup_date:         pickupDate,
-            pickup_time_window:  pickupTimeWindow,
+            time_slot:           timeSlot,
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -187,7 +186,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
           items:            cart,
           totalSavings,
           totalCookies,
-          pickupTimeLabel:  `${pickupDate} — ${PICKUP_TIME_WINDOWS.find(w => w.value === pickupTimeWindow)?.label || pickupTimeWindow}`,
+          pickupTimeLabel:  `${data.pickup_date} — ${data.time_slot}`,
         });
         if (clearCart) clearCart();
         setLoading(false);
@@ -381,32 +380,28 @@ function Order({ cart, token, showToast, username, clearCart }) {
             </>
           )}
 
-          {/* ── Pickup date/time preference (required) ──────────────────────── */}
+          {/* ── Pickup date (admin-set, read-only) + time slot ──────────────── */}
           <div className="field-wrapper full-width">
-            <label htmlFor="pickupDate">Preferred Pickup Date</label>
-            <input id="pickupDate" type="date" value={pickupDate}
-              min={minPickupDate} max={maxPickupDate}
-              onChange={e => setPickupDate(e.target.value)} required />
-            <p style={{ color: "var(--muted)", marginTop: "6px", textAlign: "left", fontSize: "0.82rem" }}>
-              This is a preference, not a guaranteed time — we'll confirm your official pickup slot after you order.
-            </p>
-          </div>
-
-          <div className="field-wrapper full-width">
-            <label>Preferred Time Window</label>
-            <div className="pickup-window-options">
-              {PICKUP_TIME_WINDOWS.map(w => (
-                <label key={w.value}
-                  className={`pickup-window-card ${pickupTimeWindow === w.value ? "pickup-window-card-selected" : ""}`}>
-                  <input type="radio" name="pickupTimeWindow" value={w.value}
-                    checked={pickupTimeWindow === w.value}
-                    onChange={() => setPickupTimeWindow(w.value)}
-                    style={{ accentColor: "var(--gold)" }} />
-                  <span className="pickup-window-label">{w.label}</span>
-                  <span className="pickup-window-sub">{w.sub}</span>
-                </label>
-              ))}
-            </div>
+            {settingsLoading ? (
+              <p style={{ color: "var(--muted)" }}>Loading pickup availability...</p>
+            ) : orderingPaused ? (
+              <p className="pickup-paused-notice">
+                🚫 Ordering is temporarily paused — no pickup date is currently available. Please check back soon!
+              </p>
+            ) : (
+              <>
+                <p className="pickup-date-readonly">
+                  📅 Ordering for pickup: <strong>{pickupSettings.next_pickup_date}</strong>
+                </p>
+                <label htmlFor="timeSlot">Pickup Time Slot</label>
+                <select id="timeSlot" value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
+                  <option value="" disabled>Select a time slot</option>
+                  {pickupSettings.available_time_slots.map(slot => (
+                    <option key={slot} value={slot}>{slot}</option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
 
           {/* ── Pickup notice ──────────────────────────────────────────────── */}
@@ -480,7 +475,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
           </p>
         ) : (
           (() => {
-            const canSubmit = allergenConfirmed && pickupDate && pickupTimeWindow && !loading;
+            const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && !loading;
             return (
               <button
                 type="submit"

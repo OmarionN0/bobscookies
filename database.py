@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, JSON
 from sqlalchemy.orm import sessionmaker, declarative_base
 from datetime import datetime, timezone
 import os
@@ -312,6 +312,21 @@ class DailyLimitModel(Base):
     is_open         = Column(Boolean, default=True)
 
 
+# ── Pickup Settings ──────────────────────────────────────────────────────────
+# Single-row admin-editable settings, same "singleton row" idea as
+# DailyLimitModel but keyed by a fixed id (1) instead of by date, since this
+# holds the ONE currently-active pickup date/slot list, not a per-day record.
+# Replaces the old customer-chosen pickup_date + morning/afternoon/evening
+# enum: the admin now sets a single upcoming pickup date and a list of
+# concrete time slots; customers just pick a slot from that list.
+class PickupSettingsModel(Base):
+    __tablename__ = "pickup_settings"
+    id                    = Column(Integer, primary_key=True, index=True)
+    next_pickup_date      = Column(String, nullable=True)          # "YYYY-MM-DD"
+    available_time_slots  = Column(JSON, nullable=True, default=list)  # ["1:00-2:00 PM", ...]
+    updated_at            = Column(String, nullable=True)
+
+
 # ── Notifications ──────────────────────────────────────────────────────────────
 # Created automatically when an admin updates an order's status.
 
@@ -443,6 +458,18 @@ def generate_order_number(db):
         return f"BC{str(last_num + 1).zfill(4)}"
     except (ValueError, IndexError):
         return "BC0001"
+
+
+# ── Pickup settings helper ───────────────────────────────────────────────────
+def get_pickup_settings(db):
+    """Gets or creates the single PickupSettingsModel row (id=1)."""
+    record = db.query(PickupSettingsModel).filter(PickupSettingsModel.id == 1).first()
+    if not record:
+        record = PickupSettingsModel(id=1, next_pickup_date=None, available_time_slots=[])
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+    return record
 
 
 # ── Daily limit helper ─────────────────────────────────────────────────────────

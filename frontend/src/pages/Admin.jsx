@@ -6,13 +6,6 @@ import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-// Kept in sync with PICKUP_TIME_WINDOWS in main.py.
-const PICKUP_WINDOW_LABELS = {
-  morning:   "Morning, 9am-12pm",
-  afternoon: "Afternoon, 12pm-4pm",
-  evening:   "Evening, 4pm-7pm",
-};
-
 function Admin({ token, showToast }) {
 
   useEffect(() => { document.title = "Bob's Cookies | Admin Panel"; }, []);
@@ -59,6 +52,12 @@ function Admin({ token, showToast }) {
   const [dailyLimit, setDailyLimit]       = useState(null);
   const [limitInput, setLimitInput]       = useState("100");
 
+  // ── Pickup settings (admin-set next pickup date + time slots) ──────────────
+  const [pickupSettings, setPickupSettings]   = useState(null);
+  const [nextPickupDateInput, setNextPickupDateInput] = useState("");
+  const [timeSlotsInput, setTimeSlotsInput]   = useState([]);
+  const [newSlotInput, setNewSlotInput]       = useState("");
+
   // ── Cookie of the Week ──────────────────────────────────────────────────────
   const [featureTaglines, setFeatureTaglines] = useState({});  // { [cookieId]: tagline string }
 
@@ -94,7 +93,7 @@ function Admin({ token, showToast }) {
   // ── Load on mount ──────────────────────────────────────────────────────────
   useEffect(() => {
     fetchOrders(); fetchUsers(); fetchMenuCookies(); fetchFanFavorites();
-    fetchBundles(); fetchStats(); fetchDailyLimit(); fetchCatering();
+    fetchBundles(); fetchStats(); fetchDailyLimit(); fetchPickupSettings(); fetchCatering();
     fetchAuditLogs(); fetchRedemptions();
   }, []);
 
@@ -266,6 +265,45 @@ function Admin({ token, showToast }) {
       .then(r => r.json())
       .then(d => { setDailyLimit(d); setLimitInput(String(d.total || 100)); })
       .catch(() => setAdminMsg("Could not load the daily limit. Check your connection and try refreshing."));
+  }
+
+  // ── Pickup settings ─────────────────────────────────────────────────────────
+  function fetchPickupSettings() {
+    fetch(`${API}/pickup-settings`)
+      .then(r => r.json())
+      .then(d => {
+        setPickupSettings(d);
+        setNextPickupDateInput(d.next_pickup_date || "");
+        setTimeSlotsInput(d.available_time_slots || []);
+      })
+      .catch(() => setAdminMsg("Could not load pickup settings. Check your connection and try refreshing."));
+  }
+
+  function handleAddSlot() {
+    const slot = newSlotInput.trim();
+    if (!slot || timeSlotsInput.includes(slot)) return;
+    setTimeSlotsInput(prev => [...prev, slot]);
+    setNewSlotInput("");
+  }
+
+  function handleRemoveSlot(slot) {
+    setTimeSlotsInput(prev => prev.filter(s => s !== slot));
+  }
+
+  function handleSavePickupSettings() {
+    if (!nextPickupDateInput) { setAdminMsg("Set a pickup date first."); return; }
+    fetch(`${API}/admin/pickup-settings?token=${token}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        next_pickup_date:     nextPickupDateInput,
+        available_time_slots: timeSlotsInput,
+      }),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast("Pickup settings updated!");
+      setPickupSettings({ next_pickup_date: d.next_pickup_date, available_time_slots: d.available_time_slots });
+    })
+      .catch(() => setAdminMsg("Could not update pickup settings. Please try again."));
   }
 
   // ── User management ────────────────────────────────────────────────────────
@@ -825,6 +863,63 @@ function Admin({ token, showToast }) {
         ) : <p style={{ color: "var(--muted)" }}>Loading daily limit...</p>}
 
 
+        {/* ── Pickup Settings ────────────────────────────────────────────────── */}
+        {/* The ONE active pickup date + slot list customers see on the order
+            form (GET /pickup-settings). No pickup date set = ordering shows
+            as paused there, so make sure this stays current. */}
+        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>Pickup Settings</h2>
+        {pickupSettings && (
+          <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: "12px" }}>
+            Currently live: {pickupSettings.next_pickup_date
+              ? <><strong style={{ color: "var(--gold)" }}>{pickupSettings.next_pickup_date}</strong>
+                  {" — "}{(pickupSettings.available_time_slots || []).length} slot(s):
+                  {" "}{(pickupSettings.available_time_slots || []).join(", ") || "none"}</>
+              : <span style={{ color: "#e07060" }}>no pickup date set — ordering is paused</span>}
+          </p>
+        )}
+        <div className="daily-limit-panel">
+          <div className="daily-limit-controls">
+            <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
+              <label style={{ color: "var(--gold)", whiteSpace: "nowrap" }}>Next pickup date:</label>
+              <input type="date" value={nextPickupDateInput}
+                onChange={e => setNextPickupDateInput(e.target.value)}
+                className="admin-datetime-input" />
+            </div>
+
+            <label style={{ color: "var(--gold)", fontSize: "0.85rem", display: "block", marginBottom: "6px" }}>
+              Time slots:
+            </label>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
+              {timeSlotsInput.length === 0 && (
+                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No slots added yet.</span>
+              )}
+              {timeSlotsInput.map(slot => (
+                <div key={slot} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "var(--cream)" }}>{slot}</span>
+                  <button type="button" className="admin-action-btn admin-delete-btn"
+                    style={{ padding: "2px 10px", fontSize: "0.75rem" }}
+                    onClick={() => handleRemoveSlot(slot)}>
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "10px", marginBottom: 0 }}>
+              <input type="text" placeholder='e.g. "1:00-2:00 PM" (include AM/PM)'
+                value={newSlotInput}
+                onChange={e => setNewSlotInput(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddSlot(); } }}
+                style={{ flex: 1 }} />
+              <button type="button" className="admin-action-btn" onClick={handleAddSlot}>Add Slot</button>
+            </div>
+
+            <button className="admin-action-btn" style={{ marginTop: "14px" }} onClick={handleSavePickupSettings}>
+              Save Pickup Settings
+            </button>
+          </div>
+        </div>
+
+
         {/* ── All Orders ─────────────────────────────────────────────────────── */}
         <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>All Orders</h2>
         {orders.length === 0 ? <p>No orders yet!</p> : (
@@ -848,8 +943,8 @@ function Admin({ token, showToast }) {
                 </span>
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
                   {order.payment_method === "pay_at_pickup" ? "🤝 Pay at pickup" : "💳 Paid online"}
-                  {order.pickup_date && ` · Prefers ${order.pickup_date}`}
-                  {order.pickup_time_window && ` (${PICKUP_WINDOW_LABELS[order.pickup_time_window] || order.pickup_time_window})`}
+                  {order.pickup_date && ` · Booked ${order.pickup_date}`}
+                  {order.pickup_time_window && ` (${order.pickup_time_window})`}
                 </span>
                 {order.official_pickup_datetime && (
                   <span style={{ color: "var(--gold)", fontSize: "0.82rem", fontWeight: 600 }}>

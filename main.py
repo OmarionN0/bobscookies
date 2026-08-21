@@ -13,7 +13,7 @@ import cloudinary.uploader
 from pydantic import BaseModel
 import bcrypt
 from jose import jwt
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, time as dtime
 from typing import Optional, List
 import random
 import secrets
@@ -33,9 +33,11 @@ from database import (
     PasswordResetModel, DailyLimitModel, NotificationModel,
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
-    generate_order_number, get_today_limit,
+    PickupSettingsModel,
+    generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
+import re
 from sqlalchemy.orm import Session
 from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -356,6 +358,10 @@ class DailyLimitUpdate(BaseModel):
     total_limit: Optional[int] = None
     is_open: Optional[bool] = None
 
+class PickupSettingsUpdate(BaseModel):
+    next_pickup_date:     str
+    available_time_slots: list[str]
+
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 
 # Pickup lifecycle — separate from VALID_STATUSES above, which governs the
@@ -363,13 +369,39 @@ VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 # (official pickup time set + collected) for every order.
 VALID_PICKUP_STATUSES = ["pending", "confirmed", "picked_up"]
 
-# Customer's preferred pickup time window (see create_checkout_session) —
-# a preference, not a guarantee; the admin sets the real official time later.
-PICKUP_TIME_WINDOWS = {
-    "morning":   "Morning (9am - 12pm)",
-    "afternoon": "Afternoon (12pm - 4pm)",
-    "evening":   "Evening (4pm - 7pm)",
-}
+def parse_slot_start_time(slot_label: str):
+    """
+    Best-effort extraction of the START time from an admin-authored time-slot
+    label like "1:00-2:00 PM" or "9:00 AM - 10:00 AM". Returns (hour, minute)
+    in 24h form, or None if the label can't be confidently parsed (e.g. no
+    AM/PM anywhere and an ambiguous hour) — callers should treat None as "no
+    guess", not an error; see PATCH /admin/pickup-settings, which validates
+    every slot parses before it's accepted, so customer-facing order
+    creation should never actually hit the None case in practice.
+    """
+    matches = re.findall(r'(\d{1,2}):(\d{2})\s*([AaPp][Mm])?', slot_label)
+    if not matches:
+        return None
+    hour, minute, meridiem = matches[0]
+    hour, minute = int(hour), int(minute)
+    if not meridiem:
+        # Shared meridiem written once for the whole range, e.g. the "PM" in
+        # "1:00-2:00 PM" applies to the 1:00 start too — look at later matches.
+        for _, _, m in matches:
+            if m:
+                meridiem = m
+                break
+    if meridiem:
+        meridiem = meridiem.upper()
+        if meridiem == "PM" and hour != 12:
+            hour += 12
+        elif meridiem == "AM" and hour == 12:
+            hour = 0
+    elif hour <= 12:
+        return None  # genuinely ambiguous (e.g. "1:00-2:00") — don't guess
+    if hour > 23 or minute > 59:
+        return None
+    return hour, minute
 
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
@@ -1552,6 +1584,64 @@ def set_daily_limit(data: DailyLimitUpdate, token: str, db: Session = Depends(ge
     }
 
 
+# ── Admin: Pickup Settings ──────────────────────────────────────────────────────
+# The ONE currently-active pickup date + list of selectable time slots.
+# Replaces the old model where each customer picked their own preferred date
+# — now the admin sets a single upcoming pickup date, and customers just pick
+# a slot from the list. See create_checkout_session for how this combines
+# with a customer's chosen slot into a real official_pickup_datetime.
+
+@app.get("/pickup-settings")
+def get_pickup_settings_public(db: Session = Depends(get_db)):
+    """Public — the order form needs this before/without an admin session."""
+    settings = get_pickup_settings(db)
+    return {
+        "next_pickup_date":     settings.next_pickup_date,
+        "available_time_slots": settings.available_time_slots or [],
+    }
+
+
+@app.patch("/admin/pickup-settings")
+def update_pickup_settings(data: PickupSettingsUpdate, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+
+    try:
+        parsed_date = datetime.strptime(data.next_pickup_date, "%Y-%m-%d").date()
+    except ValueError:
+        return {"error": "Invalid next_pickup_date — use YYYY-MM-DD"}
+    if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
+        return {"error": "next_pickup_date can't be in the past"}
+
+    slots = [s.strip() for s in data.available_time_slots if s.strip()]
+    if not slots:
+        return {"error": "At least one time slot is required"}
+    # Every slot must parse to a real start time — this is what guarantees
+    # order creation can always compute a real official_pickup_datetime
+    # instead of falling back to the old "admin confirms later" path.
+    unparseable = [s for s in slots if parse_slot_start_time(s) is None]
+    if unparseable:
+        return {"error": f"Could not parse a start time from: {', '.join(unparseable)}. Include AM/PM, e.g. \"1:00-2:00 PM\"."}
+
+    settings = get_pickup_settings(db)
+    old_date, old_slots = settings.next_pickup_date, settings.available_time_slots
+    settings.next_pickup_date     = data.next_pickup_date
+    settings.available_time_slots = slots
+    settings.updated_at           = datetime.now(timezone.utc).isoformat()
+    db.commit()
+
+    log_action(db, admin.username, "pickup_settings_update", "pickup_settings",
+               old_value=f"{old_date} / {old_slots}", new_value=f"{settings.next_pickup_date} / {slots}",
+               request=request)
+
+    return {
+        "message":               "Pickup settings updated",
+        "next_pickup_date":      settings.next_pickup_date,
+        "available_time_slots":  settings.available_time_slots,
+    }
+
+
 # ── Admin: Users ───────────────────────────────────────────────────────────────
 
 @app.get("/admin/users")
@@ -2416,10 +2506,10 @@ async def create_checkout_session(
     # than inlined) so the Stripe branch further down still reads naturally
     # as intact-but-unreachable code, not deleted.
     payment_method       = "pay_at_pickup"
-    # Customer's pickup PREFERENCE, not a guarantee — the admin sets the real
-    # official_pickup_datetime later (see PATCH /admin/orders/{id}/status).
-    pickup_date          = data.get("pickup_date", "")
-    pickup_time_window   = data.get("pickup_time_window", "")
+    # Time slot chosen from the admin-set PickupSettingsModel — there's no
+    # customer-chosen date anymore, only a slot within the one active
+    # upcoming pickup date the admin has configured.
+    time_slot            = data.get("time_slot", "")
     # Structured per-flavor breakdown (bundle_name, flavor, cookie_count, price).
     # Separate from `items` above (which is Stripe-formatted). Used so the bake
     # list and revenue reports can aggregate by flavor instead of parsing the
@@ -2431,22 +2521,40 @@ async def create_checkout_session(
     if not customer_name or not customer_email:
         raise HTTPException(status_code=400, detail="Name and email are required")
 
-    # ── Pickup date/time preference (required) ────────────────────────────────
-    if not pickup_date or not pickup_time_window:
-        raise HTTPException(status_code=400, detail="Please select a preferred pickup date and time window")
-    if pickup_time_window not in PICKUP_TIME_WINDOWS:
-        raise HTTPException(status_code=400, detail="Invalid pickup time window")
-    try:
-        parsed_pickup_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid pickup date")
-    today_local = datetime.now(BAKERY_TIMEZONE).date()
-    if not (today_local + timedelta(days=1) <= parsed_pickup_date <= today_local + timedelta(days=7)):
-        raise HTTPException(status_code=400, detail="Pickup date must be between 1 and 7 days from today")
+    # ── Pickup date + time slot (required) ─────────────────────────────────────
+    # pickup_date is no longer customer-chosen — it's whatever the admin has
+    # currently set as the next pickup date. If nothing's configured, ordering
+    # is effectively paused (matches the frontend's "Ordering temporarily
+    # paused" state — this 400 is the server-side backstop for that).
+    pickup_settings = get_pickup_settings(db)
+    if not pickup_settings.next_pickup_date or not pickup_settings.available_time_slots:
+        raise HTTPException(status_code=400, detail="Ordering is temporarily paused — no pickup date is currently available")
+    if not time_slot:
+        raise HTTPException(status_code=400, detail="Please select a pickup time slot")
+    if time_slot not in pickup_settings.available_time_slots:
+        raise HTTPException(status_code=400, detail="That time slot is no longer available")
+
+    pickup_date        = pickup_settings.next_pickup_date
+    pickup_time_window = time_slot  # repurposed: holds the slot string now, not an enum
+    parsed_pickup_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
+
+    # Combine the admin's pickup date with the slot's start time into a real
+    # timestamp — this is what lets the order skip the old manual
+    # "admin confirms later" step (see the payment_method branch below) and
+    # unblocks job_pickup_reminder from firing on this order directly.
+    # PATCH /admin/pickup-settings already validates every slot is parseable,
+    # so this should always succeed for slots reachable through the UI; the
+    # None fallback only matters for slots set some other way.
+    slot_start = parse_slot_start_time(time_slot)
+    official_pickup_datetime = (
+        datetime.combine(parsed_pickup_date, dtime(*slot_start), tzinfo=BAKERY_TIMEZONE).isoformat()
+        if slot_start else None
+    )
+
     # Legacy human-readable label — keeps every existing display/email that
     # reads order.pickup_time (admin panel, confirmation emails) meaningful
     # without needing to touch each of them individually.
-    pickup_time = f"{parsed_pickup_date.strftime('%b %-d')} — {PICKUP_TIME_WINDOWS[pickup_time_window]}"
+    pickup_time = f"{parsed_pickup_date.strftime('%b %-d')} — {time_slot}"
 
     # ── Build Stripe line items ───────────────────────────────────────────────
     # Each line item uses "price_data" so we don't need pre-created Stripe Products.
@@ -2506,6 +2614,11 @@ async def create_checkout_session(
         payment_method=payment_method,
         pickup_date=pickup_date,
         pickup_time_window=pickup_time_window,
+        official_pickup_datetime=official_pickup_datetime,
+        # Skips the old "admin confirms later" step whenever the slot parsed
+        # to a real timestamp above — see PATCH /admin/orders/{id}/status for
+        # the fallback path when it didn't.
+        pickup_status="confirmed" if official_pickup_datetime else "pending",
         order_number=generate_order_number(db),
         created_at=datetime.now(timezone.utc).isoformat(),
         is_gift=is_gift,
@@ -2548,7 +2661,8 @@ async def create_checkout_session(
     # do here.
     if payment_method == "pay_at_pickup":
         pending_order.status = "Pending"
-        pending_order.pickup_status = "pending"
+        # pickup_status was already set correctly at construction time above
+        # ("confirmed" if the slot parsed to a real datetime, else "pending").
         # Link the code to this order now so PATCH .../status can find and
         # mark it used once payment is actually collected at pickup — it
         # stays unused (and re-enterable elsewhere) until then, same as the
@@ -2573,10 +2687,20 @@ async def create_checkout_session(
         discount_line = (
             f"Discount: -${discount_cents / 100:.2f}<br>" if discount_cents > 0 else ""
         )
+        # The pickup date/slot is normally already known at order time (see
+        # official_pickup_datetime above), so the reservation email states it
+        # directly instead of the old "we'll reach out to confirm" framing —
+        # that framing is now just the fallback for the rare unparseable-slot case.
+        date_label = parsed_pickup_date.strftime("%B %-d, %Y")
+        if official_pickup_datetime:
+            pickup_intro = f"we received your order! Your pickup is scheduled for <strong>{date_label}, {time_slot}</strong>"
+            confirmation_message = f"Your order has been placed! Pickup is scheduled for {date_label}, {time_slot}."
+        else:
+            pickup_intro = "we received your order and will reach out within 24 hours to confirm your pickup time"
+            confirmation_message = "Your order has been placed! We will reach out within 24 hours to arrange your pickup."
         send_branded_email(
             pending_order.email, "Order Received - Bob's Cookies", "Order received!",
-            f"<p>Hey {pending_order.name}, we received your order and will reach out "
-            f"within 24 hours to confirm your pickup time in Starkville, MS.</p>"
+            f"<p>Hey {pending_order.name}, {pickup_intro} in Starkville, MS.</p>"
             f"<p><strong>Order Summary:</strong></p>"
             f"<ul>{items_html}</ul>"
             f"<p>Subtotal: ${subtotal_cents / 100:.2f}<br>"
@@ -2595,7 +2719,9 @@ async def create_checkout_session(
             "tax":              tax_cents / 100,
             "total_due":        total_due_cents / 100,
             "reward_code":      redemption.code if redemption else None,
-            "message":          "Your order has been placed! We will reach out within 24 hours to arrange your pickup.",
+            "pickup_date":      pickup_date,
+            "time_slot":        time_slot,
+            "message":          confirmation_message,
         }
 
     # ── Create the Stripe Checkout Session ────────────────────────────────────

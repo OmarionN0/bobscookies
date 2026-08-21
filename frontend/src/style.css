@@ -5130,61 +5130,30 @@ button:active {
 }
 
 /* ─────────────────────────────────────────
-   Pickup Time Window (Order page) —
-   selectable cards, gold border when chosen,
-   matching the builder-cookie-card pattern.
-   (Payment-method cards were removed along
-   with online Stripe checkout — pay-at-pickup
-   is the only path now.)
+   Pickup date/slot (Order page) — admin sets
+   the date via /admin/pickup-settings, the
+   customer just picks a slot. Replaced the
+   old date-picker + morning/afternoon/evening
+   card selector.
 ───────────────────────────────────────── */
-.pickup-window-options {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.pickup-window-card {
-  flex: 1 1 160px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  background: var(--surface);
-  border: 2px solid rgba(201,150,58,0.2);
-  border-radius: var(--radius);
-  padding: 16px 14px;
-  text-align: center;
-  cursor: pointer;
-  position: relative;
-  transition: all 0.2s ease;
-  user-select: none;
-}
-
-.pickup-window-card:hover {
-  border-color: rgba(201,150,58,0.5);
-  transform: translateY(-2px);
-}
-
-.pickup-window-card-selected {
-  border-color: var(--gold);
-  background: rgba(201,150,58,0.08);
-}
-
-.pickup-window-card input[type="radio"] {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-}
-
-.pickup-window-label {
+.pickup-date-readonly {
   color: var(--cream);
-  font-weight: 700;
   font-size: 0.95rem;
+  margin-bottom: 12px;
 }
 
-.pickup-window-sub {
-  color: var(--muted);
-  font-size: 0.78rem;
+.pickup-date-readonly strong {
+  color: var(--gold);
+}
+
+.pickup-paused-notice {
+  background: rgba(224, 112, 96, 0.1);
+  border: 1px solid rgba(224, 112, 96, 0.35);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  color: #e07060;
+  font-weight: 600;
+  text-align: center;
 }
 
 /* Gift badge on order history */
