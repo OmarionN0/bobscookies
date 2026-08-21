@@ -8,6 +8,8 @@ const NAV_LINKS = [
   { to: "/admin/orders",          label: "Orders" },
   { to: "/admin/pickup-settings", label: "Pickup Settings" },
   { to: "/admin/rewards",         label: "Rewards" },
+  { to: "/admin/menu",            label: "Menu" },
+  { to: "/admin/business",        label: "Business" },
 ];
 
 function AdminLayout({ token }) {

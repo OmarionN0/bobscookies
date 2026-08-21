@@ -24,6 +24,8 @@ import AdminLayout from "./pages/AdminLayout";
 import AdminOrders from "./pages/AdminOrders";
 import AdminPickupSettings from "./pages/AdminPickupSettings";
 import AdminRewards from "./pages/AdminRewards";
+import AdminMenu from "./pages/AdminMenu";
+import AdminBusiness from "./pages/AdminBusiness";
 import Footer from "./components/Footer";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
@@ -311,6 +313,8 @@ function App() {
           <Route path="orders"          element={<AdminOrders token={token} showToast={showToast} />} />
           <Route path="pickup-settings" element={<AdminPickupSettings token={token} showToast={showToast} />} />
           <Route path="rewards"         element={<AdminRewards token={token} />} />
+          <Route path="menu"            element={<AdminMenu token={token} showToast={showToast} />} />
+          <Route path="business"        element={<AdminBusiness token={token} showToast={showToast} />} />
         </Route>
         <Route path="/privacy"        element={<PrivacyPolicy />} />
         <Route path="/terms"          element={<TermsOfService />} />
