@@ -469,6 +469,17 @@ def get_pickup_settings(db):
         db.add(record)
         db.commit()
         db.refresh(record)
+
+    # Drop any slot not in the current {start,end,label} shape — e.g. plain
+    # strings left over from before the structured-slot rework. A malformed
+    # slot must never reach the API or crash checkout's `s["start"]` lookup.
+    slots = record.available_time_slots or []
+    valid_slots = [s for s in slots if isinstance(s, dict) and "start" in s and "end" in s and "label" in s]
+    if valid_slots != slots:
+        record.available_time_slots = valid_slots
+        db.commit()
+        db.refresh(record)
+
     return record
 
 

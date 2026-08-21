@@ -181,6 +181,39 @@ function OrderHistory({ token, addToCart, showToast }) {
                 </span>
               </div>
 
+              {/* Date placed, total paid, pickup lifecycle, points earned */}
+              <div className="order-history-meta" style={{ flexDirection: "column", alignItems: "flex-start", gap: "4px" }}>
+                {order.created_at && (
+                  <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                    🕐 Placed {new Date(order.created_at).toLocaleString(undefined, {
+                      dateStyle: "medium", timeStyle: "short",
+                    })}
+                  </span>
+                )}
+                {typeof order.total_paid === "number" && (
+                  <span style={{ color: "var(--gold)", fontSize: "0.85rem", fontWeight: 600 }}>
+                    💵 Total: ${order.total_paid.toFixed(2)}
+                  </span>
+                )}
+                {!order.cancelled && (
+                  <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                    Pickup:{" "}
+                    {order.pickup_status === "picked_up" ? "Picked Up"
+                      : order.pickup_status === "confirmed" ? "Confirmed"
+                      : "Pending confirmation"}
+                  </span>
+                )}
+                {order.points_awarded ? (
+                  <span style={{ color: "#22c55e", fontSize: "0.82rem", fontWeight: 600 }}>
+                    ⭐ {order.points_earned} points earned
+                  </span>
+                ) : !order.cancelled && (
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic" }}>
+                    Points are earned once this order is picked up
+                  </span>
+                )}
+              </div>
+
               {/* ── Reorder button (only when we have bundle data to replay) ── */}
               {order.items && order.items.length > 0 && (
                 <div style={{ marginTop: "8px" }}>

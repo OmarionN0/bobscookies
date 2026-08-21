@@ -1030,6 +1030,11 @@ def get_user_orders(token: str, db: Session = Depends(get_db)):
     result   = []
     for o in orders:
         items = db.query(OrderItemModel).filter(OrderItemModel.order_id == o.id).all()
+        # Points earned mirrors the exact formula update_pickup_status uses
+        # when it actually credits points (cookie count * 30) — only reported
+        # once points_awarded is True, so this always matches the real balance
+        # change rather than a pre-pickup guess.
+        points_earned = int(o.quanity or 0) * 30 if o.points_awarded else None
         result.append({
             "id":             o.id,
             "order_number":   o.order_number,
@@ -1044,6 +1049,10 @@ def get_user_orders(token: str, db: Session = Depends(get_db)):
             "is_gift":        o.is_gift or False,
             "gift_recipient": o.gift_recipient,
             "gift_message":   o.gift_message,
+            "pickup_status":  o.pickup_status or "pending",
+            "total_paid":     o.total_due if o.total_due is not None else o.total_amount,
+            "points_awarded": o.points_awarded or False,
+            "points_earned":  points_earned,
             "items": [
                 {"bundle_name": i.bundle_name, "flavor": i.cookie_name,
                  "price": i.price, "cookie_count": i.quantity}
@@ -1932,6 +1941,8 @@ def admin_stats(token: str, db: Session = Depends(get_db)):
     all_items      = db.query(OIM).all()
     all_orders     = db.query(OrderModel).all()
     all_users      = db.query(UserModel).all()
+    order_created_at = {o.id: o.created_at for o in all_orders}
+
     total_revenue  = sum(i.subtotal or 0 for i in all_items)
     total_orders   = len(all_orders)
     total_customers = len(all_users)
@@ -1944,15 +1955,31 @@ def admin_stats(token: str, db: Session = Depends(get_db)):
     most_popular    = max(bundle_counts, key=bundle_counts.get) if bundle_counts else "N/A"
     avg_order_value = (total_revenue / total_orders) if total_orders else 0.0
 
-    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    now       = datetime.now(timezone.utc)
+    today_str = now.date().isoformat()
+    week_ago  = (now - timedelta(days=7)).isoformat()
+
+    # Revenue is tracked per order ITEM (subtotal), but the date lives on the
+    # parent ORDER — join through order_created_at instead of filtering items
+    # directly, since OrderItemModel has no created_at of its own.
+    week_revenue = sum(
+        i.subtotal or 0 for i in all_items
+        if order_created_at.get(i.order_id) and order_created_at[i.order_id] >= week_ago
+    )
+    today_revenue = sum(
+        i.subtotal or 0 for i in all_items
+        if order_created_at.get(i.order_id) and order_created_at[i.order_id][:10] == today_str
+    )
+    today_orders = sum(1 for o in all_orders if o.created_at and o.created_at[:10] == today_str)
+
     new_customers_this_week = sum(1 for u in all_users if u.created_at and u.created_at >= week_ago)
 
     return {
         "total_revenue":           round(total_revenue, 2),
-        "week_revenue":            round(total_revenue, 2),
-        "today_revenue":           round(total_revenue, 2),
+        "week_revenue":            round(week_revenue, 2),
+        "today_revenue":           round(today_revenue, 2),
         "total_orders":            total_orders,
-        "today_orders":            total_orders,
+        "today_orders":            today_orders,
         "most_popular":            most_popular,
         "avg_order_value":         round(avg_order_value, 2),
         "total_customers":         total_customers,
