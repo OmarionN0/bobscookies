@@ -444,6 +444,41 @@ def _migrate_sqlite_columns():
 _migrate_sqlite_columns()
 
 
+# ── Postgres auto-migration for newly-added columns ────────────────────────────
+# Same gap as _migrate_sqlite_columns() above, but for production (Neon/Postgres).
+# create_all() never added these columns to an orders/reward_redemptions table
+# that already existed pre-pay-at-pickup, so every one of them was silently
+# missing in production — any query touching a full order row (admin orders
+# list, stats, checkout, /orders/me) fails with an UndefinedColumn error.
+# ADD COLUMN IF NOT EXISTS is idempotent and additive-only (no data loss), so
+# this is safe to run unconditionally on every startup.
+def _migrate_postgres_columns():
+    if "postgresql" not in DATABASE_URL:
+        return
+    with engine.connect() as conn:
+        for ddl in [
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount FLOAT",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pending_alert_sent BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS reorder_reminder_sent BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_status VARCHAR DEFAULT 'pending'",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS points_awarded BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_applied FLOAT DEFAULT 0.0",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_due FLOAT",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method VARCHAR DEFAULT 'online'",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_date VARCHAR",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_time_window VARCHAR",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS official_pickup_datetime VARCHAR",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_reminder_sent BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expires_at VARCHAR",
+            "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expiry_reminder_sent BOOLEAN DEFAULT FALSE",
+        ]:
+            conn.exec_driver_sql(ddl)
+        conn.commit()
+
+
+_migrate_postgres_columns()
+
+
 # ── Order number generator ─────────────────────────────────────────────────────
 def generate_order_number(db):
     """Returns the next sequential order number in BC#### format (e.g. BC0001)."""
