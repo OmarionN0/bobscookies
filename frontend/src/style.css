@@ -2341,6 +2341,95 @@ body.light-mode {
 }
 
 /* ─────────────────────────────────────────
+   Admin Panel — Layout / Sidebar Nav
+   (AdminLayout.jsx, wraps every /admin/* page)
+───────────────────────────────────────── */
+.admin-layout {
+  display: flex;
+  align-items: flex-start;
+  max-width: 1400px;
+  margin: 0 auto;
+  min-height: calc(100vh - 80px);
+}
+
+.admin-sidebar {
+  flex: 0 0 220px;
+  position: sticky;
+  top: 20px;
+  padding: 20px 16px;
+  margin: 20px 0 20px 20px;
+  background: var(--surface);
+  border: 1px solid rgba(201, 150, 58, 0.2);
+  border-radius: var(--radius);
+}
+
+.admin-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.2);
+}
+
+.admin-sidebar-title {
+  font-family: var(--font-display);
+  color: var(--gold);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.admin-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-sidebar-link {
+  display: block;
+  padding: 10px 14px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all var(--transition);
+}
+
+.admin-sidebar-link:hover {
+  background: rgba(201, 150, 58, 0.08);
+  color: var(--cream);
+}
+
+.admin-sidebar-link-active {
+  background: rgba(201, 150, 58, 0.16);
+  color: var(--gold);
+}
+
+.admin-content {
+  flex: 1;
+  min-width: 0;
+  padding: 20px;
+}
+
+@media (max-width: 900px) {
+  .admin-layout {
+    flex-direction: column;
+  }
+  .admin-sidebar {
+    position: static;
+    flex: 1 1 auto;
+    width: 100%;
+    margin: 20px 20px 0;
+    box-sizing: border-box;
+  }
+  .admin-sidebar-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* ─────────────────────────────────────────
    Admin Panel — Revenue Dashboard Cards
 ───────────────────────────────────────── */
 

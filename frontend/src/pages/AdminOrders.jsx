@@ -1,14 +1,13 @@
 import { useState, useEffect } from "react";
 import StatusBadge from "../components/StatusBadge";
 import Skeleton from "../components/Skeleton";
-import AdminNotificationBell from "../components/AdminNotificationBell";
 import CookieImage from "../components/CookieImage";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-function Admin({ token, showToast }) {
+function AdminOrders({ token, showToast }) {
 
-  useEffect(() => { document.title = "Bob's Cookies | Admin Panel"; }, []);
+  useEffect(() => { document.title = "Bob's Cookies | Admin - Orders"; }, []);
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [orders, setOrders]               = useState([]);
@@ -52,11 +51,9 @@ function Admin({ token, showToast }) {
   const [dailyLimit, setDailyLimit]       = useState(null);
   const [limitInput, setLimitInput]       = useState("100");
 
-  // ── Pickup settings (admin-set next pickup date + time slots) ──────────────
-  const [pickupSettings, setPickupSettings]   = useState(null);
-  const [nextPickupDateInput, setNextPickupDateInput] = useState("");
-  const [timeSlotsInput, setTimeSlotsInput]   = useState([]);
-  const [newSlotInput, setNewSlotInput]       = useState("");
+  // ── Orders list sort/filter ─────────────────────────────────────────────────
+  const [orderSort, setOrderSort]             = useState("newest"); // "newest" | "oldest"
+  const [orderDateFilter, setOrderDateFilter] = useState(""); // "YYYY-MM-DD" or ""
 
   // ── Cookie of the Week ──────────────────────────────────────────────────────
   const [featureTaglines, setFeatureTaglines] = useState({});  // { [cookieId]: tagline string }
@@ -80,21 +77,11 @@ function Admin({ token, showToast }) {
   const [confirmingPickup, setConfirmingPickup]     = useState(null);
   const [officialPickupInput, setOfficialPickupInput] = useState("");
 
-  // ── Reward redemptions ────────────────────────────────────────────────────
-  const [redemptions, setRedemptions]           = useState([]);
-  const [redemptionsSummary, setRedemptionsSummary] = useState(null);
-  const [redemptionsTotal, setRedemptionsTotal] = useState(0);
-  const [redemptionsPage, setRedemptionsPage]   = useState(1);
-  const [redemptionsLoading, setRedemptionsLoading] = useState(true);
-  const [redemptionsFilter, setRedemptionsFilter] = useState({
-    username: "", code: "", status: "",
-  });
-
   // ── Load on mount ──────────────────────────────────────────────────────────
   useEffect(() => {
     fetchOrders(); fetchUsers(); fetchMenuCookies(); fetchFanFavorites();
-    fetchBundles(); fetchStats(); fetchDailyLimit(); fetchPickupSettings(); fetchCatering();
-    fetchAuditLogs(); fetchRedemptions();
+    fetchBundles(); fetchStats(); fetchDailyLimit(); fetchCatering();
+    fetchAuditLogs();
   }, []);
 
   function fetchOrders() {
@@ -165,30 +152,6 @@ function Admin({ token, showToast }) {
     e.preventDefault();
     setAuditPage(1);
     fetchAuditLogs(1, auditFilter);
-  }
-
-  function fetchRedemptions(page = redemptionsPage, filter = redemptionsFilter) {
-    setRedemptionsLoading(true);
-    const params = new URLSearchParams({ token, page, page_size: 20 });
-    if (filter.username) params.set("username", filter.username);
-    if (filter.code)     params.set("code",     filter.code);
-    if (filter.status)   params.set("status",   filter.status);
-
-    fetch(`${API}/admin/rewards/redemptions?${params}`)
-      .then(r => r.json())
-      .then(d => {
-        setRedemptions(d.redemptions || []);
-        setRedemptionsTotal(d.total || 0);
-        setRedemptionsSummary(d.summary || null);
-        setRedemptionsLoading(false);
-      })
-      .catch(() => setRedemptionsLoading(false));
-  }
-
-  function handleRedemptionFilter(e) {
-    e.preventDefault();
-    setRedemptionsPage(1);
-    fetchRedemptions(1, redemptionsFilter);
   }
 
   function exportAuditCSV() {
@@ -265,45 +228,6 @@ function Admin({ token, showToast }) {
       .then(r => r.json())
       .then(d => { setDailyLimit(d); setLimitInput(String(d.total || 100)); })
       .catch(() => setAdminMsg("Could not load the daily limit. Check your connection and try refreshing."));
-  }
-
-  // ── Pickup settings ─────────────────────────────────────────────────────────
-  function fetchPickupSettings() {
-    fetch(`${API}/pickup-settings`)
-      .then(r => r.json())
-      .then(d => {
-        setPickupSettings(d);
-        setNextPickupDateInput(d.next_pickup_date || "");
-        setTimeSlotsInput(d.available_time_slots || []);
-      })
-      .catch(() => setAdminMsg("Could not load pickup settings. Check your connection and try refreshing."));
-  }
-
-  function handleAddSlot() {
-    const slot = newSlotInput.trim();
-    if (!slot || timeSlotsInput.includes(slot)) return;
-    setTimeSlotsInput(prev => [...prev, slot]);
-    setNewSlotInput("");
-  }
-
-  function handleRemoveSlot(slot) {
-    setTimeSlotsInput(prev => prev.filter(s => s !== slot));
-  }
-
-  function handleSavePickupSettings() {
-    if (!nextPickupDateInput) { setAdminMsg("Set a pickup date first."); return; }
-    fetch(`${API}/admin/pickup-settings?token=${token}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        next_pickup_date:     nextPickupDateInput,
-        available_time_slots: timeSlotsInput,
-      }),
-    }).then(r => r.json()).then(d => {
-      if (d.error) { setAdminMsg(d.error); return; }
-      showToast("Pickup settings updated!");
-      setPickupSettings({ next_pickup_date: d.next_pickup_date, available_time_slots: d.available_time_slots });
-    })
-      .catch(() => setAdminMsg("Could not update pickup settings. Please try again."));
   }
 
   // ── User management ────────────────────────────────────────────────────────
@@ -775,10 +699,7 @@ function Admin({ token, showToast }) {
   // ── Render ─────────────────────────────────────────────────────────────────
   return (
     <main className="order-wrapper">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <h1 style={{ margin: 0 }}>Admin Panel</h1>
-        <AdminNotificationBell token={token} />
-      </div>
+      <h1 style={{ margin: 0 }}>Orders</h1>
       <div className="order-form">
 
 
@@ -863,67 +784,34 @@ function Admin({ token, showToast }) {
         ) : <p style={{ color: "var(--muted)" }}>Loading daily limit...</p>}
 
 
-        {/* ── Pickup Settings ────────────────────────────────────────────────── */}
-        {/* The ONE active pickup date + slot list customers see on the order
-            form (GET /pickup-settings). No pickup date set = ordering shows
-            as paused there, so make sure this stays current. */}
-        <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>Pickup Settings</h2>
-        {pickupSettings && (
-          <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: "12px" }}>
-            Currently live: {pickupSettings.next_pickup_date
-              ? <><strong style={{ color: "var(--gold)" }}>{pickupSettings.next_pickup_date}</strong>
-                  {" — "}{(pickupSettings.available_time_slots || []).length} slot(s):
-                  {" "}{(pickupSettings.available_time_slots || []).join(", ") || "none"}</>
-              : <span style={{ color: "#e07060" }}>no pickup date set — ordering is paused</span>}
-          </p>
-        )}
-        <div className="daily-limit-panel">
-          <div className="daily-limit-controls">
-            <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
-              <label style={{ color: "var(--gold)", whiteSpace: "nowrap" }}>Next pickup date:</label>
-              <input type="date" value={nextPickupDateInput}
-                onChange={e => setNextPickupDateInput(e.target.value)}
-                className="admin-datetime-input" />
-            </div>
-
-            <label style={{ color: "var(--gold)", fontSize: "0.85rem", display: "block", marginBottom: "6px" }}>
-              Time slots:
-            </label>
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "10px" }}>
-              {timeSlotsInput.length === 0 && (
-                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No slots added yet.</span>
-              )}
-              {timeSlotsInput.map(slot => (
-                <div key={slot} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ color: "var(--cream)" }}>{slot}</span>
-                  <button type="button" className="admin-action-btn admin-delete-btn"
-                    style={{ padding: "2px 10px", fontSize: "0.75rem" }}
-                    onClick={() => handleRemoveSlot(slot)}>
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "10px", marginBottom: 0 }}>
-              <input type="text" placeholder='e.g. "1:00-2:00 PM" (include AM/PM)'
-                value={newSlotInput}
-                onChange={e => setNewSlotInput(e.target.value)}
-                onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddSlot(); } }}
-                style={{ flex: 1 }} />
-              <button type="button" className="admin-action-btn" onClick={handleAddSlot}>Add Slot</button>
-            </div>
-
-            <button className="admin-action-btn" style={{ marginTop: "14px" }} onClick={handleSavePickupSettings}>
-              Save Pickup Settings
-            </button>
-          </div>
-        </div>
 
 
         {/* ── All Orders ─────────────────────────────────────────────────────── */}
         <h2 style={{ color: "var(--gold)", marginTop: "36px" }}>All Orders</h2>
-        {orders.length === 0 ? <p>No orders yet!</p> : (
-          orders.map(order => (
+        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginBottom: "16px" }}>
+          <label style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Sort:</label>
+          <select className="status-select" value={orderSort} onChange={e => setOrderSort(e.target.value)}>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+          <label style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Placed on:</label>
+          <input type="date" className="admin-datetime-input" value={orderDateFilter}
+            onChange={e => setOrderDateFilter(e.target.value)} />
+          {orderDateFilter && (
+            <button className="admin-action-btn" onClick={() => setOrderDateFilter("")}>Clear</button>
+          )}
+        </div>
+        {(() => {
+          const filtered = orders
+            .filter(o => !orderDateFilter || (o.created_at || "").slice(0, 10) === orderDateFilter)
+            .sort((a, b) => {
+              const diff = new Date(a.created_at || 0) - new Date(b.created_at || 0);
+              return orderSort === "newest" ? -diff : diff;
+            });
+          if (filtered.length === 0) {
+            return <p>{orders.length === 0 ? "No orders yet!" : "No orders match this filter."}</p>;
+          }
+          return filtered.map(order => (
             <div key={order.id} className="cart-item admin-order-row">
               <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
                 {/* Order number prominently displayed */}
@@ -941,6 +829,16 @@ function Admin({ token, showToast }) {
                   {order.username} · {order.delivery || "pickup"}
                   {order.pickup_time ? ` (${order.pickup_time})` : ""}
                 </span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                  📧 {order.email || "—"}{order.phonenumber ? ` · 📱 ${order.phonenumber}` : ""}
+                </span>
+                {order.created_at && (
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+                    🕐 Placed {new Date(order.created_at).toLocaleString(undefined, {
+                      dateStyle: "medium", timeStyle: "short",
+                    })}
+                  </span>
+                )}
                 <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
                   {order.payment_method === "pay_at_pickup" ? "🤝 Pay at pickup" : "💳 Paid online"}
                   {order.pickup_date && ` · Booked ${order.pickup_date}`}
@@ -1029,8 +927,8 @@ function Admin({ token, showToast }) {
               )}
               {order.cancelled && <StatusBadge status="Cancelled" />}
             </div>
-          ))
-        )}
+          ));
+        })()}
 
 
         {/* ── All Users ──────────────────────────────────────────────────────── */}
@@ -1406,125 +1304,6 @@ function Admin({ token, showToast }) {
             </div>
           ))
         )}
-
-        {/* ── Reward Redemptions ─────────────────────────────────────────────
-            Support/cost-tracking view of every code issued via /rewards/redeem.
-            "Estimated cost" uses each tier's dollar cap since percent-off
-            discounts vary by order — see tier_cost() in main.py.
-        ──────────────────────────────────────────────────────────────────── */}
-        <h2 style={{ color: "var(--gold)", marginTop: "40px" }}>Reward Redemptions</h2>
-
-        {redemptionsSummary && (
-          <div className="admin-stats-grid" style={{ marginTop: "16px" }}>
-            {[
-              { label: "Total Issued",   value: redemptionsSummary.total_issued,        sub: "Codes ever claimed" },
-              { label: "Used",           value: redemptionsSummary.total_used,           sub: "Applied to a paid order" },
-              { label: "Active Unused",  value: redemptionsSummary.total_unused_active,  sub: "Not used, not expired" },
-              { label: "Expired Unused", value: redemptionsSummary.total_expired_unused, sub: "Never used, now expired" },
-              { label: "Est. Cost Redeemed", value: `$${redemptionsSummary.estimated_cost_redeemed.toFixed(2)}`, sub: "Worst-case discount value" },
-            ].map((s, i) => (
-              <div key={i} className="admin-stat-card">
-                <span className="stat-label">{s.label}</span>
-                <span className="stat-value">{s.value}</span>
-                <span className="stat-sub">{s.sub}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* ── Filter bar ── */}
-        <form className="audit-filter-bar" onSubmit={handleRedemptionFilter}>
-          <input type="text" placeholder="Username" className="audit-filter-input"
-            value={redemptionsFilter.username}
-            onChange={e => setRedemptionsFilter(p => ({ ...p, username: e.target.value }))} />
-          <input type="text" placeholder="Code (e.g. BC-A1B2C3D4)" className="audit-filter-input"
-            value={redemptionsFilter.code}
-            onChange={e => setRedemptionsFilter(p => ({ ...p, code: e.target.value }))} />
-          <select className="status-select" value={redemptionsFilter.status}
-            onChange={e => setRedemptionsFilter(p => ({ ...p, status: e.target.value }))}>
-            <option value="">All statuses</option>
-            <option value="used">Used</option>
-            <option value="unused">Active (unused)</option>
-            <option value="expired">Expired</option>
-          </select>
-          <button type="submit" className="admin-action-btn">Filter</button>
-          <button type="button" className="admin-action-btn"
-            onClick={() => { const f = { username: "", code: "", status: "" }; setRedemptionsFilter(f); setRedemptionsPage(1); fetchRedemptions(1, f); }}>
-            Clear
-          </button>
-        </form>
-
-        {/* ── Redemptions table ── */}
-        {redemptionsLoading ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "12px" }}>
-            {[...Array(5)].map((_, i) => <Skeleton key={i} height="44px" />)}
-          </div>
-        ) : redemptions.length === 0 ? (
-          <p style={{ color: "var(--muted)", marginTop: "12px" }}>No reward redemptions found.</p>
-        ) : (
-          <div className="audit-table-wrapper">
-            <table className="audit-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Username</th>
-                  <th>Reward</th>
-                  <th>Status</th>
-                  <th>Claimed</th>
-                  <th>Used / Expires</th>
-                  <th>Order</th>
-                </tr>
-              </thead>
-              <tbody>
-                {redemptions.map(r => (
-                  <tr key={r.id}>
-                    <td style={{ fontFamily: "monospace" }}>{r.code}</td>
-                    <td style={{ color: "var(--gold)", fontWeight: 600 }}>{r.username}</td>
-                    <td>{r.label}</td>
-                    <td>
-                      <span style={{
-                        fontSize: "0.72rem", fontWeight: 700, padding: "2px 10px", borderRadius: "50px",
-                        color: r.used ? "#22c55e" : r.expired ? "var(--muted)" : "var(--gold)",
-                        background: r.used ? "rgba(34,197,94,0.14)" : r.expired ? "rgba(107,114,128,0.14)" : "rgba(201,150,58,0.14)",
-                      }}>
-                        {r.used ? "Used" : r.expired ? "Expired" : "Active"}
-                      </span>
-                    </td>
-                    <td title={r.created_at} style={{ whiteSpace: "nowrap" }}>
-                      {r.created_at ? new Date(r.created_at).toLocaleDateString() : ""}
-                    </td>
-                    <td style={{ color: "var(--muted)", fontSize: "0.82rem", whiteSpace: "nowrap" }}>
-                      {r.used
-                        ? (r.used_at ? new Date(r.used_at).toLocaleDateString() : "")
-                        : (r.expires_at ? new Date(r.expires_at).toLocaleDateString() : "")}
-                    </td>
-                    <td style={{ color: "var(--muted)", fontSize: "0.82rem" }}>{r.order_id ?? ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* ── Pagination ── */}
-        {redemptionsTotal > 20 && (
-          <div className="audit-pagination">
-            <button className="admin-action-btn" disabled={redemptionsPage <= 1}
-              onClick={() => { const p = redemptionsPage - 1; setRedemptionsPage(p); fetchRedemptions(p); }}>
-              Previous
-            </button>
-            <span style={{ color: "var(--muted)", fontSize: "0.88rem" }}>
-              Page {redemptionsPage} of {Math.ceil(redemptionsTotal / 20)}
-              {" "}({redemptionsTotal} entries)
-            </span>
-            <button className="admin-action-btn" disabled={redemptionsPage >= Math.ceil(redemptionsTotal / 20)}
-              onClick={() => { const p = redemptionsPage + 1; setRedemptionsPage(p); fetchRedemptions(p); }}>
-              Next
-            </button>
-          </div>
-        )}
-
-
         {/* ── Audit Log ──────────────────────────────────────────────────────
             Read-only record of every significant admin action.
             Cannot be deleted — this is intentional for security accountability.
@@ -1628,4 +1407,4 @@ function Admin({ token, showToast }) {
   );
 }
 
-export default Admin;
+export default AdminOrders;

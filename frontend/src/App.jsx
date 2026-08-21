@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import Navbar from "./components/Navbar";
 
@@ -20,7 +20,10 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Profile from "./pages/Profile";
 import OrderHistory from "./pages/OrderHistory";
 import Rewards from "./pages/Rewards";
-import Admin from "./pages/Admin";
+import AdminLayout from "./pages/AdminLayout";
+import AdminOrders from "./pages/AdminOrders";
+import AdminPickupSettings from "./pages/AdminPickupSettings";
+import AdminRewards from "./pages/AdminRewards";
 import Footer from "./components/Footer";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
@@ -297,12 +300,18 @@ function App() {
         <Route path="/profile"        element={<ProtectedRoute token={token}><Profile token={token} /></ProtectedRoute>} />
         <Route path="/orders/history" element={<ProtectedRoute token={token}><OrderHistory token={token} addToCart={addToCart} showToast={showToast} /></ProtectedRoute>} />
         <Route path="/rewards"        element={<ProtectedRoute token={token}><Rewards token={token} showToast={showToast} /></ProtectedRoute>} />
-        {/* adminOnly + isAdmin means non-admins are redirected to home, not just non-logged-in users */}
+        {/* adminOnly + isAdmin means non-admins are redirected to home, not just non-logged-in users.
+            Nested under AdminLayout for the persistent sidebar; bare /admin redirects to /admin/orders. */}
         <Route path="/admin" element={
           <ProtectedRoute token={token} adminOnly isAdmin={isAdmin}>
-            <Admin token={token} showToast={showToast} />
+            <AdminLayout token={token} />
           </ProtectedRoute>
-        } />
+        }>
+          <Route index                element={<Navigate to="/admin/orders" replace />} />
+          <Route path="orders"          element={<AdminOrders token={token} showToast={showToast} />} />
+          <Route path="pickup-settings" element={<AdminPickupSettings token={token} showToast={showToast} />} />
+          <Route path="rewards"         element={<AdminRewards token={token} />} />
+        </Route>
         <Route path="/privacy"        element={<PrivacyPolicy />} />
         <Route path="/terms"          element={<TermsOfService />} />
         <Route path="/cookie-policy"  element={<CookiePolicy />} />

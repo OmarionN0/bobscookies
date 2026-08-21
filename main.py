@@ -358,9 +358,14 @@ class DailyLimitUpdate(BaseModel):
     total_limit: Optional[int] = None
     is_open: Optional[bool] = None
 
+class TimeSlot(BaseModel):
+    start: str  # "HH:MM", 24hr
+    end:   str  # "HH:MM", 24hr
+
 class PickupSettingsUpdate(BaseModel):
     next_pickup_date:     str
-    available_time_slots: list[str]
+    available_time_slots: list[TimeSlot]
+    force:                bool = False  # bypass the active-orders warning (see below)
 
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 
@@ -369,39 +374,29 @@ VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 # (official pickup time set + collected) for every order.
 VALID_PICKUP_STATUSES = ["pending", "confirmed", "picked_up"]
 
-def parse_slot_start_time(slot_label: str):
-    """
-    Best-effort extraction of the START time from an admin-authored time-slot
-    label like "1:00-2:00 PM" or "9:00 AM - 10:00 AM". Returns (hour, minute)
-    in 24h form, or None if the label can't be confidently parsed (e.g. no
-    AM/PM anywhere and an ambiguous hour) — callers should treat None as "no
-    guess", not an error; see PATCH /admin/pickup-settings, which validates
-    every slot parses before it's accepted, so customer-facing order
-    creation should never actually hit the None case in practice.
-    """
-    matches = re.findall(r'(\d{1,2}):(\d{2})\s*([AaPp][Mm])?', slot_label)
-    if not matches:
+_TIME_24H_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
+
+def parse_24h_time(value: str):
+    """Validates a "HH:MM" 24h string, returns (hour, minute) or None."""
+    m = _TIME_24H_RE.match(value or "")
+    if not m:
         return None
-    hour, minute, meridiem = matches[0]
-    hour, minute = int(hour), int(minute)
-    if not meridiem:
-        # Shared meridiem written once for the whole range, e.g. the "PM" in
-        # "1:00-2:00 PM" applies to the 1:00 start too — look at later matches.
-        for _, _, m in matches:
-            if m:
-                meridiem = m
-                break
-    if meridiem:
-        meridiem = meridiem.upper()
-        if meridiem == "PM" and hour != 12:
-            hour += 12
-        elif meridiem == "AM" and hour == 12:
-            hour = 0
-    elif hour <= 12:
-        return None  # genuinely ambiguous (e.g. "1:00-2:00") — don't guess
-    if hour > 23 or minute > 59:
-        return None
-    return hour, minute
+    return int(m.group(1)), int(m.group(2))
+
+
+def format_12h_label(hour: int, minute: int) -> str:
+    """24h (hour, minute) -> "1:00 PM" style label."""
+    meridiem = "AM" if hour < 12 else "PM"
+    hour_12  = hour % 12 or 12
+    return f"{hour_12}:{minute:02d} {meridiem}"
+
+
+def slot_label(start: str, end: str) -> str:
+    """"13:00","14:00" -> "1:00 PM - 2:00 PM". Built server-side (not trusted
+    from the client) so the label always matches the real start/end times."""
+    sh, sm = parse_24h_time(start)
+    eh, em = parse_24h_time(end)
+    return f"{format_12h_label(sh, sm)} - {format_12h_label(eh, em)}"
 
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
@@ -1376,6 +1371,13 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
         for r in db.query(RewardRedemptionModel).filter(RewardRedemptionModel.order_id.in_(order_ids)).all()
     } if order_ids else {}
 
+    # Batch-fetch phone numbers so the order list can show real contact info.
+    usernames = list({o.username for o in orders})
+    phone_by_username = {
+        u.username: u.phonenumber
+        for u in db.query(UserModel).filter(UserModel.username.in_(usernames)).all()
+    } if usernames else {}
+
     result = []
     for o in orders:
         items = db.query(OrderItemModel).filter(OrderItemModel.order_id == o.id).all()
@@ -1385,6 +1387,7 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
             "username":     o.username,
             "name":         o.name,
             "email":        o.email,
+            "phonenumber":  phone_by_username.get(o.username),
             "cookie":       o.cookie,
             "quanity":      o.quanity,
             "status":       o.status,
@@ -1614,25 +1617,59 @@ def update_pickup_settings(data: PickupSettingsUpdate, token: str, request: Requ
     if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
         return {"error": "next_pickup_date can't be in the past"}
 
-    slots = [s.strip() for s in data.available_time_slots if s.strip()]
-    if not slots:
+    if not data.available_time_slots:
         return {"error": "At least one time slot is required"}
-    # Every slot must parse to a real start time — this is what guarantees
-    # order creation can always compute a real official_pickup_datetime
-    # instead of falling back to the old "admin confirms later" path.
-    unparseable = [s for s in slots if parse_slot_start_time(s) is None]
-    if unparseable:
-        return {"error": f"Could not parse a start time from: {', '.join(unparseable)}. Include AM/PM, e.g. \"1:00-2:00 PM\"."}
+
+    # Validate every slot's start/end are real 24h times with end after start.
+    # Structured hour/AM-PM pickers on the frontend make this basically
+    # impossible to violate through the UI, but a direct API caller could.
+    built_slots = []
+    for slot in data.available_time_slots:
+        start_parsed = parse_24h_time(slot.start)
+        end_parsed   = parse_24h_time(slot.end)
+        if not start_parsed or not end_parsed:
+            return {"error": f"Invalid time in slot {slot.start}-{slot.end} — use 24h HH:MM"}
+        if end_parsed <= start_parsed:
+            return {"error": f"Slot end ({slot.end}) must be after start ({slot.start})"}
+        built_slots.append({"start": slot.start, "end": slot.end, "label": slot_label(slot.start, slot.end)})
+
+    # Always chronological — removes the whole "warn if added out of order"
+    # problem by construction instead of policing admin input after the fact.
+    built_slots.sort(key=lambda s: s["start"])
 
     settings = get_pickup_settings(db)
     old_date, old_slots = settings.next_pickup_date, settings.available_time_slots
+
+    # ── Active-orders safety check ──────────────────────────────────────────
+    # Changing or clearing the pickup date must NOT retroactively move orders
+    # that customers already placed against the current date — each order
+    # already stores its own pickup_date/time_window/official_pickup_datetime
+    # snapshot at creation time, so this check is purely about warning the
+    # admin, not about data correctness (existing orders are safe either way).
+    date_changing = old_date and old_date != data.next_pickup_date
+    if date_changing and not data.force:
+        affected = db.query(OrderModel).filter(
+            OrderModel.pickup_date == old_date,
+            OrderModel.pickup_status.in_(["pending", "confirmed"]),
+        ).count()
+        if affected:
+            return {
+                "warning": (
+                    f"{affected} order(s) are still pending pickup on {old_date}. "
+                    f"Changing the date to {data.next_pickup_date} won't move those "
+                    f"orders (they keep their original pickup time) — this only "
+                    f"affects NEW orders. Continue?"
+                ),
+                "affected_order_count": affected,
+            }
+
     settings.next_pickup_date     = data.next_pickup_date
-    settings.available_time_slots = slots
+    settings.available_time_slots = built_slots
     settings.updated_at           = datetime.now(timezone.utc).isoformat()
     db.commit()
 
     log_action(db, admin.username, "pickup_settings_update", "pickup_settings",
-               old_value=f"{old_date} / {old_slots}", new_value=f"{settings.next_pickup_date} / {slots}",
+               old_value=f"{old_date} / {old_slots}", new_value=f"{settings.next_pickup_date} / {built_slots}",
                request=request)
 
     return {
@@ -2508,8 +2545,9 @@ async def create_checkout_session(
     payment_method       = "pay_at_pickup"
     # Time slot chosen from the admin-set PickupSettingsModel — there's no
     # customer-chosen date anymore, only a slot within the one active
-    # upcoming pickup date the admin has configured.
-    time_slot            = data.get("time_slot", "")
+    # upcoming pickup date the admin has configured. Identified by its
+    # unambiguous 24h "start" key (e.g. "13:00"), not its display label.
+    time_slot_start      = data.get("time_slot_start", "")
     # Structured per-flavor breakdown (bundle_name, flavor, cookie_count, price).
     # Separate from `items` above (which is Stripe-formatted). Used so the bake
     # list and revenue reports can aggregate by flavor instead of parsing the
@@ -2529,32 +2567,33 @@ async def create_checkout_session(
     pickup_settings = get_pickup_settings(db)
     if not pickup_settings.next_pickup_date or not pickup_settings.available_time_slots:
         raise HTTPException(status_code=400, detail="Ordering is temporarily paused — no pickup date is currently available")
-    if not time_slot:
+    if not time_slot_start:
         raise HTTPException(status_code=400, detail="Please select a pickup time slot")
-    if time_slot not in pickup_settings.available_time_slots:
+    matched_slot = next(
+        (s for s in pickup_settings.available_time_slots if s["start"] == time_slot_start), None
+    )
+    if not matched_slot:
         raise HTTPException(status_code=400, detail="That time slot is no longer available")
 
     pickup_date        = pickup_settings.next_pickup_date
-    pickup_time_window = time_slot  # repurposed: holds the slot string now, not an enum
+    pickup_time_window = matched_slot["label"]  # human-readable snapshot, e.g. "1:00 PM - 2:00 PM"
     parsed_pickup_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
 
     # Combine the admin's pickup date with the slot's start time into a real
     # timestamp — this is what lets the order skip the old manual
     # "admin confirms later" step (see the payment_method branch below) and
-    # unblocks job_pickup_reminder from firing on this order directly.
-    # PATCH /admin/pickup-settings already validates every slot is parseable,
-    # so this should always succeed for slots reachable through the UI; the
-    # None fallback only matters for slots set some other way.
-    slot_start = parse_slot_start_time(time_slot)
-    official_pickup_datetime = (
-        datetime.combine(parsed_pickup_date, dtime(*slot_start), tzinfo=BAKERY_TIMEZONE).isoformat()
-        if slot_start else None
-    )
+    # unblocks job_pickup_reminder from firing on this order directly. Slots
+    # are always valid 24h times by construction (validated in
+    # PATCH /admin/pickup-settings), so this never fails to parse.
+    slot_hour, slot_minute = parse_24h_time(matched_slot["start"])
+    official_pickup_datetime = datetime.combine(
+        parsed_pickup_date, dtime(slot_hour, slot_minute), tzinfo=BAKERY_TIMEZONE
+    ).isoformat()
 
     # Legacy human-readable label — keeps every existing display/email that
     # reads order.pickup_time (admin panel, confirmation emails) meaningful
     # without needing to touch each of them individually.
-    pickup_time = f"{parsed_pickup_date.strftime('%b %-d')} — {time_slot}"
+    pickup_time = f"{parsed_pickup_date.strftime('%b %-d')} — {pickup_time_window}"
 
     # ── Build Stripe line items ───────────────────────────────────────────────
     # Each line item uses "price_data" so we don't need pre-created Stripe Products.
@@ -2693,8 +2732,8 @@ async def create_checkout_session(
         # that framing is now just the fallback for the rare unparseable-slot case.
         date_label = parsed_pickup_date.strftime("%B %-d, %Y")
         if official_pickup_datetime:
-            pickup_intro = f"we received your order! Your pickup is scheduled for <strong>{date_label}, {time_slot}</strong>"
-            confirmation_message = f"Your order has been placed! Pickup is scheduled for {date_label}, {time_slot}."
+            pickup_intro = f"we received your order! Your pickup is scheduled for <strong>{date_label}, {pickup_time_window}</strong>"
+            confirmation_message = f"Your order has been placed! Pickup is scheduled for {date_label}, {pickup_time_window}."
         else:
             pickup_intro = "we received your order and will reach out within 24 hours to confirm your pickup time"
             confirmation_message = "Your order has been placed! We will reach out within 24 hours to arrange your pickup."
@@ -2720,7 +2759,7 @@ async def create_checkout_session(
             "total_due":        total_due_cents / 100,
             "reward_code":      redemption.code if redemption else None,
             "pickup_date":      pickup_date,
-            "time_slot":        time_slot,
+            "time_slot":        pickup_time_window,
             "message":          confirmation_message,
         }
 

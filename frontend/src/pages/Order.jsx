@@ -157,7 +157,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
             delivery_method:  "pickup",
             delivery_address: "",
             payment_method:      "pay_at_pickup",
-            time_slot:           timeSlot,
+            time_slot_start:     timeSlot,
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -397,7 +397,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
                 <select id="timeSlot" value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
                   <option value="" disabled>Select a time slot</option>
                   {pickupSettings.available_time_slots.map(slot => (
-                    <option key={slot} value={slot}>{slot}</option>
+                    <option key={slot.start} value={slot.start}>{slot.label}</option>
                   ))}
                 </select>
               </>
