@@ -69,10 +69,6 @@ MS_SALES_TAX_RATE       = float(os.getenv("MS_SALES_TAX_RATE", "0.07"))
 # Base URL of the React frontend — used to build the Stripe success/cancel redirect URLs
 FRONTEND_URL             = os.getenv("FRONTEND_URL", "http://localhost:5173")
 
-# ── Frontend URL (used in CSP connect-src) ────────────────────────────────────
-# This allows the browser to make API calls back to this backend from the frontend.
-FRONTEND_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
-
 
 # ── Rewards Program ────────────────────────────────────────────────────────────
 # Points are earned at 30/cookie (see /orders and /webhook). These are the
@@ -229,8 +225,6 @@ VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_CLAIMS      = {"sub": "mailto:bobscookies@gmail.com"}
 ALGORITHM            = "HS256"
 TOKEN_EXPIRE_MINUTES = 30
-_CORS_ORIGINS_STR    = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
-CORS_ORIGINS         = [o.strip() for o in _CORS_ORIGINS_STR.split(",")]
 
 
 # ── Pydantic models ────────────────────────────────────────────────────────────
