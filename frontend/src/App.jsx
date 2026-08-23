@@ -23,6 +23,7 @@ import Rewards from "./pages/Rewards";
 import AdminLayout from "./pages/AdminLayout";
 import AdminOrders from "./pages/AdminOrders";
 import AdminPickupSettings from "./pages/AdminPickupSettings";
+import AdminLocations from "./pages/AdminLocations";
 import AdminRewards from "./pages/AdminRewards";
 import AdminMenu from "./pages/AdminMenu";
 import AdminBusiness from "./pages/AdminBusiness";
@@ -312,6 +313,7 @@ function App() {
           <Route index                element={<Navigate to="/admin/orders" replace />} />
           <Route path="orders"          element={<AdminOrders token={token} showToast={showToast} />} />
           <Route path="pickup-settings" element={<AdminPickupSettings token={token} showToast={showToast} />} />
+          <Route path="locations"       element={<AdminLocations token={token} showToast={showToast} />} />
           <Route path="rewards"         element={<AdminRewards token={token} />} />
           <Route path="menu"            element={<AdminMenu token={token} showToast={showToast} />} />
           <Route path="business"        element={<AdminBusiness token={token} showToast={showToast} />} />

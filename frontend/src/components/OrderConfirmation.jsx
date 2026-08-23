@@ -10,6 +10,8 @@ function OrderConfirmation({
   // reward code was applied (or always, for the pay-at-pickup flow, since
   // total due there includes tax and can differ from the raw cart total).
   totalDue, discountApplied, rewardCode,
+  // Selected pickup/delivery location — present for pay-at-pickup orders.
+  locationName, locationAddress,
 }) {
 
   // ── Totals ──────────────────────────────────────────────────────────────────
@@ -128,6 +130,14 @@ function OrderConfirmation({
       {referralMsg && (
         <div className="confirm-eta" style={{ marginTop: "12px" }}>
           🎁 &nbsp;{referralMsg}
+        </div>
+      )}
+
+      {/* ── Pickup location ──────────────────────────────────────────────── */}
+      {locationName && (
+        <div className="confirm-eta">
+          📍 &nbsp;<strong>Pickup location:</strong> {locationName}
+          {locationAddress && ` — ${locationAddress}`}
         </div>
       )}
 

@@ -33,7 +33,7 @@ from database import (
     PasswordResetModel, DailyLimitModel, NotificationModel,
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
-    PickupSettingsModel,
+    PickupSettingsModel, PickupLocationModel,
     generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
@@ -282,6 +282,18 @@ class BundleCreate(BaseModel):
     isSpecial: bool = False
     category: str
     badge: Optional[str] = None
+
+class PickupLocationCreate(BaseModel):
+    name: str
+    address: str
+    notes: str = ""
+    is_active: bool = True
+
+class PickupLocationUpdate(BaseModel):
+    name:      Optional[str]  = None
+    address:   Optional[str]  = None
+    notes:     Optional[str]  = None
+    is_active: Optional[bool] = None
 
 class BundleOrderItem(BaseModel):
     bundle_name: str
@@ -766,6 +778,15 @@ def bundle_to_dict(bundle: BundleModel, db: Session) -> dict:
         "sampler_flavors": [
             {"cookie_name": f.cookie_name, "quantity": f.quantity} for f in flavors
         ],
+    }
+
+
+# ── Pickup / Delivery Locations ─────────────────────────────────────────────────
+
+def location_to_dict(location: PickupLocationModel) -> dict:
+    return {
+        "id": location.id, "name": location.name, "address": location.address,
+        "notes": location.notes or "", "is_active": location.is_active,
     }
 
 
@@ -1381,6 +1402,14 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
         for u in db.query(UserModel).filter(UserModel.username.in_(usernames)).all()
     } if usernames else {}
 
+    # Batch-fetch locations — no FK constraint, so a deleted location just
+    # means the lookup misses and the order shows no location (not a crash).
+    location_ids = {o.location_id for o in orders if o.location_id}
+    location_by_id = {
+        l.id: {"id": l.id, "name": l.name, "address": l.address}
+        for l in db.query(PickupLocationModel).filter(PickupLocationModel.id.in_(location_ids)).all()
+    } if location_ids else {}
+
     result = []
     for o in orders:
         items = db.query(OrderItemModel).filter(OrderItemModel.order_id == o.id).all()
@@ -1406,6 +1435,7 @@ def get_all_orders(token: str, db: Session = Depends(get_db)):
             "total_due":                 getattr(o, "total_due", None),
             "discount_applied":          getattr(o, "discount_applied", 0.0),
             "reward_code":               redemptions_by_order.get(o.id),
+            "location":                  location_by_id.get(o.location_id),
             "items": [
                 {"bundle_name": i.bundle_name, "flavor": i.cookie_name,
                  "quantity": i.quantity, "price": i.price}
@@ -1680,6 +1710,95 @@ def update_pickup_settings(data: PickupSettingsUpdate, token: str, request: Requ
         "next_pickup_date":      settings.next_pickup_date,
         "available_time_slots":  settings.available_time_slots,
     }
+
+
+# ── Pickup / Delivery Locations ─────────────────────────────────────────────────
+# "Deliver to one place" is just a location like any other here — no separate
+# delivery-specific model. Time slots stay tied to the single global
+# PickupSettingsModel above; every active location shares the same
+# next_pickup_date/available_time_slots.
+
+@app.get("/locations")
+def get_active_locations(db: Session = Depends(get_db)):
+    """Public — only active locations, for the order form."""
+    locations = db.query(PickupLocationModel).filter(
+        PickupLocationModel.is_active == True
+    ).order_by(PickupLocationModel.name).all()
+    return [location_to_dict(l) for l in locations]
+
+
+@app.get("/admin/locations")
+def get_all_locations(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    locations = db.query(PickupLocationModel).order_by(PickupLocationModel.id).all()
+    return [location_to_dict(l) for l in locations]
+
+
+@app.post("/admin/locations")
+def add_location(location: PickupLocationCreate, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    if not location.name.strip() or not location.address.strip():
+        return {"error": "Name and address are required"}
+
+    db_location = PickupLocationModel(
+        name=location.name.strip(), address=location.address.strip(),
+        notes=location.notes.strip(), is_active=location.is_active,
+    )
+    db.add(db_location)
+    db.commit()
+    db.refresh(db_location)
+
+    log_action(db, admin.username, "location_added", db_location.name,
+               new_value=db_location.address, request=request)
+    return {"message": f"{db_location.name} added!", "id": db_location.id}
+
+
+@app.patch("/admin/locations/{location_id}")
+def edit_location(location_id: int, location: PickupLocationUpdate, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_location = db.query(PickupLocationModel).filter(PickupLocationModel.id == location_id).first()
+    if not db_location:
+        return {"error": "Location not found"}
+
+    old_active = db_location.is_active
+    updates = location.dict(exclude_unset=True)
+    if "name" in updates and not updates["name"].strip():
+        return {"error": "Name cannot be empty"}
+    if "address" in updates and not updates["address"].strip():
+        return {"error": "Address cannot be empty"}
+    for field, value in updates.items():
+        setattr(db_location, field, value.strip() if isinstance(value, str) else value)
+    db.commit()
+
+    # A pure active/inactive toggle gets its own clearer audit action label.
+    if set(updates) == {"is_active"} and updates["is_active"] != old_active:
+        log_action(db, admin.username, "location_toggled", db_location.name,
+                   old_value=str(old_active), new_value=str(db_location.is_active), request=request)
+    else:
+        log_action(db, admin.username, "location_edited", db_location.name, request=request)
+    return {"message": f"{db_location.name} updated!"}
+
+
+@app.delete("/admin/locations/{location_id}")
+def delete_location(location_id: int, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_location = db.query(PickupLocationModel).filter(PickupLocationModel.id == location_id).first()
+    if not db_location:
+        return {"error": "Location not found"}
+
+    name = db_location.name
+    db.delete(db_location)
+    db.commit()
+    log_action(db, admin.username, "location_deleted", name, request=request)
+    return {"message": f"{name} deleted!"}
 
 
 # ── Admin: Users ───────────────────────────────────────────────────────────────
@@ -2574,11 +2693,24 @@ async def create_checkout_session(
     # list and revenue reports can aggregate by flavor instead of parsing the
     # free-text order description.
     order_items          = data.get("order_items", [])
+    location_id          = data.get("location_id")
 
     if not items:
         raise HTTPException(status_code=400, detail="Cart is empty")
     if not customer_name or not customer_email:
         raise HTTPException(status_code=400, detail="Name and email are required")
+
+    # ── Pickup/delivery location (required) ─────────────────────────────────────
+    # Must be an active location — an admin deactivating a spot mid-order (rare,
+    # but possible) shouldn't let a customer check out against a spot that's no
+    # longer being used.
+    if not location_id:
+        raise HTTPException(status_code=400, detail="Please select a pickup location")
+    location = db.query(PickupLocationModel).filter(
+        PickupLocationModel.id == location_id, PickupLocationModel.is_active == True
+    ).first()
+    if not location:
+        raise HTTPException(status_code=400, detail="That location is no longer available")
 
     # ── Pickup date + time slot (required) ─────────────────────────────────────
     # pickup_date is no longer customer-chosen — it's whatever the admin has
@@ -2691,6 +2823,7 @@ async def create_checkout_session(
         # is no later Stripe confirmation, so total_due IS what's owed.
         discount_applied=discount_cents / 100,
         total_due=total_due_cents / 100,
+        location_id=location.id,
     )
     db.add(pending_order)
     db.commit()
@@ -2761,6 +2894,8 @@ async def create_checkout_session(
         send_branded_email(
             pending_order.email, "Order Received - Bob's Cookies", "Order received!",
             f"<p>Hey {pending_order.name}, {pickup_intro} in Starkville, MS.</p>"
+            f"<p><strong>Pickup location:</strong> {location.name} — {location.address}"
+            f"{f'<br><em>{location.notes}</em>' if location.notes else ''}</p>"
             f"<p><strong>Order Summary:</strong></p>"
             f"<ul>{items_html}</ul>"
             f"<p>Subtotal: ${subtotal_cents / 100:.2f}<br>"
@@ -2781,6 +2916,8 @@ async def create_checkout_session(
             "reward_code":      redemption.code if redemption else None,
             "pickup_date":      pickup_date,
             "time_slot":        pickup_time_window,
+            "location_name":    location.name,
+            "location_address": location.address,
             "message":          confirmation_message,
         }
 

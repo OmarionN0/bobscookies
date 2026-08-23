@@ -7,6 +7,7 @@ import AdminNotificationBell from "../components/AdminNotificationBell";
 const NAV_LINKS = [
   { to: "/admin/orders",          label: "Orders" },
   { to: "/admin/pickup-settings", label: "Pickup Settings" },
+  { to: "/admin/locations",       label: "Locations" },
   { to: "/admin/rewards",         label: "Rewards" },
   { to: "/admin/menu",            label: "Menu" },
   { to: "/admin/business",        label: "Business" },

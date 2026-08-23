@@ -137,6 +137,9 @@ function AdminOrders({ token, showToast }) {
                   {order.pickup_date && ` · Booked ${order.pickup_date}`}
                   {order.pickup_time_window && ` (${order.pickup_time_window})`}
                 </span>
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
+                  {order.location ? `📍 ${order.location.name} — ${order.location.address}` : "📍 No location on file"}
+                </span>
                 {order.official_pickup_datetime && (
                   <span style={{ color: "var(--gold)", fontSize: "0.82rem", fontWeight: 600 }}>
                     ✅ Official pickup: {new Date(order.official_pickup_datetime).toLocaleString(undefined, {

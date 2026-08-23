@@ -145,6 +145,10 @@ function AdminBusiness({ token, showToast }) {
     user_blocked:         "User Blocked",
     daily_limit_changed:  "Daily Limit Changed",
     catering_status:      "Catering Status",
+    location_added:       "Location Added",
+    location_edited:      "Location Edited",
+    location_toggled:     "Location Toggled",
+    location_deleted:     "Location Deleted",
   };
 
   // Unique action types for the filter dropdown

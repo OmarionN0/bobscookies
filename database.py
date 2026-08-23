@@ -181,6 +181,11 @@ class OrderModel(Base):
     discount_applied = Column(Float, default=0.0)
     total_due        = Column(Float, nullable=True)
 
+    # Which PickupLocationModel row the customer selected at checkout — plain
+    # int + index, no FK constraint, matching order_id on OrderItemModel below.
+    # Nullable so orders placed before this feature existed remain valid.
+    location_id = Column(Integer, nullable=True, index=True)
+
 
 # ── Referral Table ─────────────────────────────────────────────────────────────
 class ReferralModel(Base):
@@ -327,6 +332,24 @@ class PickupSettingsModel(Base):
     updated_at            = Column(String, nullable=True)
 
 
+# ── Pickup / Delivery Locations ─────────────────────────────────────────────────
+# Admin-managed spots customers can select at checkout — a bakery-run pickup
+# spot, a campus dropoff, or "deliver to one place" (just add that place as a
+# location like any other, no separate delivery-specific model needed).
+# is_active=False hides a location from the public /locations list and the
+# order form without deleting it, so past orders that reference it keep
+# working. Time slots stay tied to the single global PickupSettingsModel
+# above — every active location shares the same next_pickup_date/slots.
+class PickupLocationModel(Base):
+    __tablename__ = "pickup_locations"
+    id         = Column(Integer, primary_key=True, index=True)
+    name       = Column(String)
+    address    = Column(String)
+    notes      = Column(String, nullable=True)   # e.g. "campus gate", "leave with front desk"
+    is_active  = Column(Boolean, default=True)
+    created_at = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 # ── Notifications ──────────────────────────────────────────────────────────────
 # Created automatically when an admin updates an order's status.
 
@@ -427,6 +450,7 @@ def _migrate_sqlite_columns():
             "pickup_time_window":        "ALTER TABLE orders ADD COLUMN pickup_time_window VARCHAR",
             "official_pickup_datetime":  "ALTER TABLE orders ADD COLUMN official_pickup_datetime VARCHAR",
             "pickup_reminder_sent":      "ALTER TABLE orders ADD COLUMN pickup_reminder_sent BOOLEAN DEFAULT 0",
+            "location_id":               "ALTER TABLE orders ADD COLUMN location_id INTEGER",
         }
         for column, ddl in new_columns.items():
             if column not in existing:
@@ -469,6 +493,7 @@ def _migrate_postgres_columns():
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_time_window VARCHAR",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS official_pickup_datetime VARCHAR",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_reminder_sent BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE orders ADD COLUMN IF NOT EXISTS location_id INTEGER",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expires_at VARCHAR",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expiry_reminder_sent BOOLEAN DEFAULT FALSE",
         ]:

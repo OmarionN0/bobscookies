@@ -59,8 +59,27 @@ function Order({ cart, token, showToast, username, clearCart }) {
       .finally(() => setSettingsLoading(false));
   }, []);
 
-  const orderingPaused = !settingsLoading && (
+  // ── Pickup/delivery locations (admin-managed) ───────────────────────────────
+  const [locations, setLocations] = useState([]);
+  const [locationsLoading, setLocationsLoading] = useState(true);
+  const [locationId, setLocationId] = useState("");
+
+  useEffect(() => {
+    fetch(`${API}/locations`)
+      .then(res => res.json())
+      .then(data => {
+        const list = Array.isArray(data) ? data : [];
+        setLocations(list);
+        // Only one option — auto-select it, same as the read-only pickup date.
+        if (list.length === 1) setLocationId(String(list[0].id));
+      })
+      .catch(() => setLocations([]))
+      .finally(() => setLocationsLoading(false));
+  }, []);
+
+  const orderingPaused = !settingsLoading && !locationsLoading && (
     !pickupSettings?.next_pickup_date || !pickupSettings?.available_time_slots?.length
+    || locations.length === 0
   );
 
   // ── Pay-at-pickup confirmation (shown instead of redirecting to Stripe) ────
@@ -105,6 +124,10 @@ function Order({ cart, token, showToast, username, clearCart }) {
     }
     if (!timeSlot) {
       showToast("Please select a pickup time slot");
+      return;
+    }
+    if (!locationId) {
+      showToast("Please select a pickup location");
       return;
     }
 
@@ -158,6 +181,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
             delivery_address: "",
             payment_method:      "pay_at_pickup",
             time_slot_start:     timeSlot,
+            location_id:         parseInt(locationId, 10),
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -187,6 +211,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
           totalSavings,
           totalCookies,
           pickupTimeLabel:  `${data.pickup_date} — ${data.time_slot}`,
+          locationName:     data.location_name,
+          locationAddress:  data.location_address,
         });
         if (clearCart) clearCart();
         setLoading(false);
@@ -256,6 +282,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
           totalDue={pickupConfirmation.totalDue}
           discountApplied={pickupConfirmation.discountApplied}
           rewardCode={pickupConfirmation.rewardCode}
+          locationName={pickupConfirmation.locationName}
+          locationAddress={pickupConfirmation.locationAddress}
           onNewOrder={() => { setPickupConfirmation(null); navigate("/bundles"); }}
         />
       </main>
@@ -382,7 +410,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
 
           {/* ── Pickup date (admin-set, read-only) + time slot ──────────────── */}
           <div className="field-wrapper full-width">
-            {settingsLoading ? (
+            {(settingsLoading || locationsLoading) ? (
               <p style={{ color: "var(--muted)" }}>Loading pickup availability...</p>
             ) : orderingPaused ? (
               <p className="pickup-paused-notice">
@@ -403,6 +431,26 @@ function Order({ cart, token, showToast, username, clearCart }) {
               </>
             )}
           </div>
+
+          {/* ── Pickup location ──────────────────────────────────────────────── */}
+          {!orderingPaused && locations.length === 1 ? (
+            <div className="field-wrapper full-width">
+              <p className="pickup-date-readonly">
+                📍 Pickup location: <strong>{locations[0].name}</strong> — {locations[0].address}
+                {locations[0].notes && <><br /><em>{locations[0].notes}</em></>}
+              </p>
+            </div>
+          ) : !orderingPaused && locations.length > 1 && (
+            <div className="field-wrapper full-width">
+              <label htmlFor="location">Pickup Location</label>
+              <select id="location" value={locationId} onChange={e => setLocationId(e.target.value)} required>
+                <option value="" disabled>Select a location</option>
+                {locations.map(loc => (
+                  <option key={loc.id} value={loc.id}>{loc.name} — {loc.address}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* ── Pickup notice ──────────────────────────────────────────────── */}
           <div className="field-wrapper full-width">
@@ -475,7 +523,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
           </p>
         ) : (
           (() => {
-            const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && !loading;
+            const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && locationId && !loading;
             return (
               <button
                 type="submit"
