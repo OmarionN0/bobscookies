@@ -33,7 +33,7 @@ from database import (
     PasswordResetModel, DailyLimitModel, NotificationModel,
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
-    PickupSettingsModel, PickupLocationModel,
+    PickupSettingsModel, PickupLocationModel, LocationPickupDateModel,
     generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
@@ -377,6 +377,18 @@ class PickupLocationUpdate(BaseModel):
     # None/omitted = leave as-is; explicit null or [] clears a custom
     # override back to the shared default (see edit_location below).
     time_slots: Optional[list[TimeSlot]] = None
+
+class LocationDateCreate(BaseModel):
+    pickup_date: str          # "YYYY-MM-DD"
+    is_active:   bool = True
+    # None = this date uses the location's own time_slots (which itself
+    # falls back to the shared default) — same pattern one tier up.
+    time_slots:  Optional[list[TimeSlot]] = None
+
+class LocationDateUpdate(BaseModel):
+    pickup_date: Optional[str]  = None
+    is_active:   Optional[bool] = None
+    time_slots:  Optional[list[TimeSlot]] = None
 
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 
@@ -815,6 +827,15 @@ def location_to_dict(location: PickupLocationModel) -> dict:
         "notes": location.notes or "", "is_active": location.is_active,
         # None = this location uses the shared default slots, not its own.
         "time_slots": location.time_slots,
+    }
+
+
+def location_date_to_dict(d: LocationPickupDateModel) -> dict:
+    return {
+        "id": d.id, "location_id": d.location_id, "pickup_date": d.pickup_date,
+        "is_active": d.is_active,
+        # None = this date uses the location's own time_slots.
+        "time_slots": d.time_slots,
     }
 
 
@@ -1834,10 +1855,153 @@ def delete_location(location_id: int, token: str, request: Request, db: Session 
         return {"error": "Location not found"}
 
     name = db_location.name
+    # Orphaned date rows would just sit there unused (nothing queries them
+    # without a valid location_id) — deleting them keeps the table tidy.
+    db.query(LocationPickupDateModel).filter(LocationPickupDateModel.location_id == location_id).delete()
     db.delete(db_location)
     db.commit()
     log_action(db, admin.username, "location_deleted", name, request=request)
     return {"message": f"{name} deleted!"}
+
+
+# ── Per-Location Pickup Dates ────────────────────────────────────────────────
+# A location's date list is independent of every other location's — one spot
+# can run multiple dates while another still just uses the shared global
+# next_pickup_date (zero custom dates here = fall back entirely, same
+# pattern as PickupLocationModel.time_slots). create_checkout_session
+# resolves the 2-tier date fallback + 3-tier time-slot fallback together.
+
+@app.get("/locations/{location_id}/dates")
+def get_active_location_dates(location_id: int, db: Session = Depends(get_db)):
+    """Public — active, upcoming dates only, for the order form's date picker."""
+    today = datetime.now(BAKERY_TIMEZONE).date().isoformat()
+    dates = db.query(LocationPickupDateModel).filter(
+        LocationPickupDateModel.location_id == location_id,
+        LocationPickupDateModel.is_active == True,
+        LocationPickupDateModel.pickup_date >= today,
+    ).order_by(LocationPickupDateModel.pickup_date).all()
+    return [location_date_to_dict(d) for d in dates]
+
+
+@app.get("/admin/locations/{location_id}/dates")
+def get_all_location_dates(location_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    dates = db.query(LocationPickupDateModel).filter(
+        LocationPickupDateModel.location_id == location_id
+    ).order_by(LocationPickupDateModel.pickup_date).all()
+    return [location_date_to_dict(d) for d in dates]
+
+
+@app.post("/admin/locations/{location_id}/dates")
+def add_location_date(location_id: int, data: LocationDateCreate, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    location = db.query(PickupLocationModel).filter(PickupLocationModel.id == location_id).first()
+    if not location:
+        return {"error": "Location not found"}
+
+    try:
+        parsed_date = datetime.strptime(data.pickup_date, "%Y-%m-%d").date()
+    except ValueError:
+        return {"error": "Invalid pickup_date — use YYYY-MM-DD"}
+    if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
+        return {"error": "pickup_date can't be in the past"}
+
+    if data.is_active:
+        dup = db.query(LocationPickupDateModel).filter(
+            LocationPickupDateModel.location_id == location_id,
+            LocationPickupDateModel.pickup_date == data.pickup_date,
+            LocationPickupDateModel.is_active == True,
+        ).first()
+        if dup:
+            return {"error": f"{location.name} already has an active pickup date for {data.pickup_date}"}
+
+    date_slots = None
+    if data.time_slots:
+        date_slots, slot_error = build_time_slots(data.time_slots)
+        if slot_error:
+            return {"error": slot_error}
+
+    db_date = LocationPickupDateModel(
+        location_id=location_id, pickup_date=data.pickup_date,
+        is_active=data.is_active, time_slots=date_slots,
+    )
+    db.add(db_date)
+    db.commit()
+    db.refresh(db_date)
+
+    log_action(db, admin.username, "location_date_added", f"{location.name} / {data.pickup_date}", request=request)
+    return {"message": f"Pickup date {data.pickup_date} added for {location.name}!", "id": db_date.id}
+
+
+@app.patch("/admin/locations/{location_id}/dates/{date_id}")
+def edit_location_date(location_id: int, date_id: int, data: LocationDateUpdate, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_date = db.query(LocationPickupDateModel).filter(
+        LocationPickupDateModel.id == date_id, LocationPickupDateModel.location_id == location_id
+    ).first()
+    if not db_date:
+        return {"error": "Pickup date not found"}
+
+    provided = data.dict(exclude_unset=True, exclude={"time_slots"})
+    if "pickup_date" in provided:
+        try:
+            parsed_date = datetime.strptime(provided["pickup_date"], "%Y-%m-%d").date()
+        except ValueError:
+            return {"error": "Invalid pickup_date — use YYYY-MM-DD"}
+        if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
+            return {"error": "pickup_date can't be in the past"}
+
+    new_date   = provided.get("pickup_date", db_date.pickup_date)
+    new_active = provided.get("is_active", db_date.is_active)
+    if new_active:
+        dup = db.query(LocationPickupDateModel).filter(
+            LocationPickupDateModel.location_id == location_id,
+            LocationPickupDateModel.pickup_date == new_date,
+            LocationPickupDateModel.is_active == True,
+            LocationPickupDateModel.id != date_id,
+        ).first()
+        if dup:
+            return {"error": f"This location already has another active pickup date for {new_date}"}
+
+    for field, value in provided.items():
+        setattr(db_date, field, value)
+
+    if "time_slots" in data.__fields_set__:
+        if not data.time_slots:   # None or [] -> fall back to the location's own time_slots
+            db_date.time_slots = None
+        else:
+            built_slots, slot_error = build_time_slots(data.time_slots)
+            if slot_error:
+                return {"error": slot_error}
+            db_date.time_slots = built_slots
+
+    db.commit()
+    log_action(db, admin.username, "location_date_edited", f"location #{location_id} / {db_date.pickup_date}", request=request)
+    return {"message": "Pickup date updated!"}
+
+
+@app.delete("/admin/locations/{location_id}/dates/{date_id}")
+def delete_location_date(location_id: int, date_id: int, token: str, request: Request, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_date = db.query(LocationPickupDateModel).filter(
+        LocationPickupDateModel.id == date_id, LocationPickupDateModel.location_id == location_id
+    ).first()
+    if not db_date:
+        return {"error": "Pickup date not found"}
+
+    pickup_date = db_date.pickup_date
+    db.delete(db_date)
+    db.commit()
+    log_action(db, admin.username, "location_date_deleted", f"location #{location_id} / {pickup_date}", request=request)
+    return {"message": f"Pickup date {pickup_date} deleted!"}
 
 
 # ── Admin: Users ───────────────────────────────────────────────────────────────
@@ -2733,6 +2897,9 @@ async def create_checkout_session(
     # free-text order description.
     order_items          = data.get("order_items", [])
     location_id          = data.get("location_id")
+    # Which LocationPickupDateModel row the customer chose — only required
+    # when that location actually has active custom dates (see below).
+    location_date_id     = data.get("location_date_id")
 
     if not items:
         raise HTTPException(status_code=400, detail="Cart is empty")
@@ -2752,17 +2919,41 @@ async def create_checkout_session(
         raise HTTPException(status_code=400, detail="That location is no longer available")
 
     # ── Pickup date + time slot (required) ─────────────────────────────────────
-    # pickup_date is no longer customer-chosen — it's whatever the admin has
-    # currently set as the next pickup date. If nothing's configured, ordering
-    # is effectively paused (matches the frontend's "Ordering temporarily
-    # paused" state — this 400 is the server-side backstop for that).
+    # pickup_date is customer-chosen only when the location has its own
+    # active custom dates; otherwise it's whatever the admin has set as the
+    # shared global next pickup date. If nothing's configured either way,
+    # ordering is effectively paused (matches the frontend's "Ordering
+    # temporarily paused" state — this 400 is the server-side backstop).
     #
-    # Time slots can be customized per-location (an admin covering multiple
-    # spots isn't in two places at once) — a location with its own time_slots
-    # uses those; one without falls back to the shared default list below.
+    # Time slots resolve in 3 tiers: the chosen date's own slots (if any) >
+    # the location's own default slots (if any) > the shared global default.
+    # An admin covering multiple spots isn't in two places at once, and may
+    # not even run every location on the same dates.
     pickup_settings = get_pickup_settings(db)
-    effective_slots = location.time_slots or pickup_settings.available_time_slots
-    if not pickup_settings.next_pickup_date or not effective_slots:
+    today = datetime.now(BAKERY_TIMEZONE).date().isoformat()
+    active_location_dates = db.query(LocationPickupDateModel).filter(
+        LocationPickupDateModel.location_id == location.id,
+        LocationPickupDateModel.is_active == True,
+        LocationPickupDateModel.pickup_date >= today,
+    ).all()
+
+    matched_date_row = None
+    if active_location_dates:
+        if not location_date_id:
+            raise HTTPException(status_code=400, detail="Please select a pickup date")
+        matched_date_row = next((d for d in active_location_dates if d.id == location_date_id), None)
+        if not matched_date_row:
+            raise HTTPException(status_code=400, detail="That pickup date is no longer available")
+        pickup_date = matched_date_row.pickup_date
+    else:
+        pickup_date = pickup_settings.next_pickup_date
+
+    effective_slots = (
+        (matched_date_row.time_slots if matched_date_row else None)
+        or location.time_slots
+        or pickup_settings.available_time_slots
+    )
+    if not pickup_date or not effective_slots:
         raise HTTPException(status_code=400, detail="Ordering is temporarily paused — no pickup date is currently available")
     if not time_slot_start:
         raise HTTPException(status_code=400, detail="Please select a pickup time slot")
@@ -2772,7 +2963,6 @@ async def create_checkout_session(
     if not matched_slot:
         raise HTTPException(status_code=400, detail="That time slot is no longer available")
 
-    pickup_date        = pickup_settings.next_pickup_date
     pickup_time_window = matched_slot["label"]  # human-readable snapshot, e.g. "1:00 PM - 2:00 PM"
     parsed_pickup_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
 

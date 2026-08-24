@@ -64,6 +64,15 @@ function Order({ cart, token, showToast, username, clearCart }) {
   const [locationsLoading, setLocationsLoading] = useState(true);
   const [locationId, setLocationId] = useState("");
 
+  // ── Per-location pickup dates ───────────────────────────────────────────────
+  // A location with its own active dates requires picking one; a location
+  // with none falls back entirely to the shared global next_pickup_date —
+  // same "off = default" pattern as time slots, one tier up. Declared before
+  // the locations-fetch effect below since it references setLocationDatesLoading.
+  const [locationDates, setLocationDates] = useState([]);
+  const [locationDatesLoading, setLocationDatesLoading] = useState(false);
+  const [locationDateId, setLocationDateId] = useState("");
+
   useEffect(() => {
     fetch(`${API}/locations`)
       .then(res => res.json())
@@ -71,31 +80,66 @@ function Order({ cart, token, showToast, username, clearCart }) {
         const list = Array.isArray(data) ? data : [];
         setLocations(list);
         // Only one option — auto-select it, same as the read-only pickup date.
-        if (list.length === 1) setLocationId(String(list[0].id));
+        if (list.length === 1) {
+          setLocationId(String(list[0].id));
+          setLocationDatesLoading(true);
+        }
       })
       .catch(() => setLocations([]))
       .finally(() => setLocationsLoading(false));
   }, []);
 
-  // Not requiring the shared default slots here — a location with its own
-  // custom hours can still be orderable even if the default list is empty.
-  const orderingPaused = !settingsLoading && !locationsLoading && (
-    !pickupSettings?.next_pickup_date || locations.length === 0
+  // Not requiring the shared default date/slots here — a location with its
+  // own custom dates/hours can still be orderable even if the shared
+  // defaults are empty. Only "no active location at all" fully pauses things.
+  const orderingPaused = !settingsLoading && !locationsLoading && locations.length === 0;
+
+  const selectedLocation = locations.find(l => String(l.id) === String(locationId)) || null;
+
+  useEffect(() => {
+    if (!locationId) return;
+    fetch(`${API}/locations/${locationId}/dates`)
+      .then(res => res.json())
+      .then(data => {
+        const list = Array.isArray(data) ? data : [];
+        setLocationDates(list);
+        // Only one option — auto-select it, same as the single-location case.
+        if (list.length === 1) setLocationDateId(String(list[0].id));
+      })
+      .catch(() => setLocationDates([]))
+      .finally(() => setLocationDatesLoading(false));
+  }, [locationId]);
+
+  const hasCustomDates    = locationDates.length > 0;
+  const selectedDate      = locationDates.find(d => String(d.id) === String(locationDateId)) || null;
+  const effectivePickupDate = hasCustomDates ? (selectedDate?.pickup_date || null) : (pickupSettings?.next_pickup_date || null);
+  // A location with custom dates isn't "resolved" until one is actually
+  // picked — its dates can carry completely different time slots, so there's
+  // nothing sensible to show below until then.
+  const dateResolved = hasCustomDates ? Boolean(selectedDate) : Boolean(effectivePickupDate);
+
+  // 3-tier fallback: the chosen date's own slots > the location's own
+  // default slots > the shared global default — mirrors the identical
+  // fallback in main.py's create_checkout_session exactly.
+  const effectiveSlots = !selectedLocation ? [] : (
+    (selectedDate?.time_slots?.length ? selectedDate.time_slots : null)
+    || (selectedLocation.time_slots?.length ? selectedLocation.time_slots : null)
+    || (pickupSettings?.available_time_slots || [])
   );
 
-  // The slots actually offered depend on which location is selected — a
-  // location with its own custom hours uses those, otherwise the shared
-  // default list (see the backend's identical fallback in main.py).
-  const selectedLocation = locations.find(l => String(l.id) === String(locationId)) || null;
-  const effectiveSlots = selectedLocation
-    ? (selectedLocation.time_slots?.length ? selectedLocation.time_slots : (pickupSettings?.available_time_slots || []))
-    : [];
-
-  // A previously-picked slot may not exist for a newly-selected location —
-  // cleared directly in the location <select>'s onChange below (not an
-  // effect, since this is just responding to a user action).
+  // A previously-picked date/slot may not exist for a newly-selected
+  // location — cleared directly in the event handlers below (not an
+  // effect), since this is just responding to a user action.
   function handleLocationChange(newLocationId) {
     setLocationId(newLocationId);
+    setLocationDateId("");
+    setLocationDates([]);
+    setLocationDatesLoading(Boolean(newLocationId));
+    setTimeSlot("");
+  }
+
+  function handleDateChange(newDateId) {
+    setLocationDateId(newDateId);
     setTimeSlot("");
   }
 
@@ -141,6 +185,10 @@ function Order({ cart, token, showToast, username, clearCart }) {
     }
     if (!locationId) {
       showToast("Please select a pickup location");
+      return;
+    }
+    if (hasCustomDates && !locationDateId) {
+      showToast("Please select a pickup date");
       return;
     }
     if (!timeSlot) {
@@ -199,6 +247,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
             payment_method:      "pay_at_pickup",
             time_slot_start:     timeSlot,
             location_id:         parseInt(locationId, 10),
+            location_date_id:    hasCustomDates ? parseInt(locationDateId, 10) : null,
             total_cookies:    totalCookies,
             is_gift:          isGift,
             gift_message:     isGift ? giftMessage : "",
@@ -425,25 +474,22 @@ function Order({ cart, token, showToast, username, clearCart }) {
             </>
           )}
 
-          {/* ── Pickup date (admin-set, read-only) + location + time slot ───── */}
-          <div className="field-wrapper full-width">
-            {(settingsLoading || locationsLoading) ? (
+          {/* ── Ordering-paused notice (no active location at all) ──────────── */}
+          {(settingsLoading || locationsLoading) ? (
+            <div className="field-wrapper full-width">
               <p style={{ color: "var(--muted)" }}>Loading pickup availability...</p>
-            ) : orderingPaused ? (
+            </div>
+          ) : orderingPaused && (
+            <div className="field-wrapper full-width">
               <p className="pickup-paused-notice">
-                🚫 Ordering is temporarily paused — no pickup date is currently available. Please check back soon!
+                🚫 Ordering is temporarily paused — no pickup location is currently available. Please check back soon!
               </p>
-            ) : (
-              <p className="pickup-date-readonly">
-                📅 Ordering for pickup: <strong>{pickupSettings.next_pickup_date}</strong>
-              </p>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* ── Pickup location — chosen first, since it determines which
-                time slots are actually offered (a location's own hours, or
-                the shared default if it doesn't have custom ones) ──────── */}
-          {!orderingPaused && (
+                dates and time slots are actually offered ─────────────────── */}
+          {!orderingPaused && !settingsLoading && !locationsLoading && (
             locations.length === 1 ? (
               <div className="field-wrapper full-width">
                 <p className="pickup-date-readonly">
@@ -464,13 +510,41 @@ function Order({ cart, token, showToast, username, clearCart }) {
             )
           )}
 
-          {/* ── Pickup time slot — depends on the location above ────────────── */}
+          {/* ── Pickup date — depends on the location above; a location with
+                its own dates offers only those, otherwise the shared default ── */}
           {!orderingPaused && locationId && (
+            <div className="field-wrapper full-width">
+              {locationDatesLoading ? (
+                <p style={{ color: "var(--muted)" }}>Loading available dates...</p>
+              ) : hasCustomDates ? (
+                <>
+                  <label htmlFor="pickupDate">Pickup Date</label>
+                  <select id="pickupDate" value={locationDateId} onChange={e => handleDateChange(e.target.value)} required>
+                    <option value="" disabled>Select a date</option>
+                    {locationDates.map(d => (
+                      <option key={d.id} value={d.id}>{d.pickup_date}</option>
+                    ))}
+                  </select>
+                </>
+              ) : effectivePickupDate ? (
+                <p className="pickup-date-readonly">
+                  📅 Ordering for pickup: <strong>{effectivePickupDate}</strong>
+                </p>
+              ) : (
+                <p className="pickup-paused-notice">
+                  🚫 No pickup date is currently available for this location. Please check back soon!
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ── Pickup time slot — depends on the date above ─────────────────── */}
+          {!orderingPaused && locationId && dateResolved && (
             <div className="field-wrapper full-width">
               <label htmlFor="timeSlot">Pickup Time Slot</label>
               {effectiveSlots.length === 0 ? (
                 <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                  No time slots are available at this location yet — please check back soon.
+                  No time slots are available for this date yet — please check back soon.
                 </p>
               ) : (
                 <select id="timeSlot" value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
@@ -554,7 +628,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
           </p>
         ) : (
           (() => {
-            const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && locationId && !loading;
+            const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && locationId
+              && (!hasCustomDates || locationDateId) && !loading;
             return (
               <button
                 type="submit"

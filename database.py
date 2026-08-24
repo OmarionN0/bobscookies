@@ -356,6 +356,24 @@ class PickupLocationModel(Base):
     time_slots = Column(JSON, nullable=True)
 
 
+# ── Per-Location Pickup Dates ────────────────────────────────────────────────
+# A location with zero active rows here falls back entirely to the shared
+# global PickupSettingsModel.next_pickup_date — same "off = default" pattern
+# as PickupLocationModel.time_slots above, so locations that don't need this
+# keep working exactly as before. Each date can further override the
+# location's own time_slots (which itself falls back to the shared default),
+# giving a 3-tier fallback: date-specific slots > location default slots >
+# global default slots.
+class LocationPickupDateModel(Base):
+    __tablename__ = "location_pickup_dates"
+    id          = Column(Integer, primary_key=True, index=True)
+    location_id = Column(Integer, index=True)   # plain int, no FK constraint — matches location_id on OrderModel
+    pickup_date = Column(String)                # "YYYY-MM-DD"
+    is_active   = Column(Boolean, default=True)
+    time_slots  = Column(JSON, nullable=True)   # None = fall back to the location's own time_slots
+    created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 # ── Notifications ──────────────────────────────────────────────────────────────
 # Created automatically when an admin updates an order's status.
 

@@ -3,9 +3,15 @@
 // pickup date/time-slot selection (see Order.jsx). "Deliver to one place"
 // is just a location like any other — no separate delivery-specific code.
 //
-// Each location can either use the shared default time slots (set on the
-// Pickup Settings page) or its own custom hours — for an admin who can't
-// be everywhere at once and needs different windows per spot.
+// Two independent, tiered overrides per location:
+//  - Custom Hours: this location's own time_slots, or the shared default
+//    (Pickup Settings) if it doesn't have any.
+//  - Manage Dates: this location's own pickup dates (each optionally with
+//    ITS OWN time slots, falling back to the location's Custom Hours,
+//    which falls back to the shared default) — or the single shared
+//    global next_pickup_date if this location has no dates of its own.
+// An admin who can't be everywhere at once can give any location its own
+// hours, its own dates, both, or neither.
 
 import { useState, useEffect } from "react";
 
@@ -13,6 +19,100 @@ const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const HOUR_OPTIONS   = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const MINUTE_OPTIONS = ["00", "15", "30", "45"];
+
+// hour(1-12) + minute + AM/PM -> 24h "HH:MM", matching main.py's format.
+function to24h(hour12, minute, meridiem) {
+  let h = parseInt(hour12, 10) % 12;
+  if (meridiem === "PM") h += 12;
+  return `${String(h).padStart(2, "0")}:${minute}`;
+}
+
+function slotDisplayLabel(slot) {
+  const [sh, sm] = slot.start.split(":").map(Number);
+  const [eh, em] = slot.end.split(":").map(Number);
+  const fmt = (h, m) => {
+    const mer = h < 12 ? "AM" : "PM";
+    const h12 = h % 12 || 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${mer}`;
+  };
+  return `${fmt(sh, sm)} - ${fmt(eh, em)}`;
+}
+
+// Standalone (not a helper function called inline) since it needs its own
+// "new slot" draft state — several of these can be open at once (the
+// location form plus any date being edited), each independent.
+function TimeSlotEditor({ slots, onChange, onError }) {
+  const [newSlot, setNewSlot] = useState({
+    startHour: "1", startMinute: "00", startMeridiem: "PM",
+    endHour: "2",   endMinute: "00",   endMeridiem: "PM",
+  });
+
+  function handleAdd() {
+    const start = to24h(newSlot.startHour, newSlot.startMinute, newSlot.startMeridiem);
+    const end   = to24h(newSlot.endHour, newSlot.endMinute, newSlot.endMeridiem);
+    if (end <= start) {
+      if (onError) onError("Slot end time must be after the start time.");
+      return;
+    }
+    if (slots.some(s => s.start === start)) return; // already added
+    onChange([...slots, { start, end }].sort((a, b) => a.start.localeCompare(b.start)));
+  }
+
+  function handleRemove(start) {
+    onChange(slots.filter(s => s.start !== start));
+  }
+
+  return (
+    <div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
+        {slots.length === 0 && (
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No custom slots added yet.</span>
+        )}
+        {slots.map(slot => (
+          <div key={slot.start} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <span style={{ color: "var(--cream)" }}>{slotDisplayLabel(slot)}</span>
+            <button type="button" className="admin-action-btn admin-delete-btn"
+              style={{ padding: "2px 10px", fontSize: "0.75rem" }}
+              onClick={() => handleRemove(slot.start)}>
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>From</span>
+        <select className="status-select" value={newSlot.startHour}
+          onChange={e => setNewSlot(p => ({ ...p, startHour: e.target.value }))}>
+          {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
+        </select>
+        <select className="status-select" value={newSlot.startMinute}
+          onChange={e => setNewSlot(p => ({ ...p, startMinute: e.target.value }))}>
+          {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <select className="status-select" value={newSlot.startMeridiem}
+          onChange={e => setNewSlot(p => ({ ...p, startMeridiem: e.target.value }))}>
+          <option value="AM">AM</option>
+          <option value="PM">PM</option>
+        </select>
+        <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>to</span>
+        <select className="status-select" value={newSlot.endHour}
+          onChange={e => setNewSlot(p => ({ ...p, endHour: e.target.value }))}>
+          {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
+        </select>
+        <select className="status-select" value={newSlot.endMinute}
+          onChange={e => setNewSlot(p => ({ ...p, endMinute: e.target.value }))}>
+          {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+        </select>
+        <select className="status-select" value={newSlot.endMeridiem}
+          onChange={e => setNewSlot(p => ({ ...p, endMeridiem: e.target.value }))}>
+          <option value="AM">AM</option>
+          <option value="PM">PM</option>
+        </select>
+        <button type="button" className="admin-action-btn" onClick={handleAdd}>Add Slot</button>
+      </div>
+    </div>
+  );
+}
 
 function AdminLocations({ token, showToast }) {
   useEffect(() => { document.title = "Bob's Cookies | Admin - Locations"; }, []);
@@ -28,12 +128,16 @@ function AdminLocations({ token, showToast }) {
   };
   const [locationForm, setLocationForm]   = useState(blankLocationForm);
   const [showAddLocationForm, setShowAddLocationForm] = useState(false);
-  // Structured "Add Slot" inputs for the custom-hours editor — same pattern
-  // as AdminPickupSettings.jsx's default-slot picker.
-  const [newSlot, setNewSlot] = useState({
-    startHour: "1", startMinute: "00", startMeridiem: "PM",
-    endHour: "2",   endMinute: "00",   endMeridiem: "PM",
-  });
+
+  // ── Manage Dates (per location) ─────────────────────────────────────────────
+  const [expandedDatesFor, setExpandedDatesFor] = useState(null); // location id, or null
+  const [locationDates, setLocationDates]       = useState([]);
+  const [datesLoading, setDatesLoading]         = useState(false);
+  const blankDateForm = { pickup_date: "", is_active: true, useCustomSlots: false, timeSlots: [] };
+  const [dateForm, setDateForm]           = useState(blankDateForm);
+  const [showAddDateForm, setShowAddDateForm] = useState(false);
+  const [editingDateId, setEditingDateId] = useState(null);
+  const [deleteConfirmDate, setDeleteConfirmDate] = useState(null);
 
   useEffect(() => { fetchLocations(); }, []);
 
@@ -44,42 +148,6 @@ function AdminLocations({ token, showToast }) {
   }
 
   function handleLocationField(f, v) { setLocationForm(p => ({ ...p, [f]: v })); }
-
-  // hour(1-12) + minute + AM/PM -> 24h "HH:MM", matching main.py's format.
-  function to24h(hour12, minute, meridiem) {
-    let h = parseInt(hour12, 10) % 12;
-    if (meridiem === "PM") h += 12;
-    return `${String(h).padStart(2, "0")}:${minute}`;
-  }
-
-  function slotDisplayLabel(slot) {
-    const [sh, sm] = slot.start.split(":").map(Number);
-    const [eh, em] = slot.end.split(":").map(Number);
-    const fmt = (h, m) => {
-      const mer = h < 12 ? "AM" : "PM";
-      const h12 = h % 12 || 12;
-      return `${h12}:${String(m).padStart(2, "0")} ${mer}`;
-    };
-    return `${fmt(sh, sm)} - ${fmt(eh, em)}`;
-  }
-
-  function handleAddSlot() {
-    const start = to24h(newSlot.startHour, newSlot.startMinute, newSlot.startMeridiem);
-    const end   = to24h(newSlot.endHour, newSlot.endMinute, newSlot.endMeridiem);
-    if (end <= start) {
-      setAdminMsg("Slot end time must be after the start time.");
-      return;
-    }
-    if (locationForm.timeSlots.some(s => s.start === start)) return; // already added
-    setLocationForm(p => ({
-      ...p,
-      timeSlots: [...p.timeSlots, { start, end }].sort((a, b) => a.start.localeCompare(b.start)),
-    }));
-  }
-
-  function handleRemoveSlot(start) {
-    setLocationForm(p => ({ ...p, timeSlots: p.timeSlots.filter(s => s.start !== start) }));
-  }
 
   // useCustomSlots off (or no slots added) -> time_slots: null, meaning
   // "use the shared default" — matches how the backend treats a falsy list.
@@ -152,8 +220,101 @@ function AdminLocations({ token, showToast }) {
         if (d.error) { setAdminMsg(d.error); return; }
         showToast(d.message); setDeleteConfirmLocation(null);
         setLocations(p => p.filter(l => l.id !== id));
+        if (expandedDatesFor === id) setExpandedDatesFor(null);
       })
       .catch(() => { setDeleteConfirmLocation(null); setAdminMsg("Could not delete the location. Please try again."); });
+  }
+
+  // ── Manage Dates handlers ───────────────────────────────────────────────────
+  function toggleManageDates(location) {
+    if (expandedDatesFor === location.id) {
+      setExpandedDatesFor(null);
+      return;
+    }
+    setExpandedDatesFor(location.id);
+    setShowAddDateForm(false);
+    setEditingDateId(null);
+    setDateForm(blankDateForm);
+    fetchLocationDates(location.id);
+  }
+
+  function fetchLocationDates(locationId) {
+    setDatesLoading(true);
+    fetch(`${API}/admin/locations/${locationId}/dates?token=${token}`)
+      .then(r => r.json())
+      .then(d => { setLocationDates(Array.isArray(d) ? d : []); setDatesLoading(false); })
+      .catch(() => { setAdminMsg("Could not load dates. Check your connection and try refreshing."); setDatesLoading(false); });
+  }
+
+  function buildDatePayload() {
+    return {
+      pickup_date: dateForm.pickup_date, is_active: dateForm.is_active,
+      time_slots: dateForm.useCustomSlots ? dateForm.timeSlots : null,
+    };
+  }
+
+  function handleAddDate(e) {
+    e.preventDefault();
+    if (dateForm.useCustomSlots && dateForm.timeSlots.length === 0) {
+      setAdminMsg("Add at least one custom time slot for this date, or turn off custom hours to use the location's hours.");
+      return;
+    }
+    fetch(`${API}/admin/locations/${expandedDatesFor}/dates?token=${token}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildDatePayload()),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setDateForm(blankDateForm); setShowAddDateForm(false); fetchLocationDates(expandedDatesFor);
+    })
+      .catch(() => setAdminMsg("Could not add the date. Please try again."));
+  }
+
+  function startEditingDate(date) {
+    setEditingDateId(date.id);
+    setDateForm({
+      pickup_date: date.pickup_date, is_active: date.is_active,
+      useCustomSlots: Boolean(date.time_slots && date.time_slots.length),
+      timeSlots: (date.time_slots || []).map(s => ({ start: s.start, end: s.end })),
+    });
+    setShowAddDateForm(false);
+  }
+
+  function handleEditDate(e) {
+    e.preventDefault();
+    if (dateForm.useCustomSlots && dateForm.timeSlots.length === 0) {
+      setAdminMsg("Add at least one custom time slot for this date, or turn off custom hours to use the location's hours.");
+      return;
+    }
+    fetch(`${API}/admin/locations/${expandedDatesFor}/dates/${editingDateId}?token=${token}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildDatePayload()),
+    }).then(r => r.json()).then(d => {
+      if (d.error) { setAdminMsg(d.error); return; }
+      showToast(d.message); setEditingDateId(null); setDateForm(blankDateForm); fetchLocationDates(expandedDatesFor);
+    })
+      .catch(() => setAdminMsg("Could not save changes. Please try again."));
+  }
+
+  function handleToggleDateActive(date) {
+    fetch(`${API}/admin/locations/${expandedDatesFor}/dates/${date.id}?token=${token}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !date.is_active }),
+    }).then(r => r.json()).then(d => { if (!d.error) { showToast(d.message); fetchLocationDates(expandedDatesFor); } else { setAdminMsg(d.error); } })
+      .catch(() => setAdminMsg("Could not update the date. Please try again."));
+  }
+
+  function handleDeleteDate(id) {
+    if (deleteConfirmDate !== id) {
+      setDeleteConfirmDate(id);
+      return;
+    }
+    fetch(`${API}/admin/locations/${expandedDatesFor}/dates/${id}?token=${token}`, { method: "DELETE" })
+      .then(r => r.json()).then(d => {
+        if (d.error) { setAdminMsg(d.error); return; }
+        showToast(d.message); setDeleteConfirmDate(null);
+        setLocationDates(p => p.filter(dt => dt.id !== id));
+      })
+      .catch(() => { setDeleteConfirmDate(null); setAdminMsg("Could not delete the date. Please try again."); });
   }
 
   function LocationFormFields() {
@@ -193,52 +354,50 @@ function AdminLocations({ token, showToast }) {
 
         {locationForm.useCustomSlots && (
           <div className="field-wrapper full-width">
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
-              {locationForm.timeSlots.length === 0 && (
-                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No custom slots added yet.</span>
-              )}
-              {locationForm.timeSlots.map(slot => (
-                <div key={slot.start} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ color: "var(--cream)" }}>{slotDisplayLabel(slot)}</span>
-                  <button type="button" className="admin-action-btn admin-delete-btn"
-                    style={{ padding: "2px 10px", fontSize: "0.75rem" }}
-                    onClick={() => handleRemoveSlot(slot.start)}>
-                    Remove
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>From</span>
-              <select className="status-select" value={newSlot.startHour}
-                onChange={e => setNewSlot(p => ({ ...p, startHour: e.target.value }))}>
-                {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
-              </select>
-              <select className="status-select" value={newSlot.startMinute}
-                onChange={e => setNewSlot(p => ({ ...p, startMinute: e.target.value }))}>
-                {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <select className="status-select" value={newSlot.startMeridiem}
-                onChange={e => setNewSlot(p => ({ ...p, startMeridiem: e.target.value }))}>
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
-              <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>to</span>
-              <select className="status-select" value={newSlot.endHour}
-                onChange={e => setNewSlot(p => ({ ...p, endHour: e.target.value }))}>
-                {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
-              </select>
-              <select className="status-select" value={newSlot.endMinute}
-                onChange={e => setNewSlot(p => ({ ...p, endMinute: e.target.value }))}>
-                {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-              <select className="status-select" value={newSlot.endMeridiem}
-                onChange={e => setNewSlot(p => ({ ...p, endMeridiem: e.target.value }))}>
-                <option value="AM">AM</option>
-                <option value="PM">PM</option>
-              </select>
-              <button type="button" className="admin-action-btn" onClick={handleAddSlot}>Add Slot</button>
-            </div>
+            <TimeSlotEditor
+              slots={locationForm.timeSlots}
+              onChange={slots => handleLocationField("timeSlots", slots)}
+              onError={setAdminMsg}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function DateFormFields() {
+    return (
+      <div className="form-grid">
+        <div className="field-wrapper"><label>Pickup Date</label>
+          <input type="date" className="admin-datetime-input" value={dateForm.pickup_date}
+            onChange={e => setDateForm(p => ({ ...p, pickup_date: e.target.value }))} required /></div>
+        <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
+          <label style={{ marginBottom: 0 }}>Active</label>
+          <input type="checkbox" checked={dateForm.is_active}
+            onChange={e => setDateForm(p => ({ ...p, is_active: e.target.checked }))}
+            style={{ width: "auto", accentColor: "var(--gold)" }} />
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+            {dateForm.is_active ? "Selectable at checkout" : "Hidden from the order form"}
+          </span>
+        </div>
+        <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
+          <label style={{ marginBottom: 0 }}>Custom Hours for this date</label>
+          <input type="checkbox" checked={dateForm.useCustomSlots}
+            onChange={e => setDateForm(p => ({ ...p, useCustomSlots: e.target.checked }))}
+            style={{ width: "auto", accentColor: "var(--gold)" }} />
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+            {dateForm.useCustomSlots
+              ? "This date has its own pickup times"
+              : "Uses this location's hours (or the shared default, if this location doesn't have custom hours either)"}
+          </span>
+        </div>
+        {dateForm.useCustomSlots && (
+          <div className="field-wrapper full-width">
+            <TimeSlotEditor
+              slots={dateForm.timeSlots}
+              onChange={slots => setDateForm(p => ({ ...p, timeSlots: slots }))}
+              onError={setAdminMsg}
+            />
           </div>
         )}
       </div>
@@ -249,8 +408,8 @@ function AdminLocations({ token, showToast }) {
     <div>
       <h1 style={{ margin: 0 }}>Locations</h1>
       <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "8px" }}>
-        Customers pick one of your active locations at checkout, on the pickup date set on the Pickup Settings page.
-        Give a location its own hours if you can't be there for the default window.
+        Customers pick one of your active locations at checkout. Give a location its own hours if you can't be there
+        for the default window, or its own dates if it doesn't run on the shared schedule at all.
       </p>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px" }}>
@@ -310,6 +469,9 @@ function AdminLocations({ token, showToast }) {
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button className="admin-action-btn" onClick={() => toggleManageDates(location)}>
+                    {expandedDatesFor === location.id ? "Hide Dates" : "Manage Dates"}
+                  </button>
                   <button className="admin-action-btn" onClick={() => handleToggleLocationActive(location)}>
                     {location.is_active ? "Hide" : "Show"}
                   </button>
@@ -318,6 +480,81 @@ function AdminLocations({ token, showToast }) {
                     {deleteConfirmLocation === location.id ? `Sure? Delete ${location.name}?` : "Delete"}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* ── Manage Dates panel ── */}
+            {expandedDatesFor === location.id && (
+              <div className="admin-cookie-panel" style={{ marginTop: "-4px", marginBottom: "12px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+                  <h3 style={{ color: "var(--gold-light)", margin: 0 }}>Dates for {location.name}</h3>
+                  <button className="admin-action-btn" type="button"
+                    onClick={() => { setShowAddDateForm(p => !p); setEditingDateId(null); setDateForm(blankDateForm); }}>
+                    {showAddDateForm ? "Cancel" : "+ Add Date"}
+                  </button>
+                </div>
+                <p style={{ color: "var(--muted)", fontSize: "0.82rem", marginBottom: "12px" }}>
+                  {locationDates.filter(d => d.is_active).length === 0
+                    ? "No active dates — this location currently falls back to the shared global pickup date."
+                    : "This location only offers the active dates below — the shared global date is ignored while any exist."}
+                </p>
+
+                {showAddDateForm && (
+                  <form className="admin-cookie-form" onSubmit={handleAddDate} style={{ marginBottom: "16px" }}>
+                    {DateFormFields()}
+                    <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                      <button type="submit">Add Date</button>
+                      <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                        onClick={() => { setShowAddDateForm(false); setDateForm(blankDateForm); }}>Cancel</button>
+                    </div>
+                  </form>
+                )}
+
+                {datesLoading ? (
+                  <p style={{ color: "var(--muted)" }}>Loading dates...</p>
+                ) : locationDates.length === 0 ? (
+                  <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No dates added for this location yet.</p>
+                ) : (
+                  locationDates.map(date => (
+                    <div key={date.id}>
+                      {editingDateId === date.id ? (
+                        <form className="admin-cookie-form" onSubmit={handleEditDate} style={{ marginBottom: "12px" }}>
+                          {DateFormFields()}
+                          <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
+                            <button type="submit">Save Changes</button>
+                            <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
+                              onClick={() => { setEditingDateId(null); setDateForm(blankDateForm); }}>Cancel</button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div className="cart-item admin-cookie-row" style={{ marginBottom: "8px" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
+                            <span style={{ color: "var(--cream)", fontWeight: 600 }}>
+                              {date.pickup_date}
+                              {date.is_active
+                                ? <span style={{ marginLeft: "8px", fontSize: "0.72rem", color: "#4caf70" }}>Active</span>
+                                : <span style={{ marginLeft: "8px", fontSize: "0.72rem", color: "var(--muted)" }}>Hidden</span>}
+                            </span>
+                            <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+                              {date.time_slots && date.time_slots.length > 0
+                                ? `🕐 This date's own hours: ${date.time_slots.map(s => s.label).join(", ")}`
+                                : "🕐 Uses this location's hours"}
+                            </span>
+                          </div>
+                          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                            <button className="admin-action-btn" onClick={() => handleToggleDateActive(date)}>
+                              {date.is_active ? "Hide" : "Show"}
+                            </button>
+                            <button className="admin-action-btn" onClick={() => startEditingDate(date)}>Edit</button>
+                            <button className="admin-action-btn admin-delete-btn" onClick={() => handleDeleteDate(date.id)}>
+                              {deleteConfirmDate === date.id ? "Sure?" : "Delete"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             )}
           </div>
