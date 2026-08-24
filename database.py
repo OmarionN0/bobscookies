@@ -348,6 +348,12 @@ class PickupLocationModel(Base):
     notes      = Column(String, nullable=True)   # e.g. "campus gate", "leave with front desk"
     is_active  = Column(Boolean, default=True)
     created_at = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+    # Per-location override of PickupSettingsModel.available_time_slots — an
+    # admin who can't be everywhere at once can give each location its own
+    # hours. NULL/empty means "use the shared default slots for all
+    # locations" (PickupSettingsModel.available_time_slots); same
+    # {start,end,label} shape either way.
+    time_slots = Column(JSON, nullable=True)
 
 
 # ── Notifications ──────────────────────────────────────────────────────────────
@@ -452,6 +458,12 @@ def _migrate_sqlite_columns():
             "pickup_reminder_sent":      "ALTER TABLE orders ADD COLUMN pickup_reminder_sent BOOLEAN DEFAULT 0",
             "location_id":               "ALTER TABLE orders ADD COLUMN location_id INTEGER",
         }
+        # pickup_locations is new enough it may already exist without
+        # time_slots, depending on when the table was first created —
+        # migrate it the same way the orders columns above are.
+        existing_locations = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(pickup_locations)")}
+        if "time_slots" not in existing_locations:
+            conn.exec_driver_sql("ALTER TABLE pickup_locations ADD COLUMN time_slots TEXT")
         for column, ddl in new_columns.items():
             if column not in existing:
                 conn.exec_driver_sql(ddl)
@@ -494,6 +506,7 @@ def _migrate_postgres_columns():
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS official_pickup_datetime VARCHAR",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS pickup_reminder_sent BOOLEAN DEFAULT FALSE",
             "ALTER TABLE orders ADD COLUMN IF NOT EXISTS location_id INTEGER",
+            "ALTER TABLE pickup_locations ADD COLUMN IF NOT EXISTS time_slots JSON",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expires_at VARCHAR",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expiry_reminder_sent BOOLEAN DEFAULT FALSE",
         ]:

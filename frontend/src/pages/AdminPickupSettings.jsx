@@ -130,6 +130,10 @@ function AdminPickupSettings({ token, showToast }) {
   return (
     <div>
       <h1 style={{ color: "var(--gold)" }}>Pickup Settings</h1>
+      <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+        The pickup date here applies to every location. These time slots are the <strong>default</strong> —
+        any location without its own custom hours (set on the Locations page) uses this list.
+      </p>
       {pickupSettings && (
         <p style={{ color: "var(--muted)", fontSize: "0.88rem", margin: "12px 0" }}>
           Currently live: {pickupSettings.next_pickup_date

@@ -2,10 +2,17 @@
 // pick one of the active locations at checkout alongside the existing
 // pickup date/time-slot selection (see Order.jsx). "Deliver to one place"
 // is just a location like any other — no separate delivery-specific code.
+//
+// Each location can either use the shared default time slots (set on the
+// Pickup Settings page) or its own custom hours — for an admin who can't
+// be everywhere at once and needs different windows per spot.
 
 import { useState, useEffect } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+const HOUR_OPTIONS   = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const MINUTE_OPTIONS = ["00", "15", "30", "45"];
 
 function AdminLocations({ token, showToast }) {
   useEffect(() => { document.title = "Bob's Cookies | Admin - Locations"; }, []);
@@ -15,9 +22,18 @@ function AdminLocations({ token, showToast }) {
   const [locations, setLocations]         = useState([]);
   const [editingLocation, setEditingLocation] = useState(null);
   const [deleteConfirmLocation, setDeleteConfirmLocation] = useState(null);
-  const blankLocationForm = { name: "", address: "", notes: "", is_active: true };
+  const blankLocationForm = {
+    name: "", address: "", notes: "", is_active: true,
+    useCustomSlots: false, timeSlots: [], // [{start:"13:00", end:"14:00"}]
+  };
   const [locationForm, setLocationForm]   = useState(blankLocationForm);
   const [showAddLocationForm, setShowAddLocationForm] = useState(false);
+  // Structured "Add Slot" inputs for the custom-hours editor — same pattern
+  // as AdminPickupSettings.jsx's default-slot picker.
+  const [newSlot, setNewSlot] = useState({
+    startHour: "1", startMinute: "00", startMeridiem: "PM",
+    endHour: "2",   endMinute: "00",   endMeridiem: "PM",
+  });
 
   useEffect(() => { fetchLocations(); }, []);
 
@@ -29,11 +45,61 @@ function AdminLocations({ token, showToast }) {
 
   function handleLocationField(f, v) { setLocationForm(p => ({ ...p, [f]: v })); }
 
+  // hour(1-12) + minute + AM/PM -> 24h "HH:MM", matching main.py's format.
+  function to24h(hour12, minute, meridiem) {
+    let h = parseInt(hour12, 10) % 12;
+    if (meridiem === "PM") h += 12;
+    return `${String(h).padStart(2, "0")}:${minute}`;
+  }
+
+  function slotDisplayLabel(slot) {
+    const [sh, sm] = slot.start.split(":").map(Number);
+    const [eh, em] = slot.end.split(":").map(Number);
+    const fmt = (h, m) => {
+      const mer = h < 12 ? "AM" : "PM";
+      const h12 = h % 12 || 12;
+      return `${h12}:${String(m).padStart(2, "0")} ${mer}`;
+    };
+    return `${fmt(sh, sm)} - ${fmt(eh, em)}`;
+  }
+
+  function handleAddSlot() {
+    const start = to24h(newSlot.startHour, newSlot.startMinute, newSlot.startMeridiem);
+    const end   = to24h(newSlot.endHour, newSlot.endMinute, newSlot.endMeridiem);
+    if (end <= start) {
+      setAdminMsg("Slot end time must be after the start time.");
+      return;
+    }
+    if (locationForm.timeSlots.some(s => s.start === start)) return; // already added
+    setLocationForm(p => ({
+      ...p,
+      timeSlots: [...p.timeSlots, { start, end }].sort((a, b) => a.start.localeCompare(b.start)),
+    }));
+  }
+
+  function handleRemoveSlot(start) {
+    setLocationForm(p => ({ ...p, timeSlots: p.timeSlots.filter(s => s.start !== start) }));
+  }
+
+  // useCustomSlots off (or no slots added) -> time_slots: null, meaning
+  // "use the shared default" — matches how the backend treats a falsy list.
+  function buildLocationPayload() {
+    return {
+      name: locationForm.name, address: locationForm.address, notes: locationForm.notes,
+      is_active: locationForm.is_active,
+      time_slots: locationForm.useCustomSlots ? locationForm.timeSlots : null,
+    };
+  }
+
   function handleAddLocation(e) {
     e.preventDefault();
+    if (locationForm.useCustomSlots && locationForm.timeSlots.length === 0) {
+      setAdminMsg("Add at least one custom time slot, or turn off custom hours to use the default.");
+      return;
+    }
     fetch(`${API}/admin/locations?token=${token}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(locationForm),
+      body: JSON.stringify(buildLocationPayload()),
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setLocationForm(blankLocationForm); setShowAddLocationForm(false); fetchLocations();
@@ -43,16 +109,24 @@ function AdminLocations({ token, showToast }) {
 
   function startEditingLocation(location) {
     setEditingLocation(location.id);
-    setLocationForm({ name: location.name, address: location.address,
-      notes: location.notes || "", is_active: location.is_active });
+    setLocationForm({
+      name: location.name, address: location.address, notes: location.notes || "",
+      is_active: location.is_active,
+      useCustomSlots: Boolean(location.time_slots && location.time_slots.length),
+      timeSlots: (location.time_slots || []).map(s => ({ start: s.start, end: s.end })),
+    });
     setShowAddLocationForm(false);
   }
 
   function handleEditLocation(e) {
     e.preventDefault();
+    if (locationForm.useCustomSlots && locationForm.timeSlots.length === 0) {
+      setAdminMsg("Add at least one custom time slot, or turn off custom hours to use the default.");
+      return;
+    }
     fetch(`${API}/admin/locations/${editingLocation}?token=${token}`, {
       method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(locationForm),
+      body: JSON.stringify(buildLocationPayload()),
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setEditingLocation(null); setLocationForm(blankLocationForm); fetchLocations();
@@ -103,6 +177,70 @@ function AdminLocations({ token, showToast }) {
             {locationForm.is_active ? "Selectable at checkout" : "Hidden from the order form"}
           </span>
         </div>
+
+        {/* ── Custom hours for this location ── */}
+        <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px", marginTop: "8px" }}>
+          <label style={{ marginBottom: 0 }}>Custom Hours</label>
+          <input type="checkbox" checked={locationForm.useCustomSlots}
+            onChange={e => handleLocationField("useCustomSlots", e.target.checked)}
+            style={{ width: "auto", accentColor: "var(--gold)" }} />
+          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+            {locationForm.useCustomSlots
+              ? "This location has its own pickup times"
+              : "Uses the default pickup times (set on Pickup Settings) — same as all other locations without custom hours"}
+          </span>
+        </div>
+
+        {locationForm.useCustomSlots && (
+          <div className="field-wrapper full-width">
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginBottom: "12px" }}>
+              {locationForm.timeSlots.length === 0 && (
+                <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>No custom slots added yet.</span>
+              )}
+              {locationForm.timeSlots.map(slot => (
+                <div key={slot.start} style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span style={{ color: "var(--cream)" }}>{slotDisplayLabel(slot)}</span>
+                  <button type="button" className="admin-action-btn admin-delete-btn"
+                    style={{ padding: "2px 10px", fontSize: "0.75rem" }}
+                    onClick={() => handleRemoveSlot(slot.start)}>
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>From</span>
+              <select className="status-select" value={newSlot.startHour}
+                onChange={e => setNewSlot(p => ({ ...p, startHour: e.target.value }))}>
+                {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
+              </select>
+              <select className="status-select" value={newSlot.startMinute}
+                onChange={e => setNewSlot(p => ({ ...p, startMinute: e.target.value }))}>
+                {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <select className="status-select" value={newSlot.startMeridiem}
+                onChange={e => setNewSlot(p => ({ ...p, startMeridiem: e.target.value }))}>
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+              <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>to</span>
+              <select className="status-select" value={newSlot.endHour}
+                onChange={e => setNewSlot(p => ({ ...p, endHour: e.target.value }))}>
+                {HOUR_OPTIONS.map(h => <option key={h} value={h}>{h}</option>)}
+              </select>
+              <select className="status-select" value={newSlot.endMinute}
+                onChange={e => setNewSlot(p => ({ ...p, endMinute: e.target.value }))}>
+                {MINUTE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <select className="status-select" value={newSlot.endMeridiem}
+                onChange={e => setNewSlot(p => ({ ...p, endMeridiem: e.target.value }))}>
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+              <button type="button" className="admin-action-btn" onClick={handleAddSlot}>Add Slot</button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -111,7 +249,8 @@ function AdminLocations({ token, showToast }) {
     <div>
       <h1 style={{ margin: 0 }}>Locations</h1>
       <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "8px" }}>
-        Customers pick one of your active locations at checkout, alongside the pickup date/time set on the Pickup Settings page.
+        Customers pick one of your active locations at checkout, on the pickup date set on the Pickup Settings page.
+        Give a location its own hours if you can't be there for the default window.
       </p>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px" }}>
@@ -164,6 +303,11 @@ function AdminLocations({ token, showToast }) {
                   {location.notes && (
                     <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic" }}>{location.notes}</span>
                   )}
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+                    {location.time_slots && location.time_slots.length > 0
+                      ? `🕐 Custom hours: ${location.time_slots.map(s => s.label).join(", ")}`
+                      : "🕐 Uses default hours"}
+                  </span>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   <button className="admin-action-btn" onClick={() => handleToggleLocationActive(location)}>

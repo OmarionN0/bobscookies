@@ -77,10 +77,27 @@ function Order({ cart, token, showToast, username, clearCart }) {
       .finally(() => setLocationsLoading(false));
   }, []);
 
+  // Not requiring the shared default slots here — a location with its own
+  // custom hours can still be orderable even if the default list is empty.
   const orderingPaused = !settingsLoading && !locationsLoading && (
-    !pickupSettings?.next_pickup_date || !pickupSettings?.available_time_slots?.length
-    || locations.length === 0
+    !pickupSettings?.next_pickup_date || locations.length === 0
   );
+
+  // The slots actually offered depend on which location is selected — a
+  // location with its own custom hours uses those, otherwise the shared
+  // default list (see the backend's identical fallback in main.py).
+  const selectedLocation = locations.find(l => String(l.id) === String(locationId)) || null;
+  const effectiveSlots = selectedLocation
+    ? (selectedLocation.time_slots?.length ? selectedLocation.time_slots : (pickupSettings?.available_time_slots || []))
+    : [];
+
+  // A previously-picked slot may not exist for a newly-selected location —
+  // cleared directly in the location <select>'s onChange below (not an
+  // effect, since this is just responding to a user action).
+  function handleLocationChange(newLocationId) {
+    setLocationId(newLocationId);
+    setTimeSlot("");
+  }
 
   // ── Pay-at-pickup confirmation (shown instead of redirecting to Stripe) ────
   const [pickupConfirmation, setPickupConfirmation] = useState(null);
@@ -122,12 +139,12 @@ function Order({ cart, token, showToast, username, clearCart }) {
       showToast("Ordering is temporarily paused — no pickup date is available right now");
       return;
     }
-    if (!timeSlot) {
-      showToast("Please select a pickup time slot");
-      return;
-    }
     if (!locationId) {
       showToast("Please select a pickup location");
+      return;
+    }
+    if (!timeSlot) {
+      showToast("Please select a pickup time slot");
       return;
     }
 
@@ -408,7 +425,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
             </>
           )}
 
-          {/* ── Pickup date (admin-set, read-only) + time slot ──────────────── */}
+          {/* ── Pickup date (admin-set, read-only) + location + time slot ───── */}
           <div className="field-wrapper full-width">
             {(settingsLoading || locationsLoading) ? (
               <p style={{ color: "var(--muted)" }}>Loading pickup availability...</p>
@@ -417,38 +434,52 @@ function Order({ cart, token, showToast, username, clearCart }) {
                 🚫 Ordering is temporarily paused — no pickup date is currently available. Please check back soon!
               </p>
             ) : (
-              <>
-                <p className="pickup-date-readonly">
-                  📅 Ordering for pickup: <strong>{pickupSettings.next_pickup_date}</strong>
-                </p>
-                <label htmlFor="timeSlot">Pickup Time Slot</label>
-                <select id="timeSlot" value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
-                  <option value="" disabled>Select a time slot</option>
-                  {pickupSettings.available_time_slots.map(slot => (
-                    <option key={slot.start} value={slot.start}>{slot.label}</option>
-                  ))}
-                </select>
-              </>
+              <p className="pickup-date-readonly">
+                📅 Ordering for pickup: <strong>{pickupSettings.next_pickup_date}</strong>
+              </p>
             )}
           </div>
 
-          {/* ── Pickup location ──────────────────────────────────────────────── */}
-          {!orderingPaused && locations.length === 1 ? (
+          {/* ── Pickup location — chosen first, since it determines which
+                time slots are actually offered (a location's own hours, or
+                the shared default if it doesn't have custom ones) ──────── */}
+          {!orderingPaused && (
+            locations.length === 1 ? (
+              <div className="field-wrapper full-width">
+                <p className="pickup-date-readonly">
+                  📍 Pickup location: <strong>{locations[0].name}</strong> — {locations[0].address}
+                  {locations[0].notes && <><br /><em>{locations[0].notes}</em></>}
+                </p>
+              </div>
+            ) : (
+              <div className="field-wrapper full-width">
+                <label htmlFor="location">Pickup Location</label>
+                <select id="location" value={locationId} onChange={e => handleLocationChange(e.target.value)} required>
+                  <option value="" disabled>Select a location</option>
+                  {locations.map(loc => (
+                    <option key={loc.id} value={loc.id}>{loc.name} — {loc.address}</option>
+                  ))}
+                </select>
+              </div>
+            )
+          )}
+
+          {/* ── Pickup time slot — depends on the location above ────────────── */}
+          {!orderingPaused && locationId && (
             <div className="field-wrapper full-width">
-              <p className="pickup-date-readonly">
-                📍 Pickup location: <strong>{locations[0].name}</strong> — {locations[0].address}
-                {locations[0].notes && <><br /><em>{locations[0].notes}</em></>}
-              </p>
-            </div>
-          ) : !orderingPaused && locations.length > 1 && (
-            <div className="field-wrapper full-width">
-              <label htmlFor="location">Pickup Location</label>
-              <select id="location" value={locationId} onChange={e => setLocationId(e.target.value)} required>
-                <option value="" disabled>Select a location</option>
-                {locations.map(loc => (
-                  <option key={loc.id} value={loc.id}>{loc.name} — {loc.address}</option>
-                ))}
-              </select>
+              <label htmlFor="timeSlot">Pickup Time Slot</label>
+              {effectiveSlots.length === 0 ? (
+                <p style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                  No time slots are available at this location yet — please check back soon.
+                </p>
+              ) : (
+                <select id="timeSlot" value={timeSlot} onChange={e => setTimeSlot(e.target.value)} required>
+                  <option value="" disabled>Select a time slot</option>
+                  {effectiveSlots.map(slot => (
+                    <option key={slot.start} value={slot.start}>{slot.label}</option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 

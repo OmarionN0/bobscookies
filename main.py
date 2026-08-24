@@ -283,18 +283,6 @@ class BundleCreate(BaseModel):
     category: str
     badge: Optional[str] = None
 
-class PickupLocationCreate(BaseModel):
-    name: str
-    address: str
-    notes: str = ""
-    is_active: bool = True
-
-class PickupLocationUpdate(BaseModel):
-    name:      Optional[str]  = None
-    address:   Optional[str]  = None
-    notes:     Optional[str]  = None
-    is_active: Optional[bool] = None
-
 class BundleOrderItem(BaseModel):
     bundle_name: str
     flavor: str
@@ -373,6 +361,23 @@ class PickupSettingsUpdate(BaseModel):
     available_time_slots: list[TimeSlot]
     force:                bool = False  # bypass the active-orders warning (see below)
 
+class PickupLocationCreate(BaseModel):
+    name: str
+    address: str
+    notes: str = ""
+    is_active: bool = True
+    # None = use the shared default slots (PickupSettingsUpdate.available_time_slots above).
+    time_slots: Optional[list[TimeSlot]] = None
+
+class PickupLocationUpdate(BaseModel):
+    name:       Optional[str]        = None
+    address:    Optional[str]        = None
+    notes:      Optional[str]        = None
+    is_active:  Optional[bool]       = None
+    # None/omitted = leave as-is; explicit null or [] clears a custom
+    # override back to the shared default (see edit_location below).
+    time_slots: Optional[list[TimeSlot]] = None
+
 VALID_STATUSES = ["Pending", "Contacted", "Baking", "Ready", "Completed"]
 
 # Pickup lifecycle — separate from VALID_STATUSES above, which governs the
@@ -403,6 +408,27 @@ def slot_label(start: str, end: str) -> str:
     sh, sm = parse_24h_time(start)
     eh, em = parse_24h_time(end)
     return f"{format_12h_label(sh, sm)} - {format_12h_label(eh, em)}"
+
+
+def build_time_slots(slots: list) -> tuple[list, Optional[str]]:
+    """
+    Validates a list of TimeSlot inputs and builds {start,end,label} dicts,
+    auto-sorted chronologically. Returns (built_slots, None) on success or
+    ([], error_message) on failure. Shared by PATCH /admin/pickup-settings
+    (the default slots) and the locations endpoints (per-location overrides)
+    — both accept the same raw {start,end} shape.
+    """
+    built = []
+    for slot in slots:
+        start_parsed = parse_24h_time(slot.start)
+        end_parsed   = parse_24h_time(slot.end)
+        if not start_parsed or not end_parsed:
+            return [], f"Invalid time in slot {slot.start}-{slot.end} — use 24h HH:MM"
+        if end_parsed <= start_parsed:
+            return [], f"Slot end ({slot.end}) must be after start ({slot.start})"
+        built.append({"start": slot.start, "end": slot.end, "label": slot_label(slot.start, slot.end)})
+    built.sort(key=lambda s: s["start"])
+    return built, None
 
 # ── Notification system config ────────────────────────────────────────────────
 ADMIN_NOTIFICATION_EMAIL = os.getenv("ADMIN_NOTIFICATION_EMAIL", "ordersbobscookies@gmail.com")
@@ -787,6 +813,8 @@ def location_to_dict(location: PickupLocationModel) -> dict:
     return {
         "id": location.id, "name": location.name, "address": location.address,
         "notes": location.notes or "", "is_active": location.is_active,
+        # None = this location uses the shared default slots, not its own.
+        "time_slots": location.time_slots,
     }
 
 
@@ -1656,19 +1684,11 @@ def update_pickup_settings(data: PickupSettingsUpdate, token: str, request: Requ
     # Validate every slot's start/end are real 24h times with end after start.
     # Structured hour/AM-PM pickers on the frontend make this basically
     # impossible to violate through the UI, but a direct API caller could.
-    built_slots = []
-    for slot in data.available_time_slots:
-        start_parsed = parse_24h_time(slot.start)
-        end_parsed   = parse_24h_time(slot.end)
-        if not start_parsed or not end_parsed:
-            return {"error": f"Invalid time in slot {slot.start}-{slot.end} — use 24h HH:MM"}
-        if end_parsed <= start_parsed:
-            return {"error": f"Slot end ({slot.end}) must be after start ({slot.start})"}
-        built_slots.append({"start": slot.start, "end": slot.end, "label": slot_label(slot.start, slot.end)})
-
-    # Always chronological — removes the whole "warn if added out of order"
-    # problem by construction instead of policing admin input after the fact.
-    built_slots.sort(key=lambda s: s["start"])
+    # build_time_slots also sorts chronologically — removes the whole "warn
+    # if added out of order" problem by construction, not by policing input.
+    built_slots, slot_error = build_time_slots(data.available_time_slots)
+    if slot_error:
+        return {"error": slot_error}
 
     settings = get_pickup_settings(db)
     old_date, old_slots = settings.next_pickup_date, settings.available_time_slots
@@ -1744,9 +1764,16 @@ def add_location(location: PickupLocationCreate, token: str, request: Request, d
     if not location.name.strip() or not location.address.strip():
         return {"error": "Name and address are required"}
 
+    location_slots = None
+    if location.time_slots:
+        location_slots, slot_error = build_time_slots(location.time_slots)
+        if slot_error:
+            return {"error": slot_error}
+
     db_location = PickupLocationModel(
         name=location.name.strip(), address=location.address.strip(),
         notes=location.notes.strip(), is_active=location.is_active,
+        time_slots=location_slots,
     )
     db.add(db_location)
     db.commit()
@@ -1767,13 +1794,25 @@ def edit_location(location_id: int, location: PickupLocationUpdate, token: str, 
         return {"error": "Location not found"}
 
     old_active = db_location.is_active
-    updates = location.dict(exclude_unset=True)
+    # time_slots needs validation/building, not a raw pass-through — handled
+    # separately below. __fields_set__ (not just truthiness) distinguishes
+    # "omitted, leave as-is" from "explicitly null/[], clear the override".
+    updates = location.dict(exclude_unset=True, exclude={"time_slots"})
     if "name" in updates and not updates["name"].strip():
         return {"error": "Name cannot be empty"}
     if "address" in updates and not updates["address"].strip():
         return {"error": "Address cannot be empty"}
     for field, value in updates.items():
         setattr(db_location, field, value.strip() if isinstance(value, str) else value)
+
+    if "time_slots" in location.__fields_set__:
+        if not location.time_slots:   # None or [] -> clear the override, use the shared default
+            db_location.time_slots = None
+        else:
+            built_slots, slot_error = build_time_slots(location.time_slots)
+            if slot_error:
+                return {"error": slot_error}
+            db_location.time_slots = built_slots
     db.commit()
 
     # A pure active/inactive toggle gets its own clearer audit action label.
@@ -2717,13 +2756,18 @@ async def create_checkout_session(
     # currently set as the next pickup date. If nothing's configured, ordering
     # is effectively paused (matches the frontend's "Ordering temporarily
     # paused" state — this 400 is the server-side backstop for that).
+    #
+    # Time slots can be customized per-location (an admin covering multiple
+    # spots isn't in two places at once) — a location with its own time_slots
+    # uses those; one without falls back to the shared default list below.
     pickup_settings = get_pickup_settings(db)
-    if not pickup_settings.next_pickup_date or not pickup_settings.available_time_slots:
+    effective_slots = location.time_slots or pickup_settings.available_time_slots
+    if not pickup_settings.next_pickup_date or not effective_slots:
         raise HTTPException(status_code=400, detail="Ordering is temporarily paused — no pickup date is currently available")
     if not time_slot_start:
         raise HTTPException(status_code=400, detail="Please select a pickup time slot")
     matched_slot = next(
-        (s for s in pickup_settings.available_time_slots if s["start"] == time_slot_start), None
+        (s for s in effective_slots if s["start"] == time_slot_start), None
     )
     if not matched_slot:
         raise HTTPException(status_code=400, detail="That time slot is no longer available")
