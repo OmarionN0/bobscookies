@@ -24,7 +24,6 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
 
       {/* ── Desktop navigation links (hidden on mobile via CSS) ── */}
       <div className="navi-links">
-        <Link to="/">Home</Link>
         <Link to="/menu">Menu</Link>
         <Link to="/bundles">Bundles</Link>
         <Link to="/contact">Contact</Link>

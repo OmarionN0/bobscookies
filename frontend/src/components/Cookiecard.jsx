@@ -3,9 +3,10 @@ import CookieImage from "./CookieImage";
 
 // CookieCard — displays a single cookie flavor as a flippable card.
 // Clicking anywhere on the card flips it to reveal the full description and allergens.
-// No add-to-cart button — customers order through the bundle system on the menu page.
+// "Order Now" is a fast-path quick-add (see onOrderNow) — customers can still order
+// through the full bundle builder on the Bundles page.
 
-function CookieCard({ name, price, description, instock, allergens, image }) {
+function CookieCard({ name, price, description, instock, allergens, image, onOrderNow, orderNowDisabled, isMostPopular }) {
 
   // tracks whether the card is flipped or not
   const [flipped, setFlipped] = useState(false);
@@ -19,13 +20,32 @@ function CookieCard({ name, price, description, instock, allergens, image }) {
 
         {/* ── FRONT OF CARD — shows image and name ── */}
         <div className="card-front">
-          {/* cookie photo */}
-          <CookieImage src={image} name={name} width={400} height={300} />
+          {/* Auto-tagged from real order data once it clears a minimum order
+              count (see /cookies/most-popular) — not a manual admin toggle */}
+          {isMostPopular && <span className="card-popular-badge">🔥 Most Popular</span>}
+          {/* cookie photo — fixed height so it doesn't grow to fill the card
+              and push the name/button out of view */}
+          <CookieImage
+            src={image} name={name} width={400} height={300}
+            style={{ height: "150px", flexShrink: 0 }}
+          />
           {/* cookie name */}
-          <h2>{name}</h2>
+          <h2 style={{ margin: 0 }}>{name}</h2>
           {/* availability status */}
           {!instock && (
             <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Currently unavailable</span>
+          )}
+          {/* Quick-add: skips the flavor builder, drops a default bundle of this
+              flavor straight into the cart and takes the customer to checkout. */}
+          {instock && onOrderNow && (
+            <button
+              className="bundle-add-btn card-order-now-btn"
+              onClick={(e) => { e.stopPropagation(); onOrderNow(); }}
+              disabled={orderNowDisabled}
+              style={{ opacity: orderNowDisabled ? 0.45 : 1, cursor: orderNowDisabled ? "not-allowed" : "pointer" }}
+            >
+              Order Now 🍪
+            </button>
           )}
         </div>
 

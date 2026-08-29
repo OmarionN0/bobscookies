@@ -44,11 +44,12 @@ function HamburgerMenu({ cart, token, username, logout, isBirthday, isAdmin, the
           ✕
         </button>
 
-        {/* Brand name inside the panel */}
-        <p className="mobile-nav-brand">Bob's Cookies 🍪</p>
+        {/* Brand name inside the panel — links home, same as the desktop logo */}
+        <Link to="/" onClick={close} style={{ textDecoration: "none", color: "inherit" }}>
+          <p className="mobile-nav-brand">Bob's Cookies 🍪</p>
+        </Link>
 
         <nav className="mobile-nav-links">
-          <Link to="/"        onClick={close}>Home</Link>
           <Link to="/menu"    onClick={close}>Menu</Link>
           <Link to="/bundles" onClick={close}>Bundles</Link>
           <Link to="/contact" onClick={close}>Contact</Link>

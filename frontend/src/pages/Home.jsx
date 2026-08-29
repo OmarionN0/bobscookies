@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import useScrollReveal from "../hooks/useScrollReveal";
 import CookieImage from "../components/CookieImage";
 import CookieQuiz from "../components/CookieQuiz";
+import TikTokFeed from "../components/TikTokFeed";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -108,6 +109,9 @@ function Home() {
           </div>
         </section>
       )}
+
+      {/* ── TikTok feed — below Fan Favorites, lazy-loaded ──────────────────── */}
+      <TikTokFeed />
 
     </main>
   );

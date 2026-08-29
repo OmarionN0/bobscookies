@@ -34,10 +34,12 @@ from database import (
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
     PickupSettingsModel, PickupLocationModel, LocationPickupDateModel,
+    TikTokVideoModel,
     generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
 import re
+import requests
 from sqlalchemy.orm import Session
 from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -270,6 +272,10 @@ class FanFavoriteCreate(BaseModel):
     name: str
     description: str
     image: str = ""
+    sort_order: int = 0
+
+class TikTokVideoCreate(BaseModel):
+    url: str
     sort_order: int = 0
 
 class BundleCreate(BaseModel):
@@ -783,6 +789,62 @@ def home():
 @app.get("/cookies")
 def cookies(db: Session = Depends(get_db)):
     return db.query(CookieModel).all()
+
+
+# ── Most Popular flavor tag ─────────────────────────────────────────────────────
+# All-time counts (order volume is still small pre-launch, so a rolling window
+# would be noisy). Requires a minimum number of distinct paid orders before the
+# tag can appear, so it isn't misleading on thin data right after launch.
+MOST_POPULAR_MIN_ORDERS = 10
+
+# Matches the "Name ×N" tokens Bundles.jsx writes into a build-your-own bundle's
+# flavor string (e.g. "Chocolate Chip ×2, Biscoff ×1") — see handleAddBuild's
+# flavorStr. A bare name with no "×N" suffix means a quantity of 1.
+_FLAVOR_QTY_RE = re.compile(r"^(.*)\s×(\d+)$")
+
+
+def _flavor_order_counts(db: Session) -> dict:
+    """Returns {cookie_name: number of distinct paid, non-cancelled orders that
+    included that flavor}. OrderItemModel.cookie_name is a free-text string per
+    bundle line — for build-your-own bundles it can be a composite like
+    "Chocolate Chip ×2, Biscoff ×1", so it's split back into individual flavors
+    here. Sampler bundles ("Mixed flavors by Bob") don't record which flavors
+    Bob picked, so they're excluded — same for anything that isn't a real,
+    current flavor name."""
+    known_names = {name for (name,) in db.query(CookieModel.name).all()}
+
+    rows = db.query(OrderItemModel.order_id, OrderItemModel.cookie_name).join(
+        OrderModel, OrderModel.id == OrderItemModel.order_id
+    ).filter(
+        OrderModel.payment_status == "paid",
+        OrderModel.status != "Cancelled",
+    ).all()
+
+    orders_by_flavor: dict = {}
+    for order_id, cookie_name in rows:
+        if not cookie_name:
+            continue
+        for token in cookie_name.split(","):
+            token = token.strip()
+            match = _FLAVOR_QTY_RE.match(token)
+            flavor = match.group(1).strip() if match else token
+            if flavor not in known_names:
+                continue
+            orders_by_flavor.setdefault(flavor, set()).add(order_id)
+
+    return {flavor: len(order_ids) for flavor, order_ids in orders_by_flavor.items()}
+
+
+@app.get("/cookies/most-popular")
+def most_popular_cookie(db: Session = Depends(get_db)):
+    """Which single flavor gets the "🔥 Most Popular" badge on the Menu page."""
+    counts = _flavor_order_counts(db)
+    if not counts:
+        return {"flavor": None}
+    flavor, order_count = max(counts.items(), key=lambda kv: kv[1])
+    if order_count < MOST_POPULAR_MIN_ORDERS:
+        return {"flavor": None}
+    return {"flavor": flavor, "order_count": order_count}
 
 
 # ── Availability ───────────────────────────────────────────────────────────────
@@ -2563,6 +2625,148 @@ def delete_fan_favorite(favorite_id: int, token: str, db: Session = Depends(get_
     db.delete(db_favorite)
     db.commit()
     return {"message": "Fan favorite deleted"}
+
+
+# ── TikTok Feed (Home page, below Fan Favorites) ────────────────────────────────
+# Basic oEmbed (what this uses) is TikTok's public, unauthenticated embed API —
+# no app registration needed for it specifically. The developers.tiktok.com
+# signup/app/product-enablement is what Bob still needs to do by hand, but it's
+# for the *other*, longer-review TikTok API products (Content Posting, Research),
+# which this feature deliberately avoids.
+
+def tiktok_video_to_dict(v: TikTokVideoModel) -> dict:
+    return {
+        "id": v.id, "url": v.url, "sort_order": v.sort_order,
+        "embed_html": v.embed_html, "thumbnail_url": v.thumbnail_url,
+        "author_name": v.author_name, "title": v.title,
+    }
+
+
+def _fetch_tiktok_oembed(url: str) -> Optional[dict]:
+    """Calls TikTok's public oEmbed endpoint for one video URL. Returns None on
+    any failure (bad URL, network error, deleted video) — callers just leave
+    the existing cache (or lack of one) alone when this returns None."""
+    try:
+        resp = requests.get("https://www.tiktok.com/oembed", params={"url": url}, timeout=6)
+        resp.raise_for_status()
+        data = resp.json()
+    except Exception:
+        return None
+    # The returned html embeds its own <script src="tiktok.com/embed.js">, but
+    # a script tag inserted via dangerouslySetInnerHTML never executes anyway —
+    # the frontend loads embed.js itself, once, when the section scrolls into
+    # view. Strip it here so the cached HTML is just the blockquote.
+    html = re.sub(r"<script[^>]*>.*?</script>", "", data.get("html", ""), flags=re.DOTALL).strip()
+    if not html:
+        return None
+    return {
+        "embed_html":    html,
+        "thumbnail_url": data.get("thumbnail_url"),
+        "author_name":   data.get("author_name"),
+        "title":         data.get("title"),
+    }
+
+
+@app.get("/tiktok/feed")
+def get_tiktok_feed(db: Session = Depends(get_db)):
+    """Public — powers the homepage TikTok section. Serves cached oEmbed HTML;
+    only calls TikTok's API for videos that don't have a cached embed yet, so
+    a normal page load never hits it."""
+    videos = db.query(TikTokVideoModel).order_by(
+        TikTokVideoModel.sort_order, TikTokVideoModel.id
+    ).limit(6).all()
+
+    changed = False
+    for video in videos:
+        if video.embed_html:
+            continue
+        cached = _fetch_tiktok_oembed(video.url)
+        if cached:
+            video.embed_html    = cached["embed_html"]
+            video.thumbnail_url = cached["thumbnail_url"]
+            video.author_name   = cached["author_name"]
+            video.title         = cached["title"]
+            video.cached_at     = datetime.now(timezone.utc).isoformat()
+            changed = True
+    if changed:
+        db.commit()
+
+    # Videos whose oEmbed fetch never succeeded (bad URL, deleted video) are
+    # left out rather than shown as broken embeds.
+    return [tiktok_video_to_dict(v) for v in videos if v.embed_html]
+
+
+@app.get("/admin/tiktok")
+def list_tiktok_videos(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    videos = db.query(TikTokVideoModel).order_by(
+        TikTokVideoModel.sort_order, TikTokVideoModel.id
+    ).all()
+    return [tiktok_video_to_dict(v) for v in videos]
+
+
+@app.post("/admin/tiktok")
+def add_tiktok_video(video: TikTokVideoCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_video = TikTokVideoModel(
+        url=video.url, sort_order=video.sort_order,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    # Best-effort fetch now so the admin finds out immediately if the URL is
+    # bad, instead of the video silently never appearing on the homepage.
+    cached = _fetch_tiktok_oembed(video.url)
+    if cached:
+        db_video.embed_html    = cached["embed_html"]
+        db_video.thumbnail_url = cached["thumbnail_url"]
+        db_video.author_name   = cached["author_name"]
+        db_video.title         = cached["title"]
+        db_video.cached_at     = datetime.now(timezone.utc).isoformat()
+    db.add(db_video)
+    db.commit()
+    db.refresh(db_video)
+    if not cached:
+        return {"message": "Video added, but couldn't preview it — double check the URL.", "id": db_video.id}
+    return {"message": "TikTok video added!", "id": db_video.id}
+
+
+@app.put("/admin/tiktok/{video_id}")
+def edit_tiktok_video(video_id: int, video: TikTokVideoCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_video = db.query(TikTokVideoModel).filter(TikTokVideoModel.id == video_id).first()
+    if not db_video:
+        return {"error": "Video not found"}
+    url_changed  = video.url != db_video.url
+    db_video.url = video.url
+    db_video.sort_order = video.sort_order
+    if url_changed:
+        # Old cached embed was for a different video — refetch (or clear it).
+        cached = _fetch_tiktok_oembed(video.url)
+        db_video.embed_html    = cached["embed_html"]    if cached else None
+        db_video.thumbnail_url = cached["thumbnail_url"] if cached else None
+        db_video.author_name   = cached["author_name"]   if cached else None
+        db_video.title         = cached["title"]         if cached else None
+        db_video.cached_at     = datetime.now(timezone.utc).isoformat() if cached else None
+    db.commit()
+    return {"message": "Video updated!"}
+
+
+@app.delete("/admin/tiktok/{video_id}")
+def delete_tiktok_video(video_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    db_video = db.query(TikTokVideoModel).filter(TikTokVideoModel.id == video_id).first()
+    if not db_video:
+        return {"error": "Video not found"}
+    db.delete(db_video)
+    db.commit()
+    return {"message": "Video removed"}
 
 
 # ── Catering Inquiries ─────────────────────────────────────────────────────────

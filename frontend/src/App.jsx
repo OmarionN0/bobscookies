@@ -26,6 +26,7 @@ import AdminPickupSettings from "./pages/AdminPickupSettings";
 import AdminLocations from "./pages/AdminLocations";
 import AdminRewards from "./pages/AdminRewards";
 import AdminMenu from "./pages/AdminMenu";
+import AdminTikTok from "./pages/AdminTikTok";
 import AdminBusiness from "./pages/AdminBusiness";
 import Footer from "./components/Footer";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -280,8 +281,8 @@ function App() {
       {/* Routes decides which page to show based on the URL */}
       <Routes>
         <Route path="/"         element={<Home />} />
-        {/* Menu shows flavors only — no purchasing happens here */}
-        <Route path="/menu"     element={<Menu />} />
+        {/* Menu shows flavors — "Order Now" quick-adds a default bundle to cart */}
+        <Route path="/menu"     element={<Menu addToCart={addToCart} showToast={showToast} />} />
         {/* Bundles is the main selling page — all add-to-cart actions happen here */}
         <Route path="/bundles"  element={<Bundles addToCart={addToCart} showToast={showToast} />} />
         <Route path="/about"    element={<About />} />
@@ -316,6 +317,7 @@ function App() {
           <Route path="locations"       element={<AdminLocations token={token} showToast={showToast} />} />
           <Route path="rewards"         element={<AdminRewards token={token} />} />
           <Route path="menu"            element={<AdminMenu token={token} showToast={showToast} />} />
+          <Route path="tiktok"          element={<AdminTikTok token={token} showToast={showToast} />} />
           <Route path="business"        element={<AdminBusiness token={token} showToast={showToast} />} />
         </Route>
         <Route path="/privacy"        element={<PrivacyPolicy />} />

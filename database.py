@@ -225,6 +225,23 @@ class FanFavoriteModel(Base):
     created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
 
 
+# ── TikTok Feed (Home page, below Fan Favorites) ────────────────────────────────
+class TikTokVideoModel(Base):
+    __tablename__ = "tiktok_videos"
+    id            = Column(Integer, primary_key=True, index=True)
+    url           = Column(String, nullable=False)
+    # Controls feed order, ascending. Ties broken by id.
+    sort_order    = Column(Integer, default=0)
+    # Cached oEmbed response (see /tiktok/feed) — fetched once per video, not
+    # on every page load. embed_html stays null until the first successful fetch.
+    embed_html    = Column(String, nullable=True)
+    thumbnail_url = Column(String, nullable=True)
+    author_name   = Column(String, nullable=True)
+    title         = Column(String, nullable=True)
+    cached_at     = Column(String, nullable=True)
+    created_at    = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 # ── Bundle System ──────────────────────────────────────────────────────────────
 class BundleModel(Base):
     __tablename__ = "bundles"

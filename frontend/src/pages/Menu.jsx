@@ -1,12 +1,18 @@
 // Menu.jsx — showcases the available cookie flavors.
 // Flip any card to see the full description and allergen info.
-// Purchasing happens on the /bundles page, not here.
+// "Order Now" quick-adds a default bundle of that flavor and jumps to the
+// cart; the full flavor-mixing builder still lives on the /bundles page.
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CookieCard from "../components/Cookiecard";
 import CookieCardSkeleton from "../components/CookieCardSkeleton";
 import lemonImg from "../components/Lemon (2).png";
+
+// The bundle size "Order Now" quick-adds by default. Change this if order data
+// shows a different pack size converts better than the 4-Pack.
+const QUICK_ORDER_BUNDLE_CATEGORY = "everyday";
+const QUICK_ORDER_BUNDLE_QUANTITY = 4;
 
 // Only "lemon" still needs a local override — there's no Lemon flavor in the
 // database yet. Biscoff, Red Velvet, Triple Chocolate, and Chocolate Fudge
@@ -21,13 +27,17 @@ function localImage(name) {
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-function Menu() {
+function Menu({ addToCart, showToast }) {
   useEffect(() => { document.title = "Bob's Cookies | Our Menu"; }, []);
 
+  const navigate = useNavigate();
+
   const [cookies, setCookies]           = useState([]);
+  const [bundles, setBundles]           = useState([]);
   const [searchCookie, setSearchCookie] = useState("");
   const [loading, setLoading]           = useState(true);
   const [availability, setAvailability] = useState(null);
+  const [mostPopular, setMostPopular]   = useState(null);
 
   const filteredCookies = cookies.filter(c =>
     c.name.toLowerCase().includes(searchCookie.toLowerCase())
@@ -36,13 +46,39 @@ function Menu() {
   useEffect(() => {
     Promise.all([
       fetch(`${API}/cookies`).then(r => r.json()),
+      fetch(`${API}/bundles`).then(r => r.json()),
       fetch(`${API}/availability`).then(r => r.json()),
-    ]).then(([cookieData, availData]) => {
+      fetch(`${API}/cookies/most-popular`).then(r => r.json()),
+    ]).then(([cookieData, bundleData, availData, popularData]) => {
       setCookies(Array.isArray(cookieData) ? cookieData : []);
+      setBundles(Array.isArray(bundleData) ? bundleData : []);
       setAvailability(availData);
+      setMostPopular(popularData?.flavor ?? null);
       setLoading(false);
     });
   }, []);
+
+  const soldOut = availability && (!availability.is_open || availability.remaining <= 0);
+
+  // The default quick-add bundle — a "4 Pack" everyday box, all one flavor.
+  const quickOrderBundle = bundles.find(
+    b => b.category === QUICK_ORDER_BUNDLE_CATEGORY && b.quantity === QUICK_ORDER_BUNDLE_QUANTITY
+  );
+
+  // "Order Now" — quick-adds a full bundle of this single flavor and jumps
+  // straight to the cart. The cart stays fully editable from there.
+  function handleOrderNow(cookie) {
+    if (!addToCart || !quickOrderBundle || soldOut) return;
+    addToCart({
+      bundleId: quickOrderBundle.id, bundleName: quickOrderBundle.name,
+      category: quickOrderBundle.category, bundleQty: 1,
+      cookieCount: quickOrderBundle.quantity,
+      flavors: { [cookie.name]: quickOrderBundle.quantity }, flavor: cookie.name,
+      price: quickOrderBundle.price, savings: quickOrderBundle.savings || 0,
+    });
+    if (showToast) showToast(`${quickOrderBundle.name} of ${cookie.name} added! 🍪`);
+    navigate("/cart");
+  }
 
   function availClass() {
     if (!availability) return "";
@@ -98,6 +134,9 @@ function Menu() {
                 instock={cookie.instock}
                 allergens={cookie.allergens}
                 image={localImage(cookie.name) ?? cookie.image}
+                onOrderNow={addToCart ? () => handleOrderNow(cookie) : undefined}
+                orderNowDisabled={soldOut || !quickOrderBundle}
+                isMostPopular={cookie.name === mostPopular}
               />
             ))}
           </div>
