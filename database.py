@@ -226,20 +226,21 @@ class FanFavoriteModel(Base):
 
 
 # ── TikTok Feed (Home page, below Fan Favorites) ────────────────────────────────
+# Videos are self-hosted (uploaded by the admin to Cloudinary, same pattern as
+# cookie photos) rather than TikTok's own oEmbed widget — TikTok's embed can't
+# be autoplayed/looped or restyled to match the site (no JS API, no postMessage
+# events for play/pause/ended; confirmed by testing the embed directly), so a
+# native <video loop autoplay> of the admin's own clip is what actually delivers
+# looping playback and site-matching styling.
 class TikTokVideoModel(Base):
     __tablename__ = "tiktok_videos"
-    id            = Column(Integer, primary_key=True, index=True)
-    url           = Column(String, nullable=False)
+    id          = Column(Integer, primary_key=True, index=True)
+    video_url   = Column(String, nullable=False)   # Cloudinary-hosted clip — what actually plays
+    tiktok_url  = Column(String, nullable=True)    # optional "View on TikTok" link
+    caption     = Column(String, nullable=True)
     # Controls feed order, ascending. Ties broken by id.
-    sort_order    = Column(Integer, default=0)
-    # Cached oEmbed response (see /tiktok/feed) — fetched once per video, not
-    # on every page load. embed_html stays null until the first successful fetch.
-    embed_html    = Column(String, nullable=True)
-    thumbnail_url = Column(String, nullable=True)
-    author_name   = Column(String, nullable=True)
-    title         = Column(String, nullable=True)
-    cached_at     = Column(String, nullable=True)
-    created_at    = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+    sort_order  = Column(Integer, default=0)
+    created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
 
 
 # ── Bundle System ──────────────────────────────────────────────────────────────

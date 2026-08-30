@@ -52,9 +52,6 @@ function Home() {
         <p>Freshly Baked Cookies</p>
       </section>
 
-      {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
-      <CookieQuiz />
-
       {/* ── Cookie of the Week (only shown when admin has set one) ─────────── */}
       {featured && (
         <section className="cotw-section" ref={cotmwRef}>
@@ -110,7 +107,10 @@ function Home() {
         </section>
       )}
 
-      {/* ── TikTok feed — below Fan Favorites, lazy-loaded ──────────────────── */}
+      {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
+      <CookieQuiz />
+
+      {/* ── TikTok feed — last, below Fan Favorites and the Quiz, lazy-loaded ── */}
       <TikTokFeed />
 
     </main>

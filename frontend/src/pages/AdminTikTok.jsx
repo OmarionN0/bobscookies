@@ -1,8 +1,10 @@
-// AdminTikTok.jsx — manage which TikTok videos appear in the homepage feed
-// (below Fan Favorites). Add a video's URL, reorder with Feed Order (lowest
-// first, same convention as Fan Favorites' Carousel Order), remove any time.
-// Each video's oEmbed preview is fetched and cached the moment it's added, so
-// a bad URL is caught here instead of silently never showing up on Home.jsx.
+// AdminTikTok.jsx — manage the video clips shown in the homepage TikTok
+// section (below Fan Favorites). Each entry is an uploaded video FILE, not a
+// pasted TikTok URL — TikTok's own oEmbed widget can't be autoplayed, looped,
+// or restyled to match the site (no JS API, no play/pause/ended events; this
+// was confirmed by testing the embed directly), so the actual playback comes
+// from a native <video loop autoplay> of the same clip Bob already posted to
+// TikTok. The TikTok URL is kept only as an optional "View on TikTok" link.
 
 import { useState, useEffect } from "react";
 
@@ -16,9 +18,10 @@ function AdminTikTok({ token, showToast }) {
   const [videos, setVideos]           = useState([]);
   const [editingVideo, setEditingVideo] = useState(null);
   const [deleteConfirmVideo, setDeleteConfirmVideo] = useState(null);
-  const blankVideoForm = { url: "", sort_order: "0" };
+  const blankVideoForm = { video_url: "", tiktok_url: "", caption: "", sort_order: "0" };
   const [videoForm, setVideoForm]     = useState(blankVideoForm);
   const [showAddVideoForm, setShowAddVideoForm] = useState(false);
+  const [videoUploading, setVideoUploading] = useState(false);
   const [saving, setSaving]           = useState(false);
 
   useEffect(() => { fetchVideos(); }, []);
@@ -31,12 +34,28 @@ function AdminTikTok({ token, showToast }) {
 
   function handleVideoField(f, v) { setVideoForm(p => ({ ...p, [f]: v })); }
 
+  function handleVideoFileUpload(file) {
+    if (!file) return;
+    setVideoUploading(true);
+    const body = new FormData();
+    body.append("file", file);
+    fetch(`${API}/admin/upload-video?token=${token}`, { method: "POST", body })
+      .then(r => r.json())
+      .then(d => {
+        setVideoUploading(false);
+        if (d.error) { setAdminMsg(d.error); return; }
+        handleVideoField("video_url", d.url);
+      })
+      .catch(() => { setVideoUploading(false); setAdminMsg("Upload failed. Please try again."); });
+  }
+
   function handleAddVideo(e) {
     e.preventDefault();
+    if (!videoForm.video_url) { setAdminMsg("Upload a video file first."); return; }
     setSaving(true);
     fetch(`${API}/admin/tiktok?token=${token}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: videoForm.url, sort_order: parseInt(videoForm.sort_order) || 0 }),
+      body: JSON.stringify({ ...videoForm, sort_order: parseInt(videoForm.sort_order) || 0 }),
     }).then(r => r.json()).then(d => {
       setSaving(false);
       if (d.error) { setAdminMsg(d.error); return; }
@@ -47,16 +66,20 @@ function AdminTikTok({ token, showToast }) {
 
   function startEditingVideo(video) {
     setEditingVideo(video.id);
-    setVideoForm({ url: video.url, sort_order: String(video.sort_order) });
+    setVideoForm({
+      video_url: video.video_url, tiktok_url: video.tiktok_url || "",
+      caption: video.caption || "", sort_order: String(video.sort_order),
+    });
     setShowAddVideoForm(false);
   }
 
   function handleEditVideo(e) {
     e.preventDefault();
+    if (!videoForm.video_url) { setAdminMsg("A video file is required."); return; }
     setSaving(true);
     fetch(`${API}/admin/tiktok/${editingVideo}?token=${token}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: videoForm.url, sort_order: parseInt(videoForm.sort_order) || 0 }),
+      body: JSON.stringify({ ...videoForm, sort_order: parseInt(videoForm.sort_order) || 0 }),
     }).then(r => r.json()).then(d => {
       setSaving(false);
       if (d.error) { setAdminMsg(d.error); return; }
@@ -84,9 +107,27 @@ function AdminTikTok({ token, showToast }) {
   function VideoFormFields() {
     return (
       <div className="form-grid">
-        <div className="field-wrapper full-width"><label>TikTok Video URL</label>
-          <input type="url" placeholder="https://www.tiktok.com/@bobscookies.co/video/..." value={videoForm.url}
-            onChange={e => handleVideoField("url", e.target.value)} required /></div>
+        <div className="field-wrapper full-width">
+          <label>Video File</label>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0 }}>
+              {videoUploading ? "Uploading..." : videoForm.video_url ? "Replace Video" : "Upload Video"}
+              <input type="file" accept="video/mp4,video/quicktime,video/webm" style={{ display: "none" }}
+                disabled={videoUploading}
+                onChange={e => handleVideoFileUpload(e.target.files[0])} />
+            </label>
+            {videoForm.video_url && !videoUploading && (
+              <video src={videoForm.video_url} muted playsInline
+                style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "8px" }} />
+            )}
+          </div>
+        </div>
+        <div className="field-wrapper full-width"><label>TikTok URL (optional)</label>
+          <input type="url" placeholder="https://www.tiktok.com/@bobscookie.co/video/..." value={videoForm.tiktok_url}
+            onChange={e => handleVideoField("tiktok_url", e.target.value)} /></div>
+        <div className="field-wrapper full-width"><label>Caption (optional)</label>
+          <input type="text" placeholder="Shown under the video on the homepage" value={videoForm.caption}
+            onChange={e => handleVideoField("caption", e.target.value)} /></div>
         <div className="field-wrapper"><label>Feed Order</label>
           <input type="number" placeholder="0" value={videoForm.sort_order}
             onChange={e => handleVideoField("sort_order", e.target.value)} /></div>
@@ -98,8 +139,8 @@ function AdminTikTok({ token, showToast }) {
     <div>
       <h1 style={{ margin: 0 }}>TikTok Feed</h1>
       <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "8px" }}>
-        Videos shown in the TikTok section on the homepage, below Fan Favorites. Paste a video's URL from TikTok's
-        Share menu — up to 6 are shown, in Feed Order (lowest first).
+        Clips shown in the TikTok section on the homepage, below Fan Favorites. Upload the same video file you posted
+        to TikTok — up to 6 are shown, in Feed Order (lowest first), looping automatically.
       </p>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px" }}>
@@ -116,7 +157,7 @@ function AdminTikTok({ token, showToast }) {
           <form className="admin-cookie-form" onSubmit={handleAddVideo}>
             {VideoFormFields()}
             <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-              <button type="submit" disabled={saving}>{saving ? "Adding..." : "Add Video"}</button>
+              <button type="submit" disabled={saving || videoUploading}>{saving ? "Adding..." : "Add Video"}</button>
               <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
                 onClick={() => { setShowAddVideoForm(false); setVideoForm(blankVideoForm); }}>Cancel</button>
             </div>
@@ -124,7 +165,7 @@ function AdminTikTok({ token, showToast }) {
         </div>
       )}
 
-      {videos.length === 0 ? <p>No TikTok videos yet — add one to start the homepage feed.</p> : (
+      {videos.length === 0 ? <p>No videos yet — add one to start the homepage feed.</p> : (
         videos.map(video => (
           <div key={video.id}>
             {editingVideo === video.id ? (
@@ -133,7 +174,7 @@ function AdminTikTok({ token, showToast }) {
                 <form className="admin-cookie-form" onSubmit={handleEditVideo}>
                   {VideoFormFields()}
                   <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-                    <button type="submit" disabled={saving}>{saving ? "Saving..." : "Save Changes"}</button>
+                    <button type="submit" disabled={saving || videoUploading}>{saving ? "Saving..." : "Save Changes"}</button>
                     <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
                       onClick={() => { setEditingVideo(null); setVideoForm(blankVideoForm); }}>Cancel</button>
                   </div>
@@ -142,22 +183,22 @@ function AdminTikTok({ token, showToast }) {
             ) : (
               <div className="cart-item admin-cookie-row">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <div style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px",
-                    overflow: "hidden", background: "var(--surface-2)" }}>
-                    {video.thumbnail_url && (
-                      <img src={video.thumbnail_url} alt="" width={48} height={48}
-                        style={{ objectFit: "cover", width: "100%", height: "100%" }} />
-                    )}
-                  </div>
+                  <video src={video.video_url} muted playsInline
+                    style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px",
+                      objectFit: "cover", background: "var(--surface-2)" }} />
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
                     <span style={{ color: "var(--cream)", fontWeight: 600 }}>
-                      {video.title || video.url}
+                      {video.caption || `Video #${video.id}`}
                     </span>
                     <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                       Order {video.sort_order}
-                      {video.author_name ? ` · ${video.author_name}` : ""}
-                      {!video.embed_html && (
-                        <span style={{ color: "#e0a33e" }}> · Couldn't preview — check the URL</span>
+                      {video.tiktok_url && (
+                        <>
+                          {" · "}
+                          <a href={video.tiktok_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--gold)" }}>
+                            View on TikTok
+                          </a>
+                        </>
                       )}
                     </span>
                   </div>

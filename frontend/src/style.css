@@ -1263,30 +1263,61 @@ body.light-mode {
 
 .tiktok-feed-grid {
   display: grid;
-  /* Capped at TikTok's own embed width (its oEmbed max-width tops out around
-     605px, but it renders much narrower) so tiles hug the video instead of
-     stretching into a mostly-empty cell when there are only 1-2 videos. */
-  grid-template-columns: repeat(auto-fit, minmax(260px, 325px));
+  /* Clips are vertical (TikTok's native aspect), so tiles stay narrow —
+     several fit per row instead of stretching full-width. */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 260px));
   justify-content: center;
-  gap: 20px;
+  gap: 24px;
   margin-bottom: 28px;
 }
 
+/* Same card language as the Menu's flavor cards (.card-front/.card-back) —
+   surface background, gold-tinted border, rounded corners — so this reads
+   as part of the site rather than a foreign embedded widget. */
 .tiktok-feed-item {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   background: var(--surface);
-  border: 1px solid rgba(201, 150, 58, 0.15);
+  border: 2px solid rgba(201, 150, 58, 0.15);
   border-radius: var(--radius);
   overflow: hidden;
-  min-height: 200px;
+  padding: 12px;
+  gap: 10px;
+  text-align: left;
+  transition: all var(--transition);
 }
 
-/* TikTok's own embed renders inside this blockquote — let it fill the tile */
-.tiktok-feed-item blockquote.tiktok-embed {
-  max-width: 100% !important;
-  min-width: 0 !important;
-  margin: 0 !important;
+.tiktok-feed-item:hover {
+  box-shadow: 0 0 25px rgba(201, 150, 58, 0.3);
+  border-color: rgba(201, 150, 58, 0.4);
+}
+
+.tiktok-feed-video {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 4px);
+  background: #000;
+  display: block;
+}
+
+.tiktok-feed-caption {
+  color: var(--cream);
+  font-size: 0.88rem;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.tiktok-feed-view-link {
+  color: var(--gold);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tiktok-feed-view-link:hover {
+  color: var(--gold-light);
+  text-decoration: underline;
 }
 
 .tiktok-feed-follow-btn {

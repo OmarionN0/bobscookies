@@ -39,7 +39,6 @@ from database import (
 )
 import json
 import re
-import requests
 from sqlalchemy.orm import Session
 from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -275,7 +274,9 @@ class FanFavoriteCreate(BaseModel):
     sort_order: int = 0
 
 class TikTokVideoCreate(BaseModel):
-    url: str
+    video_url: str
+    tiktok_url: str = ""
+    caption: str = ""
     sort_order: int = 0
 
 class BundleCreate(BaseModel):
@@ -2186,6 +2187,42 @@ async def upload_image(token: str, db: Session = Depends(get_db), file: UploadFi
     return {"url": result.get("secure_url")}
 
 
+ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
+MAX_VIDEO_BYTES     = 50 * 1024 * 1024   # 50MB — comfortable for a short clip
+
+@app.post("/admin/upload-video")
+async def upload_video(token: str, db: Session = Depends(get_db), file: UploadFile = File(...)):
+    """
+    Uploads an admin-provided video clip (for the homepage TikTok section) to
+    Cloudinary and returns its URL — same pattern as /admin/upload-image.
+    """
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+
+    if not (CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET):
+        return {"error": "Video upload isn't configured yet. Add CLOUDINARY_CLOUD_NAME, "
+                          "CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET to the backend environment."}
+
+    if file.content_type not in ALLOWED_VIDEO_TYPES:
+        return {"error": "Please upload an MP4, MOV, or WEBM video."}
+
+    contents = await file.read()
+    if len(contents) > MAX_VIDEO_BYTES:
+        return {"error": "Video is too large (max 50MB)."}
+
+    try:
+        result = cloudinary.uploader.upload(
+            contents,
+            folder="bobs-cookies/tiktok",
+            resource_type="video",
+        )
+    except Exception as e:
+        return {"error": f"Upload failed: {e}"}
+
+    return {"url": result.get("secure_url")}
+
+
 @app.put("/admin/cookies/{cookie_id}/image")
 def update_cookie_image(cookie_id: int, body: ImageUrlUpdate, token: str, db: Session = Depends(get_db)):
     """Sets a cookie's image field directly — used by the per-row upload
@@ -2628,72 +2665,27 @@ def delete_fan_favorite(favorite_id: int, token: str, db: Session = Depends(get_
 
 
 # ── TikTok Feed (Home page, below Fan Favorites) ────────────────────────────────
-# Basic oEmbed (what this uses) is TikTok's public, unauthenticated embed API —
-# no app registration needed for it specifically. The developers.tiktok.com
-# signup/app/product-enablement is what Bob still needs to do by hand, but it's
-# for the *other*, longer-review TikTok API products (Content Posting, Research),
-# which this feature deliberately avoids.
+# Videos are the admin's own uploaded clips (Cloudinary, via /admin/upload-video
+# below), not TikTok's oEmbed widget — testing that widget directly showed it
+# exposes no play/pause/ended events and no JS API, so it can't be made to loop
+# or restyled to match the site. A native <video loop autoplay> of the same
+# clip the admin already posted to TikTok delivers both; tiktok_url is kept
+# only as an optional "View on TikTok" link for likes/comments.
 
 def tiktok_video_to_dict(v: TikTokVideoModel) -> dict:
     return {
-        "id": v.id, "url": v.url, "sort_order": v.sort_order,
-        "embed_html": v.embed_html, "thumbnail_url": v.thumbnail_url,
-        "author_name": v.author_name, "title": v.title,
-    }
-
-
-def _fetch_tiktok_oembed(url: str) -> Optional[dict]:
-    """Calls TikTok's public oEmbed endpoint for one video URL. Returns None on
-    any failure (bad URL, network error, deleted video) — callers just leave
-    the existing cache (or lack of one) alone when this returns None."""
-    try:
-        resp = requests.get("https://www.tiktok.com/oembed", params={"url": url}, timeout=6)
-        resp.raise_for_status()
-        data = resp.json()
-    except Exception:
-        return None
-    # The returned html embeds its own <script src="tiktok.com/embed.js">, but
-    # a script tag inserted via dangerouslySetInnerHTML never executes anyway —
-    # the frontend loads embed.js itself, once, when the section scrolls into
-    # view. Strip it here so the cached HTML is just the blockquote.
-    html = re.sub(r"<script[^>]*>.*?</script>", "", data.get("html", ""), flags=re.DOTALL).strip()
-    if not html:
-        return None
-    return {
-        "embed_html":    html,
-        "thumbnail_url": data.get("thumbnail_url"),
-        "author_name":   data.get("author_name"),
-        "title":         data.get("title"),
+        "id": v.id, "video_url": v.video_url, "tiktok_url": v.tiktok_url,
+        "caption": v.caption, "sort_order": v.sort_order,
     }
 
 
 @app.get("/tiktok/feed")
 def get_tiktok_feed(db: Session = Depends(get_db)):
-    """Public — powers the homepage TikTok section. Serves cached oEmbed HTML;
-    only calls TikTok's API for videos that don't have a cached embed yet, so
-    a normal page load never hits it."""
+    """Public — powers the homepage TikTok section."""
     videos = db.query(TikTokVideoModel).order_by(
         TikTokVideoModel.sort_order, TikTokVideoModel.id
     ).limit(6).all()
-
-    changed = False
-    for video in videos:
-        if video.embed_html:
-            continue
-        cached = _fetch_tiktok_oembed(video.url)
-        if cached:
-            video.embed_html    = cached["embed_html"]
-            video.thumbnail_url = cached["thumbnail_url"]
-            video.author_name   = cached["author_name"]
-            video.title         = cached["title"]
-            video.cached_at     = datetime.now(timezone.utc).isoformat()
-            changed = True
-    if changed:
-        db.commit()
-
-    # Videos whose oEmbed fetch never succeeded (bad URL, deleted video) are
-    # left out rather than shown as broken embeds.
-    return [tiktok_video_to_dict(v) for v in videos if v.embed_html]
+    return [tiktok_video_to_dict(v) for v in videos]
 
 
 @app.get("/admin/tiktok")
@@ -2712,25 +2704,17 @@ def add_tiktok_video(video: TikTokVideoCreate, token: str, db: Session = Depends
     admin = require_admin(token, db)
     if not admin:
         return {"error": "Access denied"}
+    if not video.video_url:
+        return {"error": "Upload a video file first."}
     db_video = TikTokVideoModel(
-        url=video.url, sort_order=video.sort_order,
+        video_url=video.video_url, tiktok_url=video.tiktok_url or None,
+        caption=video.caption or None, sort_order=video.sort_order,
         created_at=datetime.now(timezone.utc).isoformat(),
     )
-    # Best-effort fetch now so the admin finds out immediately if the URL is
-    # bad, instead of the video silently never appearing on the homepage.
-    cached = _fetch_tiktok_oembed(video.url)
-    if cached:
-        db_video.embed_html    = cached["embed_html"]
-        db_video.thumbnail_url = cached["thumbnail_url"]
-        db_video.author_name   = cached["author_name"]
-        db_video.title         = cached["title"]
-        db_video.cached_at     = datetime.now(timezone.utc).isoformat()
     db.add(db_video)
     db.commit()
     db.refresh(db_video)
-    if not cached:
-        return {"message": "Video added, but couldn't preview it — double check the URL.", "id": db_video.id}
-    return {"message": "TikTok video added!", "id": db_video.id}
+    return {"message": "Video added!", "id": db_video.id}
 
 
 @app.put("/admin/tiktok/{video_id}")
@@ -2741,17 +2725,12 @@ def edit_tiktok_video(video_id: int, video: TikTokVideoCreate, token: str, db: S
     db_video = db.query(TikTokVideoModel).filter(TikTokVideoModel.id == video_id).first()
     if not db_video:
         return {"error": "Video not found"}
-    url_changed  = video.url != db_video.url
-    db_video.url = video.url
+    if not video.video_url:
+        return {"error": "A video file is required."}
+    db_video.video_url  = video.video_url
+    db_video.tiktok_url = video.tiktok_url or None
+    db_video.caption    = video.caption or None
     db_video.sort_order = video.sort_order
-    if url_changed:
-        # Old cached embed was for a different video — refetch (or clear it).
-        cached = _fetch_tiktok_oembed(video.url)
-        db_video.embed_html    = cached["embed_html"]    if cached else None
-        db_video.thumbnail_url = cached["thumbnail_url"] if cached else None
-        db_video.author_name   = cached["author_name"]   if cached else None
-        db_video.title         = cached["title"]         if cached else None
-        db_video.cached_at     = datetime.now(timezone.utc).isoformat() if cached else None
     db.commit()
     return {"message": "Video updated!"}
 

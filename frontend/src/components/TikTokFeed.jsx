@@ -1,15 +1,19 @@
-// TikTokFeed.jsx — homepage section showing recent TikTok videos, admin-
-// managed from /admin/tiktok. Placed below Fan Favorites on Home.jsx.
+// TikTokFeed.jsx — homepage section showing recent TikTok-posted clips,
+// admin-managed from /admin/tiktok. Placed below Fan Favorites and the Cookie
+// Quiz on Home.jsx.
 //
-// Lazy-loaded: nothing is fetched, and TikTok's embed.js widget script is
-// never requested, until this section is about to scroll into view.
+// Each clip is the admin's own uploaded video file, played natively (autoplay,
+// loop, muted) rather than embedded via TikTok's oEmbed widget — that widget
+// can't be autoplayed/looped or restyled (confirmed by testing it directly:
+// no play/pause/ended events, no JS API), so a native <video> is what actually
+// delivers looping playback inside a card that matches the rest of the site.
+//
+// Lazy-loaded: nothing is fetched until this section is about to scroll into
+// view, so the video files never affect initial page load.
 
 import { useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
-
-// Matches the handle already linked in Footer.jsx's "Follow us" row.
-const TIKTOK_PROFILE_URL = "https://www.tiktok.com/@bobscookie.co";
 
 function TikTokFeed() {
   const sectionRef       = useRef(null);
@@ -17,7 +21,7 @@ function TikTokFeed() {
   const [videos, setVideos] = useState([]);
   const [loaded, setLoaded] = useState(false);
 
-  // Trigger everything else once the section is ~300px from entering the viewport.
+  // Trigger the fetch once the section is ~300px from entering the viewport.
   useEffect(() => {
     const el = sectionRef.current;
     if (!el) return;
@@ -39,23 +43,6 @@ function TikTokFeed() {
       .catch(() => setLoaded(true));
   }, [inView]);
 
-  // Load TikTok's widget script once we actually have embeds to hydrate —
-  // the cached embed_html is just an inert <blockquote> until this runs.
-  useEffect(() => {
-    if (videos.length === 0) return;
-    if (document.getElementById("tiktok-embed-script")) {
-      // Script already loaded from an earlier visit to this page in this
-      // session — ask it to re-scan for the blockquotes we just added.
-      if (window.tiktokEmbed?.lib?.render) window.tiktokEmbed.lib.render();
-      return;
-    }
-    const script = document.createElement("script");
-    script.id    = "tiktok-embed-script";
-    script.src   = "https://www.tiktok.com/embed.js";
-    script.async = true;
-    document.body.appendChild(script);
-  }, [videos]);
-
   // Once loaded, if there's nothing to show, don't leave an empty section
   // (with its heading) sitting on the page.
   if (loaded && videos.length === 0) return null;
@@ -67,11 +54,23 @@ function TikTokFeed() {
         <>
           <div className="tiktok-feed-grid">
             {videos.map(video => (
-              <div key={video.id} className="tiktok-feed-item"
-                dangerouslySetInnerHTML={{ __html: video.embed_html }} />
+              <div key={video.id} className="tiktok-feed-item">
+                <video
+                  src={video.video_url}
+                  className="tiktok-feed-video"
+                  autoPlay loop muted playsInline controls
+                />
+                {video.caption && <p className="tiktok-feed-caption">{video.caption}</p>}
+                {video.tiktok_url && (
+                  <a href={video.tiktok_url} target="_blank" rel="noopener noreferrer"
+                    className="tiktok-feed-view-link">
+                    View on TikTok →
+                  </a>
+                )}
+              </div>
             ))}
           </div>
-          <a href={TIKTOK_PROFILE_URL} target="_blank" rel="noopener noreferrer"
+          <a href="https://www.tiktok.com/@bobscookie.co" target="_blank" rel="noopener noreferrer"
             className="tiktok-feed-follow-btn">
             Follow us on TikTok
           </a>
