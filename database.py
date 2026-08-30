@@ -510,10 +510,22 @@ def _migrate_sqlite_columns():
         if "expiry_reminder_sent" not in existing_redemptions:
             conn.exec_driver_sql("ALTER TABLE reward_redemptions ADD COLUMN expiry_reminder_sent BOOLEAN DEFAULT 0")
 
+        # tiktok_videos was reshaped from an earlier oEmbed-URL design (url
+        # NOT NULL, embed_html, thumbnail_url, author_name, title, cached_at)
+        # to self-hosted clips (video_url, tiktok_url, caption). SQLite can't
+        # drop a NOT NULL constraint via ALTER TABLE, and no video ever
+        # successfully saved under the old design (the feature was rebuilt
+        # before that shipped), so a database still on that design is dropped
+        # and recreated fresh rather than patched column-by-column.
+        existing_tiktok = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(tiktok_videos)")}
+        if "url" in existing_tiktok and "video_url" not in existing_tiktok:
+            conn.exec_driver_sql("DROP TABLE tiktok_videos")
+
         conn.commit()
 
 
 _migrate_sqlite_columns()
+Base.metadata.create_all(bind=engine)   # recreate tiktok_videos if just dropped above
 
 
 # ── Postgres auto-migration for newly-added columns ────────────────────────────
@@ -545,8 +557,25 @@ def _migrate_postgres_columns():
             "ALTER TABLE pickup_locations ADD COLUMN IF NOT EXISTS time_slots JSON",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expires_at VARCHAR",
             "ALTER TABLE reward_redemptions ADD COLUMN IF NOT EXISTS expiry_reminder_sent BOOLEAN DEFAULT FALSE",
+            # tiktok_videos was reshaped from an earlier oEmbed-URL design
+            # (url, embed_html, thumbnail_url, author_name, title, cached_at)
+            # to self-hosted clips (video_url, tiktok_url, caption).
+            "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS video_url VARCHAR",
+            "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS tiktok_url VARCHAR",
+            "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS caption VARCHAR",
         ]:
             conn.exec_driver_sql(ddl)
+
+        # The old design's "url" column was NOT NULL; inserts under the new
+        # design don't set it, so a table still carrying that constraint
+        # rejects every insert. Unlike SQLite, Postgres can drop the
+        # constraint directly — no need to touch the table's actual data.
+        existing_tiktok = {row[0] for row in conn.exec_driver_sql(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = 'tiktok_videos'"
+        )}
+        if "url" in existing_tiktok:
+            conn.exec_driver_sql("ALTER TABLE tiktok_videos ALTER COLUMN url DROP NOT NULL")
+
         conn.commit()
 
 
