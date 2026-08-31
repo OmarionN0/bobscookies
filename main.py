@@ -274,7 +274,8 @@ class FanFavoriteCreate(BaseModel):
     sort_order: int = 0
 
 class TikTokVideoCreate(BaseModel):
-    video_url: str
+    video_url: str = ""
+    photo_urls: List[str] = []
     tiktok_url: str = ""
     caption: str = ""
     sort_order: int = 0
@@ -2674,8 +2675,8 @@ def delete_fan_favorite(favorite_id: int, token: str, db: Session = Depends(get_
 
 def tiktok_video_to_dict(v: TikTokVideoModel) -> dict:
     return {
-        "id": v.id, "video_url": v.video_url, "tiktok_url": v.tiktok_url,
-        "caption": v.caption, "sort_order": v.sort_order,
+        "id": v.id, "video_url": v.video_url, "photo_urls": v.photo_urls or [],
+        "tiktok_url": v.tiktok_url, "caption": v.caption, "sort_order": v.sort_order,
     }
 
 
@@ -2704,10 +2705,11 @@ def add_tiktok_video(video: TikTokVideoCreate, token: str, db: Session = Depends
     admin = require_admin(token, db)
     if not admin:
         return {"error": "Access denied"}
-    if not video.video_url:
-        return {"error": "Upload a video file first."}
+    if not video.video_url and not video.photo_urls:
+        return {"error": "Upload a video file or at least one photo first."}
     db_video = TikTokVideoModel(
-        video_url=video.video_url, tiktok_url=video.tiktok_url or None,
+        video_url=video.video_url or None, photo_urls=video.photo_urls or None,
+        tiktok_url=video.tiktok_url or None,
         caption=video.caption or None, sort_order=video.sort_order,
         created_at=datetime.now(timezone.utc).isoformat(),
     )
@@ -2725,9 +2727,10 @@ def edit_tiktok_video(video_id: int, video: TikTokVideoCreate, token: str, db: S
     db_video = db.query(TikTokVideoModel).filter(TikTokVideoModel.id == video_id).first()
     if not db_video:
         return {"error": "Video not found"}
-    if not video.video_url:
-        return {"error": "A video file is required."}
-    db_video.video_url  = video.video_url
+    if not video.video_url and not video.photo_urls:
+        return {"error": "A video file or at least one photo is required."}
+    db_video.video_url  = video.video_url or None
+    db_video.photo_urls = video.photo_urls or None
     db_video.tiktok_url = video.tiktok_url or None
     db_video.caption    = video.caption or None
     db_video.sort_order = video.sort_order

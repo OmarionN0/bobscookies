@@ -27,7 +27,7 @@ function CookieCard({ name, price, description, instock, allergens, image, onOrd
               and push the name/button out of view */}
           <CookieImage
             src={image} name={name} width={400} height={300}
-            style={{ height: "150px", flexShrink: 0 }}
+            style={{ height: "200px", flexShrink: 0 }}
           />
           {/* cookie name */}
           <h2 style={{ margin: 0 }}>{name}</h2>

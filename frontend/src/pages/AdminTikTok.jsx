@@ -1,10 +1,12 @@
-// AdminTikTok.jsx — manage the video clips shown in the homepage TikTok
-// section (below Fan Favorites). Each entry is an uploaded video FILE, not a
-// pasted TikTok URL — TikTok's own oEmbed widget can't be autoplayed, looped,
+// AdminTikTok.jsx — manage the clips/slideshows shown in the homepage TikTok
+// section (below Fan Favorites). Each entry is either an uploaded video FILE
+// or a set of uploaded photos (for a TikTok "Photo Mode" slideshow) — not a
+// pasted TikTok URL. TikTok's own oEmbed widget can't be autoplayed, looped,
 // or restyled to match the site (no JS API, no play/pause/ended events; this
-// was confirmed by testing the embed directly), so the actual playback comes
-// from a native <video loop autoplay> of the same clip Bob already posted to
-// TikTok. The TikTok URL is kept only as an optional "View on TikTok" link.
+// was confirmed by testing the embed directly), so the actual display comes
+// from a native <video loop autoplay> or an auto-advancing photo carousel,
+// using the same media Bob already posted to TikTok. The TikTok URL is kept
+// only as an optional "View on TikTok" link.
 
 import { useState, useEffect } from "react";
 
@@ -18,10 +20,11 @@ function AdminTikTok({ token, showToast }) {
   const [videos, setVideos]           = useState([]);
   const [editingVideo, setEditingVideo] = useState(null);
   const [deleteConfirmVideo, setDeleteConfirmVideo] = useState(null);
-  const blankVideoForm = { video_url: "", tiktok_url: "", caption: "", sort_order: "0" };
+  const blankVideoForm = { video_url: "", photo_urls: [], tiktok_url: "", caption: "", sort_order: "0" };
   const [videoForm, setVideoForm]     = useState(blankVideoForm);
   const [showAddVideoForm, setShowAddVideoForm] = useState(false);
   const [videoUploading, setVideoUploading] = useState(false);
+  const [photosUploading, setPhotosUploading] = useState(false);
   const [saving, setSaving]           = useState(false);
 
   useEffect(() => { fetchVideos(); }, []);
@@ -49,9 +52,44 @@ function AdminTikTok({ token, showToast }) {
       .catch(() => { setVideoUploading(false); setAdminMsg("Upload failed. Please try again."); });
   }
 
+  // Uploads each selected photo (a TikTok "Photo Mode" post is a slideshow of
+  // several) one at a time via the existing image-upload endpoint, appending
+  // each URL onto the form's photo list in the order they were picked.
+  function handlePhotoFilesUpload(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+    setPhotosUploading(true);
+    let uploaded = [];
+    let failed = false;
+    const uploadNext = (i) => {
+      if (i >= files.length) {
+        setPhotosUploading(false);
+        if (uploaded.length) setVideoForm(p => ({ ...p, photo_urls: [...p.photo_urls, ...uploaded] }));
+        if (failed) setAdminMsg("Some photos failed to upload. Please try those again.");
+        return;
+      }
+      const body = new FormData();
+      body.append("file", files[i]);
+      fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
+        .then(r => r.json())
+        .then(d => {
+          if (d.error) { failed = true; } else { uploaded.push(d.url); }
+          uploadNext(i + 1);
+        })
+        .catch(() => { failed = true; uploadNext(i + 1); });
+    };
+    uploadNext(0);
+  }
+
+  function removePhoto(url) {
+    setVideoForm(p => ({ ...p, photo_urls: p.photo_urls.filter(u => u !== url) }));
+  }
+
   function handleAddVideo(e) {
     e.preventDefault();
-    if (!videoForm.video_url) { setAdminMsg("Upload a video file first."); return; }
+    if (!videoForm.video_url && videoForm.photo_urls.length === 0) {
+      setAdminMsg("Upload a video file or at least one photo first."); return;
+    }
     setSaving(true);
     fetch(`${API}/admin/tiktok?token=${token}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -67,7 +105,8 @@ function AdminTikTok({ token, showToast }) {
   function startEditingVideo(video) {
     setEditingVideo(video.id);
     setVideoForm({
-      video_url: video.video_url, tiktok_url: video.tiktok_url || "",
+      video_url: video.video_url || "", photo_urls: video.photo_urls || [],
+      tiktok_url: video.tiktok_url || "",
       caption: video.caption || "", sort_order: String(video.sort_order),
     });
     setShowAddVideoForm(false);
@@ -75,7 +114,9 @@ function AdminTikTok({ token, showToast }) {
 
   function handleEditVideo(e) {
     e.preventDefault();
-    if (!videoForm.video_url) { setAdminMsg("A video file is required."); return; }
+    if (!videoForm.video_url && videoForm.photo_urls.length === 0) {
+      setAdminMsg("A video file or at least one photo is required."); return;
+    }
     setSaving(true);
     fetch(`${API}/admin/tiktok/${editingVideo}?token=${token}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -117,11 +158,46 @@ function AdminTikTok({ token, showToast }) {
                 onChange={e => handleVideoFileUpload(e.target.files[0])} />
             </label>
             {videoForm.video_url && !videoUploading && (
-              <video src={videoForm.video_url} muted playsInline
-                style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "8px" }} />
+              <>
+                <video src={videoForm.video_url} muted playsInline
+                  style={{ width: "64px", height: "64px", objectFit: "cover", borderRadius: "8px" }} />
+                <button type="button" className="admin-action-btn admin-delete-btn"
+                  onClick={() => handleVideoField("video_url", "")}>Remove</button>
+              </>
             )}
           </div>
         </div>
+
+        <div className="field-wrapper full-width">
+          <label>Photos (for a TikTok "Photo Mode" slideshow, instead of a video)</label>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            <label className="admin-action-btn" style={{ cursor: "pointer", margin: 0 }}>
+              {photosUploading ? "Uploading..." : "Add Photos"}
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple style={{ display: "none" }}
+                disabled={photosUploading}
+                onChange={e => { handlePhotoFilesUpload(e.target.files); e.target.value = ""; }} />
+            </label>
+            {videoForm.photo_urls.map(url => (
+              <div key={url} style={{ position: "relative" }}>
+                <img src={url} alt="" width={48} height={48}
+                  style={{ objectFit: "cover", borderRadius: "8px", display: "block" }} />
+                <button type="button" onClick={() => removePhoto(url)}
+                  title="Remove this photo"
+                  style={{ position: "absolute", top: "-6px", right: "-6px", width: "18px", height: "18px",
+                    borderRadius: "50%", background: "var(--gold)", color: "var(--bg)", border: "none",
+                    fontSize: "0.7rem", lineHeight: 1, cursor: "pointer", padding: 0 }}>
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+          {videoForm.photo_urls.length > 0 && (
+            <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+              {videoForm.photo_urls.length} photo{videoForm.photo_urls.length !== 1 ? "s" : ""} — shown in this order, auto-advancing
+            </span>
+          )}
+        </div>
+
         <div className="field-wrapper full-width"><label>TikTok URL (optional)</label>
           <input type="url" placeholder="https://www.tiktok.com/@bobscookie.co/video/..." value={videoForm.tiktok_url}
             onChange={e => handleVideoField("tiktok_url", e.target.value)} /></div>
@@ -140,7 +216,8 @@ function AdminTikTok({ token, showToast }) {
       <h1 style={{ margin: 0 }}>TikTok Feed</h1>
       <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "8px" }}>
         Clips shown in the TikTok section on the homepage, below Fan Favorites. Upload the same video file you posted
-        to TikTok — up to 6 are shown, in Feed Order (lowest first), looping automatically.
+        to TikTok, or — for a "Photo Mode" post — the same photos, in order. Up to 6 entries are shown, in Feed Order
+        (lowest first); videos loop automatically and photo sets auto-advance.
       </p>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "20px" }}>
@@ -157,7 +234,7 @@ function AdminTikTok({ token, showToast }) {
           <form className="admin-cookie-form" onSubmit={handleAddVideo}>
             {VideoFormFields()}
             <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-              <button type="submit" disabled={saving || videoUploading}>{saving ? "Adding..." : "Add Video"}</button>
+              <button type="submit" disabled={saving || videoUploading || photosUploading}>{saving ? "Adding..." : "Add Video"}</button>
               <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
                 onClick={() => { setShowAddVideoForm(false); setVideoForm(blankVideoForm); }}>Cancel</button>
             </div>
@@ -174,7 +251,7 @@ function AdminTikTok({ token, showToast }) {
                 <form className="admin-cookie-form" onSubmit={handleEditVideo}>
                   {VideoFormFields()}
                   <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-                    <button type="submit" disabled={saving || videoUploading}>{saving ? "Saving..." : "Save Changes"}</button>
+                    <button type="submit" disabled={saving || videoUploading || photosUploading}>{saving ? "Saving..." : "Save Changes"}</button>
                     <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
                       onClick={() => { setEditingVideo(null); setVideoForm(blankVideoForm); }}>Cancel</button>
                   </div>
@@ -183,15 +260,23 @@ function AdminTikTok({ token, showToast }) {
             ) : (
               <div className="cart-item admin-cookie-row">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <video src={video.video_url} muted playsInline
-                    style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px",
-                      objectFit: "cover", background: "var(--surface-2)" }} />
+                  {video.video_url ? (
+                    <video src={video.video_url} muted playsInline
+                      style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px",
+                        objectFit: "cover", background: "var(--surface-2)" }} />
+                  ) : (
+                    <img src={video.photo_urls?.[0]} alt="" width={48} height={48}
+                      style={{ flexShrink: 0, borderRadius: "8px", objectFit: "cover", background: "var(--surface-2)" }} />
+                  )}
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
                     <span style={{ color: "var(--cream)", fontWeight: 600 }}>
-                      {video.caption || `Video #${video.id}`}
+                      {video.caption || `${video.video_url ? "Video" : "Slideshow"} #${video.id}`}
                     </span>
                     <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                       Order {video.sort_order}
+                      {!video.video_url && video.photo_urls?.length > 0 && (
+                        <> · {video.photo_urls.length} photo{video.photo_urls.length !== 1 ? "s" : ""}</>
+                      )}
                       {video.tiktok_url && (
                         <>
                           {" · "}

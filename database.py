@@ -232,11 +232,16 @@ class FanFavoriteModel(Base):
 # events for play/pause/ended; confirmed by testing the embed directly), so a
 # native <video loop autoplay> of the admin's own clip is what actually delivers
 # looping playback and site-matching styling.
+#
+# An entry is either a video (video_url set) or a TikTok "Photo Mode" slideshow
+# (photo_urls set, a list of Cloudinary image URLs) — never both in practice,
+# though video takes display priority if it somehow is. Exactly one is required.
 class TikTokVideoModel(Base):
     __tablename__ = "tiktok_videos"
     id          = Column(Integer, primary_key=True, index=True)
-    video_url   = Column(String, nullable=False)   # Cloudinary-hosted clip — what actually plays
-    tiktok_url  = Column(String, nullable=True)    # optional "View on TikTok" link
+    video_url   = Column(String, nullable=True)   # Cloudinary-hosted clip — what actually plays
+    photo_urls  = Column(JSON, nullable=True)     # ordered list of image URLs, for a photo-mode slideshow
+    tiktok_url  = Column(String, nullable=True)   # optional "View on TikTok" link
     caption     = Column(String, nullable=True)
     # Controls feed order, ascending. Ties broken by id.
     sort_order  = Column(Integer, default=0)
@@ -510,16 +515,26 @@ def _migrate_sqlite_columns():
         if "expiry_reminder_sent" not in existing_redemptions:
             conn.exec_driver_sql("ALTER TABLE reward_redemptions ADD COLUMN expiry_reminder_sent BOOLEAN DEFAULT 0")
 
-        # tiktok_videos was reshaped from an earlier oEmbed-URL design (url
-        # NOT NULL, embed_html, thumbnail_url, author_name, title, cached_at)
-        # to self-hosted clips (video_url, tiktok_url, caption). SQLite can't
-        # drop a NOT NULL constraint via ALTER TABLE, and no video ever
-        # successfully saved under the old design (the feature was rebuilt
-        # before that shipped), so a database still on that design is dropped
-        # and recreated fresh rather than patched column-by-column.
-        existing_tiktok = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(tiktok_videos)")}
-        if "url" in existing_tiktok and "video_url" not in existing_tiktok:
+        # tiktok_videos has been reshaped twice: from an earlier oEmbed-URL
+        # design (url NOT NULL, embed_html, thumbnail_url, author_name,
+        # title, cached_at) to self-hosted clips (video_url NOT NULL), then
+        # to make video_url nullable (photo_urls added as an alternative, for
+        # a TikTok "Photo Mode" slideshow — an entry has one or the other).
+        # SQLite can't drop a NOT NULL constraint via ALTER TABLE, and no
+        # video ever successfully saved under either earlier design (the
+        # feature was rebuilt each time before that shipped), so a database
+        # still on either old design is dropped and recreated fresh rather
+        # than patched column-by-column.
+        tiktok_info   = list(conn.exec_driver_sql("PRAGMA table_info(tiktok_videos)"))
+        existing_tiktok = {row[1] for row in tiktok_info}
+        video_url_notnull = next((row[3] for row in tiktok_info if row[1] == "video_url"), None)
+        if ("url" in existing_tiktok and "video_url" not in existing_tiktok) or video_url_notnull:
             conn.exec_driver_sql("DROP TABLE tiktok_videos")
+            existing_tiktok = set()
+        # photo_urls (Photo Mode slideshow support) added after video_url —
+        # a database that already has video_url but predates this needs it too.
+        if existing_tiktok and "photo_urls" not in existing_tiktok:
+            conn.exec_driver_sql("ALTER TABLE tiktok_videos ADD COLUMN photo_urls TEXT")
 
         conn.commit()
 
@@ -563,18 +578,23 @@ def _migrate_postgres_columns():
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS video_url VARCHAR",
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS tiktok_url VARCHAR",
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS caption VARCHAR",
+            # photo_urls (Photo Mode slideshow support) added after video_url.
+            "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS photo_urls JSON",
         ]:
             conn.exec_driver_sql(ddl)
 
-        # The old design's "url" column was NOT NULL; inserts under the new
-        # design don't set it, so a table still carrying that constraint
-        # rejects every insert. Unlike SQLite, Postgres can drop the
-        # constraint directly — no need to touch the table's actual data.
+        # Both the old design's "url" column and video_url itself started out
+        # NOT NULL; inserts now may set neither (a photo-mode entry) or just
+        # one, so a table still carrying either constraint rejects valid
+        # inserts. Unlike SQLite, Postgres can drop a NOT NULL constraint
+        # directly — no need to touch the table's actual data.
         existing_tiktok = {row[0] for row in conn.exec_driver_sql(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'tiktok_videos'"
         )}
         if "url" in existing_tiktok:
             conn.exec_driver_sql("ALTER TABLE tiktok_videos ALTER COLUMN url DROP NOT NULL")
+        if "video_url" in existing_tiktok:
+            conn.exec_driver_sql("ALTER TABLE tiktok_videos ALTER COLUMN video_url DROP NOT NULL")
 
         conn.commit()
 

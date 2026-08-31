@@ -1,19 +1,51 @@
-// TikTokFeed.jsx — homepage section showing recent TikTok-posted clips,
-// admin-managed from /admin/tiktok. Placed below Fan Favorites and the Cookie
-// Quiz on Home.jsx.
+// TikTokFeed.jsx — homepage section showing recent TikTok-posted clips and
+// photo-mode slideshows, admin-managed from /admin/tiktok. Placed below Fan
+// Favorites and the Cookie Quiz on Home.jsx.
 //
-// Each clip is the admin's own uploaded video file, played natively (autoplay,
-// loop, muted) rather than embedded via TikTok's oEmbed widget — that widget
-// can't be autoplayed/looped or restyled (confirmed by testing it directly:
-// no play/pause/ended events, no JS API), so a native <video> is what actually
-// delivers looping playback inside a card that matches the rest of the site.
+// Each entry is the admin's own uploaded media, not TikTok's oEmbed widget —
+// that widget can't be autoplayed/looped or restyled (confirmed by testing it
+// directly: no play/pause/ended events, no JS API). A video entry plays as a
+// native <video>; a photo-mode entry (TikTok's swipeable photo-carousel post
+// type) auto-advances through its photos, same interval+dots pattern as the
+// Fan Favorites carousel on this same page.
 //
 // Lazy-loaded: nothing is fetched until this section is about to scroll into
-// view, so the video files never affect initial page load.
+// view, so the media never affects initial page load.
 
 import { useEffect, useRef, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+
+// One photo-mode entry — auto-advances every 4s, with dots for manual jump.
+// Its own interval/state so each slideshow tile in the grid runs independently.
+function PhotoSlideshow({ photos }) {
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    if (photos.length < 2) return;
+    const timer = setInterval(() => {
+      setCurrent(prev => (prev + 1) % photos.length);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [photos.length]);
+
+  return (
+    <div className="tiktok-feed-slideshow">
+      <img src={photos[current]} alt="" className="tiktok-feed-video" />
+      {photos.length > 1 && (
+        <div className="tiktok-feed-dots">
+          {photos.map((p, i) => (
+            <button key={p} type="button"
+              className={`tiktok-feed-dot ${i === current ? "tiktok-feed-dot-active" : ""}`}
+              onClick={() => setCurrent(i)}
+              aria-label={`Photo ${i + 1} of ${photos.length}`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function TikTokFeed() {
   const sectionRef       = useRef(null);
@@ -55,11 +87,15 @@ function TikTokFeed() {
           <div className="tiktok-feed-grid">
             {videos.map(video => (
               <div key={video.id} className="tiktok-feed-item">
-                <video
-                  src={video.video_url}
-                  className="tiktok-feed-video"
-                  autoPlay loop muted playsInline controls
-                />
+                {video.video_url ? (
+                  <video
+                    src={video.video_url}
+                    className="tiktok-feed-video"
+                    autoPlay loop muted playsInline controls
+                  />
+                ) : (
+                  <PhotoSlideshow photos={video.photo_urls} />
+                )}
                 {video.caption && <p className="tiktok-feed-caption">{video.caption}</p>}
                 {video.tiktok_url && (
                   <a href={video.tiktok_url} target="_blank" rel="noopener noreferrer"
