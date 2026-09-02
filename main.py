@@ -3325,6 +3325,36 @@ async def create_checkout_session(
             f"<p>Payment is collected in person at pickup — card, chip, or swipe accepted.</p>",
         )
 
+        # ── Admin notification email ────────────────────────────────────────
+        # Same order details as the customer email above, reformatted for a
+        # quick glance at the shop's inbox — enough to see what came in
+        # without opening the admin panel. Reuses send_branded_email, which
+        # already never raises (a SendGrid hiccup here can't affect the order
+        # that was already committed above, or this response). There's no
+        # retry loop in this endpoint and both emails fire exactly once per
+        # request, so nothing here can double-send for a given order — the
+        # only way to get two notifications is two actual orders (e.g. a
+        # customer double-submitting), which is an existing, separate
+        # question of order-creation idempotency, not an email bug.
+        send_branded_email(
+            ADMIN_NOTIFICATION_EMAIL, f"New Order {pending_order.order_number} - {pending_order.name}",
+            "New Order Received",
+            f"<p>New order <strong>{pending_order.order_number}</strong> just came in.</p>"
+            f"<p><strong>Customer:</strong> {pending_order.name}<br>"
+            f"<strong>Email:</strong> {pending_order.email}<br>"
+            f"<strong>Phone:</strong> {user.phonenumber or 'N/A'}</p>"
+            f"<p><strong>Pickup location:</strong> {location.name} — {location.address}"
+            f"{f'<br><em>{location.notes}</em>' if location.notes else ''}</p>"
+            f"<p><strong>Pickup time:</strong> {date_label}, {pickup_time_window}</p>"
+            f"<p><strong>Order Summary:</strong></p>"
+            f"<ul>{items_html}</ul>"
+            f"<p>Subtotal: ${subtotal_cents / 100:.2f}<br>"
+            f"{discount_line}"
+            f"Tax: ${tax_cents / 100:.2f}<br>"
+            f"<strong>Total Due at Pickup: ${total_due_cents / 100:.2f}</strong></p>"
+            + (f"<p><strong>Notes:</strong> {special_instructions}</p>" if special_instructions else ""),
+        )
+
         return {
             "pay_at_pickup":    True,
             "order_id":         pending_order.id,
