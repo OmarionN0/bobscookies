@@ -1245,6 +1245,58 @@ body.light-mode {
 }
 
 /* ═════════════════════════════════════════
+   FIRSTBITE PROMO BANNER (Home page, below Hero)
+   September only — see FIRSTBITE_BANNER_START/END in Home.jsx.
+═════════════════════════════════════════ */
+.firstbite-banner {
+  max-width: 640px;
+  margin: 32px auto;
+  padding: 26px 30px;
+  border-radius: var(--radius);
+  text-align: center;
+  background: linear-gradient(135deg, rgba(201, 150, 58, 0.16), rgba(201, 150, 58, 0.04));
+  border: 2px solid rgba(201, 150, 58, 0.35);
+}
+
+.firstbite-banner-heading {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 1.5rem;
+  margin: 0 0 10px;
+}
+
+.firstbite-banner-text {
+  color: var(--cream);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0 0 6px;
+}
+
+.firstbite-banner-code {
+  display: inline-block;
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 700;
+  font-family: var(--font-display);
+  padding: 2px 12px;
+  border-radius: 50px;
+  letter-spacing: 0.5px;
+}
+
+.firstbite-banner-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 10px 0 0;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+@media (max-width: 640px) {
+  .firstbite-banner { margin: 24px 16px; padding: 20px 22px; }
+  .firstbite-banner-heading { font-size: 1.25rem; }
+}
+
+/* ═════════════════════════════════════════
    TIKTOK FEED (Home page, below Fan Favorites)
 ═════════════════════════════════════════ */
 .tiktok-feed-section {

@@ -13,7 +13,7 @@ import cloudinary.uploader
 from pydantic import BaseModel
 import bcrypt
 from jose import jwt
-from datetime import datetime, timedelta, timezone, time as dtime
+from datetime import datetime, timedelta, timezone, time as dtime, date
 from typing import Optional, List
 import random
 import secrets
@@ -805,6 +805,25 @@ MOST_POPULAR_MIN_ORDERS = 10
 _FLAVOR_QTY_RE = re.compile(r"^(.*)\s×(\d+)$")
 
 
+def _parse_flavor_string(cookie_name: str) -> dict:
+    """Splits an order line's free-text flavor string (e.g. "Chocolate Chip
+    ×2, Biscoff ×1", or a bare "Biscoff" for a single-flavor line) back into
+    {flavor_name: quantity} pairs. Shared by the Most Popular flavor counter
+    and FIRSTBITE's free-flavor validation below — both need to recover
+    individual flavors from what Bundles.jsx wrote as one display string."""
+    counts: dict = {}
+    if not cookie_name:
+        return counts
+    for token in cookie_name.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        match = _FLAVOR_QTY_RE.match(token)
+        name, qty = (match.group(1).strip(), int(match.group(2))) if match else (token, 1)
+        counts[name] = counts.get(name, 0) + qty
+    return counts
+
+
 def _flavor_order_counts(db: Session) -> dict:
     """Returns {cookie_name: number of distinct paid, non-cancelled orders that
     included that flavor}. OrderItemModel.cookie_name is a free-text string per
@@ -824,12 +843,7 @@ def _flavor_order_counts(db: Session) -> dict:
 
     orders_by_flavor: dict = {}
     for order_id, cookie_name in rows:
-        if not cookie_name:
-            continue
-        for token in cookie_name.split(","):
-            token = token.strip()
-            match = _FLAVOR_QTY_RE.match(token)
-            flavor = match.group(1).strip() if match else token
+        for flavor in _parse_flavor_string(cookie_name):
             if flavor not in known_names:
                 continue
             orders_by_flavor.setdefault(flavor, set()).add(order_id)
@@ -847,6 +861,140 @@ def most_popular_cookie(db: Session = Depends(get_db)):
     if order_count < MOST_POPULAR_MIN_ORDERS:
         return {"flavor": None}
     return {"flavor": flavor, "order_count": order_count}
+
+
+# ── FIRSTBITE promo (first-time-customer free cookie, September 2026) ──────────
+# Deliberately separate from calculate_order_totals()/RewardRedemptionModel
+# (the existing reward-code system) rather than an extension of it — see the
+# comment above _firstbite_check_eligibility for why: it isn't a discount off
+# the subtotal, and it isn't a per-user pre-issued code.
+#
+# Cutoff is checked against BAKERY_TIMEZONE (Central Time — where the bakery
+# actually operates, and what every other date/time in this app is already
+# anchored to), not server/UTC time, so there's no ambiguity about an order
+# placed late on Sept 30 in one timezone but Oct 1 in another.
+FIRSTBITE_PROMO_START = date(2026, 9, 1)
+FIRSTBITE_PROMO_END   = date(2026, 9, 30)
+FIRSTBITE_FREE_BUNDLE_NAME = "FIRSTBITE Free Cookie"
+# The "4 cookies for $14" purchase this promo is pegged to. Hardcoded to match
+# the promo's own definition of "regular price" exactly as specified — if the
+# 4-Pack's real price ever changes, this threshold needs a matching update,
+# it does not track BundleModel automatically.
+FIRSTBITE_QUALIFYING_COOKIE_COUNT = 4
+FIRSTBITE_QUALIFYING_PRICE        = 14.00
+
+
+class FirstBiteOrderItem(BaseModel):
+    bundle_name: str = ""
+    flavor: str = ""
+    cookie_count: int = 0
+    price: float = 0.0
+
+class FirstBiteValidateRequest(BaseModel):
+    code: str
+    order_items: List[FirstBiteOrderItem] = []
+    free_flavor: str = ""
+
+
+def _firstbite_eligible_flavors(order_items: list) -> set:
+    """Returns every flavor name present in a qualifying '4 cookies for $14'
+    line — the pool the customer may pick their free 5th cookie from. Reuses
+    _parse_flavor_string so a build-your-own box's "Chocolate Chip ×2, Biscoff
+    ×2" gets split into individual flavor choices, same as the Most Popular
+    flavor counter above."""
+    pool = set()
+    for item in order_items:
+        # Accepts either FirstBiteOrderItem instances or plain dicts (the
+        # final checkout endpoint passes dicts straight from the request body).
+        bundle_name  = item.bundle_name  if hasattr(item, "bundle_name")  else item.get("bundle_name", "")
+        cookie_count = item.cookie_count if hasattr(item, "cookie_count") else item.get("cookie_count", 0)
+        price        = item.price        if hasattr(item, "price")        else item.get("price", 0)
+        flavor       = item.flavor       if hasattr(item, "flavor")       else item.get("flavor", "")
+        if bundle_name == FIRSTBITE_FREE_BUNDLE_NAME:
+            continue   # never a source for its own free cookie
+        try:
+            qualifies = int(cookie_count) == FIRSTBITE_QUALIFYING_COOKIE_COUNT \
+                and abs(float(price) - FIRSTBITE_QUALIFYING_PRICE) < 0.01
+        except (TypeError, ValueError):
+            qualifies = False
+        if qualifies:
+            pool.update(_parse_flavor_string(flavor).keys())
+    return pool
+
+
+def _firstbite_check_eligibility(db: Session, user: UserModel, order_items: list) -> set:
+    """Raises HTTPException(400) with a specific, customer-facing reason if
+    FIRSTBITE cannot apply at all to this customer/cart — used by both the
+    live-preview endpoint below and /create-checkout-session, so eligibility
+    can never be checked in only one place and skipped via the other.
+    Returns the pool of flavors eligible to become the free cookie."""
+    today_central = datetime.now(BAKERY_TIMEZONE).date()
+    if not (FIRSTBITE_PROMO_START <= today_central <= FIRSTBITE_PROMO_END):
+        raise HTTPException(status_code=400, detail="FIRSTBITE is only valid during September — this promotion isn't active right now.")
+
+    # "First-time customer" — every checkout requires a logged-in account, so
+    # this checks that account's own order history rather than the freeform
+    # name/email typed into the order form (which the CRITICAL requirement
+    # flagged as an easy bypass — typing a different email doesn't create a
+    # different account, so it can't get around this check). A prior order
+    # counts if it was ever actually paid for OR marked Completed — either
+    # signal alone is solid evidence of a real past purchase, and checking
+    # both closes the gap where an order was paid/picked-up but never
+    # separately marked "Completed" by an admin.
+    #
+    # Residual, honestly-unfixable limitation: someone could still register a
+    # brand-new account to get a second FIRSTBITE. That's inherent to any
+    # account-based one-per-customer promo without stronger identity proof
+    # (phone verification, payment-method fingerprinting, etc.) — not a gap
+    # specific to this check, and out of scope to solve here.
+    prior_order = db.query(OrderModel).filter(
+        OrderModel.username == user.username,
+        (OrderModel.status == "Completed") | (OrderModel.payment_status == "paid"),
+    ).first()
+    if prior_order:
+        raise HTTPException(status_code=400, detail="FIRSTBITE is only available to first-time customers — we show a previous order on your account.")
+
+    eligible_flavors = _firstbite_eligible_flavors(order_items)
+    if not eligible_flavors:
+        raise HTTPException(status_code=400, detail="Add a 4-cookie box ($14) to your cart to use FIRSTBITE.")
+
+    return eligible_flavors
+
+
+@app.post("/promo/validate-firstbite")
+def validate_firstbite(body: FirstBiteValidateRequest, token: str, db: Session = Depends(get_db)):
+    """Live preview (like /rewards/validate-code) — checks eligibility and, once
+    a flavor is chosen, returns the same subtotal/tax/total shape so the
+    checkout page can show the breakdown before actually placing the order.
+    Doesn't create or reserve anything."""
+    user = verify_token(token, db)
+    if body.code.strip().upper() != "FIRSTBITE":
+        raise HTTPException(status_code=400, detail="That promo code isn't valid.")
+
+    order_items = [item.model_dump() for item in body.order_items]
+    eligible_flavors = _firstbite_check_eligibility(db, user, order_items)
+
+    free_flavor = body.free_flavor.strip()
+    if free_flavor and free_flavor not in eligible_flavors:
+        raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your 4-cookie box.")
+
+    # The free cookie is never in order_items yet at preview time (it's only
+    # synthesized server-side once the real order is placed), so it
+    # contributes nothing here — subtotal is just the real cart as submitted.
+    subtotal_cents  = round(sum(item.price for item in body.order_items) * 100)
+    tax_cents       = round(subtotal_cents * MS_SALES_TAX_RATE)
+    total_due_cents = subtotal_cents + tax_cents
+
+    return {
+        "valid":            True,
+        "eligible_flavors": sorted(eligible_flavors),
+        "free_flavor":      free_flavor or None,
+        "label":            "FIRSTBITE: Free Cookie",
+        "subtotal":         subtotal_cents / 100,
+        "discount_applied": 0.0,   # not a dollar discount — see module comment above
+        "tax":              tax_cents / 100,
+        "total_due":        total_due_cents / 100,
+    }
 
 
 # ── Availability ───────────────────────────────────────────────────────────────
@@ -3086,11 +3234,45 @@ async def create_checkout_session(
     # Which LocationPickupDateModel row the customer chose — only required
     # when that location actually has active custom dates (see below).
     location_date_id     = data.get("location_date_id")
+    promo_code           = data.get("promo_code", "").strip().upper()
+    free_flavor          = data.get("free_flavor", "").strip()
 
     if not items:
         raise HTTPException(status_code=400, detail="Cart is empty")
     if not customer_name or not customer_email:
         raise HTTPException(status_code=400, detail="Name and email are required")
+
+    # ── FIRSTBITE promo ──────────────────────────────────────────────────────
+    # Only one code per order — reward_code (the existing loyalty system) and
+    # promo_code (FIRSTBITE) are mutually exclusive, not stackable.
+    if promo_code and reward_code:
+        raise HTTPException(status_code=400, detail="Only one promo or reward code can be applied per order — please remove one and try again.")
+    if promo_code:
+        if promo_code != "FIRSTBITE":
+            raise HTTPException(status_code=400, detail="That promo code isn't valid.")
+        # Re-checked here in full even though the frontend already called
+        # /promo/validate-firstbite for the live preview — that preview never
+        # reserves anything, so eligibility (especially "first-time customer",
+        # which can change between preview and submit) must be re-verified
+        # against the real order, not trusted from an earlier response. Any
+        # failure here rejects the whole submission with the same message the
+        # preview would have shown — it never silently drops the code and
+        # completes the order anyway.
+        eligible_flavors = _firstbite_check_eligibility(db, user, order_items)
+        if not free_flavor:
+            raise HTTPException(status_code=400, detail="Please choose which flavor you'd like as your free cookie.")
+        if free_flavor not in eligible_flavors:
+            raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your 4-cookie box.")
+        # The free line is always built here from the validated flavor, never
+        # trusted from client-submitted order_items — that's what makes "limit
+        # one free cookie" and "can't be applied more than once" hold even
+        # against a tampered request, not just a well-behaved frontend.
+        order_items = order_items + [{
+            "bundle_name":  FIRSTBITE_FREE_BUNDLE_NAME,
+            "flavor":       free_flavor,
+            "cookie_count": 1,
+            "price":        0.0,
+        }]
 
     # ── Pickup/delivery location (required) ─────────────────────────────────────
     # Must be an active location — an admin deactivating a spot mid-order (rare,

@@ -22,6 +22,33 @@ import OrderConfirmation from "../components/OrderConfirmation";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
+// ── FIRSTBITE promo ──────────────────────────────────────────────────────────
+// Mirrors main.py's FIRSTBITE_QUALIFYING_COOKIE_COUNT/PRICE exactly — a cart
+// item qualifies as "4 cookies for $14" if it matches both. Used only to
+// figure out which flavors to offer as the free 5th cookie and to notice when
+// the cart changes in a way that invalidates an already-picked flavor; the
+// backend is the actual authority on eligibility (re-checked in full at
+// submit time), this is just for a responsive UI.
+const FIRSTBITE_QUALIFYING_COOKIE_COUNT = 4;
+const FIRSTBITE_QUALIFYING_PRICE        = 14;
+const FIRSTBITE_FREE_BUNDLE_NAME        = "FIRSTBITE Free Cookie";
+
+// Every flavor present in a qualifying cart line — the pool the customer can
+// pick their free cookie from. Cleared/recomputed whenever the cart changes.
+function firstBiteEligibleFlavors(cart) {
+  const pool = new Set();
+  for (const item of cart) {
+    if (item.cookieCount === FIRSTBITE_QUALIFYING_COOKIE_COUNT
+      && Math.abs(item.price - FIRSTBITE_QUALIFYING_PRICE) < 0.01) {
+      const flavors = item.flavors && Object.keys(item.flavors).length > 0
+        ? Object.keys(item.flavors)
+        : (item.flavor ? [item.flavor] : []);
+      flavors.forEach(f => pool.add(f));
+    }
+  }
+  return pool;
+}
+
 // Legacy Stripe redirect — kept intact but unreachable now that the backend
 // always reserves the order instead (Stripe checkout is retired). Not
 // deleted in case Stripe checkout is ever turned back on.
@@ -45,6 +72,12 @@ function Order({ cart, token, showToast, username, clearCart }) {
   // ── Reward code live validation (preview, before final checkout) ───────────
   const [rewardValidation, setRewardValidation] = useState(null); // { valid, label, subtotal, discount_applied, tax, total_due } | { error }
   const [validatingReward, setValidatingReward] = useState(false);
+
+  // ── FIRSTBITE promo (first-time-customer free 5th cookie, September only) ──
+  const [firstBiteCode, setFirstBiteCode]           = useState("");
+  const [firstBiteValidation, setFirstBiteValidation] = useState(null); // { valid, eligible_flavors, subtotal, tax, total_due } | { error }
+  const [validatingFirstBite, setValidatingFirstBite] = useState(false);
+  const [firstBiteFlavor, setFirstBiteFlavor]       = useState(""); // which of eligible_flavors the customer picked
 
   // ── Pickup settings (admin-controlled date + slots) ─────────────────────────
   const [pickupSettings, setPickupSettings] = useState(null); // { next_pickup_date, available_time_slots } | null while loading
@@ -146,6 +179,25 @@ function Order({ cart, token, showToast, username, clearCart }) {
   // ── Pay-at-pickup confirmation (shown instead of redirecting to Stripe) ────
   const [pickupConfirmation, setPickupConfirmation] = useState(null);
 
+  // Edge cases: removing a qualifying box, or changing one's flavors, after
+  // already applying FIRSTBITE must reset the selection rather than leave it
+  // silently pointing at a flavor/quantity that's no longer actually in the
+  // cart. Re-derives the eligible pool from the live cart on every change and
+  // clears the applied promo the moment it stops covering the chosen flavor.
+  // Skipped once an order is already confirmed — clearCart() below empties
+  // the cart on success, which would otherwise trigger this same reset (and
+  // its toast) right after a FIRSTBITE order that actually went through fine.
+  useEffect(() => {
+    if (pickupConfirmation || !firstBiteValidation?.valid) return;
+    const pool = firstBiteEligibleFlavors(cart);
+    if (pool.size === 0 || (firstBiteFlavor && !pool.has(firstBiteFlavor))) {
+      setFirstBiteValidation(null);
+      setFirstBiteFlavor("");
+      showToast("Your FIRSTBITE free cookie was reset because your cart changed — please re-check the code.");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart]);
+
   // ── Gift message state ─────────────────────────────────────────────────────
   const [isGift, setIsGift]               = useState(false);
   const [giftRecipient, setGiftRecipient] = useState("");
@@ -193,6 +245,10 @@ function Order({ cart, token, showToast, username, clearCart }) {
     }
     if (!timeSlot) {
       showToast("Please select a pickup time slot");
+      return;
+    }
+    if (firstBiteValidation?.valid && !firstBiteFlavor) {
+      showToast("Please choose which flavor you'd like as your free FIRSTBITE cookie");
       return;
     }
 
@@ -254,6 +310,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
             gift_recipient:   isGift ? giftRecipient : "",
             referral_code:    referralCode.trim(),
             reward_code:      rewardCode.trim(),
+            promo_code:       firstBiteValidation?.valid ? "FIRSTBITE" : "",
+            free_flavor:      firstBiteValidation?.valid ? firstBiteFlavor : "",
           }),
         }
       );
@@ -273,9 +331,17 @@ function Order({ cart, token, showToast, username, clearCart }) {
           tax:              data.tax,
           totalDue:         data.total_due,
           rewardCode:       data.reward_code,
-          items:            cart,
+          items: firstBiteValidation?.valid && firstBiteFlavor
+            ? [...cart, {
+                bundleName: FIRSTBITE_FREE_BUNDLE_NAME, flavor: firstBiteFlavor,
+                cookieCount: 1, price: 0, isFirstBiteFree: true,
+              }]
+            : cart,
           totalSavings,
-          totalCookies,
+          // +1 for the free cookie when applicable — a real, physical cookie
+          // the customer is getting, even though it doesn't count toward
+          // loyalty points (that stays tied to what was actually purchased).
+          totalCookies: (firstBiteValidation?.valid && firstBiteFlavor) ? totalCookies + 1 : totalCookies,
           pickupTimeLabel:  `${data.pickup_date} — ${data.time_slot}`,
           locationName:     data.location_name,
           locationAddress:  data.location_address,
@@ -324,6 +390,41 @@ function Order({ cart, token, showToast, username, clearCart }) {
       setRewardValidation({ error: "Could not connect to the server. Please try again." });
     } finally {
       setValidatingReward(false);
+    }
+  }
+
+  // ── handleValidateFirstBite ─────────────────────────────────────────────────
+  // Live preview only — same idea as handleValidateRewardCode above, but the
+  // backend re-runs every one of these checks again in full at final submit
+  // (see /create-checkout-session), so this step can never be the only gate.
+  async function handleValidateFirstBite() {
+    const code = firstBiteCode.trim();
+    if (!code) return;
+    setValidatingFirstBite(true);
+    setFirstBiteValidation(null);
+    setFirstBiteFlavor("");
+    try {
+      const orderItemsForPromo = cart.map(item => ({
+        bundle_name:  item.bundleName || item.name || "",
+        flavor:       item.flavor || "",
+        cookie_count: item.cookieCount || 0,
+        price:        item.price || 0,
+      }));
+      const response = await fetch(`${API}/promo/validate-firstbite?token=${token}`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, order_items: orderItemsForPromo, free_flavor: "" }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setFirstBiteValidation({ error: data.detail || "Could not validate that code." });
+      } else {
+        setFirstBiteValidation(data);
+      }
+    } catch {
+      setFirstBiteValidation({ error: "Could not connect to the server. Please try again." });
+    } finally {
+      setValidatingFirstBite(false);
     }
   }
 
@@ -382,11 +483,31 @@ function Order({ cart, token, showToast, username, clearCart }) {
                 </div>
               );
             })}
+            {/* ── FIRSTBITE free cookie — a distinct line, not merged into the
+                  bundle above, so it's always clearly its own item ─────────── */}
+            {firstBiteValidation?.valid && firstBiteFlavor && (
+              <div className="cart-item order-summary-row">
+                <div style={{ textAlign: "left" }}>
+                  <span style={{ color: "var(--cream)", fontWeight: 600 }}>1x {firstBiteFlavor}</span>
+                  <br />
+                  <span style={{ color: "#4caf70", fontSize: "0.85rem", fontWeight: 600 }}>FIRSTBITE — FREE</span>
+                </div>
+                <span style={{ color: "#4caf70", fontWeight: 600 }}>$0.00</span>
+              </div>
+            )}
             <div className="order-totals">
-              <div className="order-total-row"><span>Total cookies</span><span>{totalCookies}</span></div>
+              <div className="order-total-row">
+                <span>Total cookies</span>
+                <span>{firstBiteValidation?.valid && firstBiteFlavor ? totalCookies + 1 : totalCookies}</span>
+              </div>
               {totalSavings > 0 && (
                 <div className="order-total-row" style={{ color: "#4caf70" }}>
                   <span>You saved</span><span>${totalSavings.toFixed(2)} 🎉</span>
+                </div>
+              )}
+              {firstBiteValidation?.valid && firstBiteFlavor && (
+                <div className="order-total-row" style={{ color: "#4caf70" }}>
+                  <span>FIRSTBITE</span><span>Free Cookie</span>
                 </div>
               )}
               <div className="order-total-row order-total-final">
@@ -580,13 +701,19 @@ function Order({ cart, token, showToast, username, clearCart }) {
               <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
                 style={{ flex: "1 1 200px" }}
                 value={rewardCode}
+                disabled={firstBiteValidation?.valid}
                 onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
               <button type="button" className="refresh-btn"
-                disabled={!rewardCode.trim() || validatingReward}
+                disabled={!rewardCode.trim() || validatingReward || firstBiteValidation?.valid}
                 onClick={handleValidateRewardCode}>
                 {validatingReward ? "Checking..." : "Check Code"}
               </button>
             </div>
+            {firstBiteValidation?.valid && (
+              <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
+                Only one promo or reward code can be used per order — remove FIRSTBITE below to use a reward code instead.
+              </p>
+            )}
 
             {rewardValidation?.error && (
               <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
@@ -612,6 +739,60 @@ function Order({ cart, token, showToast, username, clearCart }) {
             )}
           </div>
 
+          {/* ── FIRSTBITE promo (first-time customers, September only) ─────── */}
+          <div className="field-wrapper full-width referral-input-section">
+            <label htmlFor="firstBiteCode">Have a promo code? (optional)</label>
+            <p>First-time customers get a free 5th cookie on a 4-cookie ($14) box — enter FIRSTBITE to apply it.</p>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <input id="firstBiteCode" type="text" placeholder="e.g. FIRSTBITE"
+                style={{ flex: "1 1 200px" }}
+                value={firstBiteCode}
+                disabled={rewardValidation?.valid}
+                onChange={e => { setFirstBiteCode(e.target.value); setFirstBiteValidation(null); setFirstBiteFlavor(""); }} />
+              <button type="button" className="refresh-btn"
+                disabled={!firstBiteCode.trim() || validatingFirstBite || rewardValidation?.valid}
+                onClick={handleValidateFirstBite}>
+                {validatingFirstBite ? "Checking..." : "Check Code"}
+              </button>
+            </div>
+            {rewardValidation?.valid && (
+              <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
+                Only one promo or reward code can be used per order — remove your reward code above to use FIRSTBITE instead.
+              </p>
+            )}
+
+            {firstBiteValidation?.error && (
+              <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
+                {firstBiteValidation.error}
+              </p>
+            )}
+            {firstBiteValidation?.valid && (
+              <div className="reward-discount-breakdown">
+                <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "10px" }}>
+                  ✅ FIRSTBITE applied — pick your free flavor
+                </p>
+                <div className="field-wrapper" style={{ marginBottom: "10px" }}>
+                  <label htmlFor="firstBiteFlavor">Free 5th cookie flavor</label>
+                  <select id="firstBiteFlavor" value={firstBiteFlavor}
+                    onChange={e => setFirstBiteFlavor(e.target.value)}>
+                    <option value="" disabled>Select a flavor from your order</option>
+                    {firstBiteValidation.eligible_flavors.map(f => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="reward-discount-row"><span>Subtotal</span><span>${firstBiteValidation.subtotal.toFixed(2)}</span></div>
+                <div className="reward-discount-row" style={{ color: "#4caf70" }}>
+                  <span>FIRSTBITE</span><span>Free Cookie</span>
+                </div>
+                <div className="reward-discount-row"><span>Tax</span><span>${firstBiteValidation.tax.toFixed(2)}</span></div>
+                <div className="reward-discount-row reward-discount-total">
+                  <span>Total due at pickup</span><span>${firstBiteValidation.total_due.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* ── Payment notice ───────────────────────────────────────────── */}
           <div className="field-wrapper full-width">
             <p className="stripe-notice">
@@ -629,7 +810,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
         ) : (
           (() => {
             const canSubmit = allergenConfirmed && !orderingPaused && timeSlot && locationId
-              && (!hasCustomDates || locationDateId) && !loading;
+              && (!hasCustomDates || locationDateId) && !loading
+              && (!firstBiteValidation?.valid || firstBiteFlavor);
             return (
               <button
                 type="submit"

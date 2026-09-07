@@ -83,17 +83,31 @@ function OrderConfirmation({
           <span>{orderData.email || "N/A"}</span>
         </div>
 
-        {/* Bundle line items — one row per cart item */}
+        {/* Bundle line items — one row per cart item. The FIRSTBITE free
+            cookie (if applied) is its own distinct row, never merged into
+            the bundle it came from. */}
         {cart.length > 0 && cart.map((item, i) => (
-          <div key={i} className="confirm-row">
-            <span>{item.bundleName || item.name}</span>
-            <div style={{ textAlign: "right" }}>
-              <span style={{ display: "block" }}>${item.price.toFixed(2)}</span>
-              <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                {item.flavor}
-              </span>
+          item.isFirstBiteFree ? (
+            <div key={i} className="confirm-row">
+              <span>1x {item.flavor}</span>
+              <div style={{ textAlign: "right" }}>
+                <span style={{ display: "block", color: "#4caf70" }}>$0.00</span>
+                <span style={{ color: "#4caf70", fontSize: "0.8rem", fontWeight: 600 }}>
+                  FIRSTBITE — FREE
+                </span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div key={i} className="confirm-row">
+              <span>{item.bundleName || item.name}</span>
+              <div style={{ textAlign: "right" }}>
+                <span style={{ display: "block" }}>${item.price.toFixed(2)}</span>
+                <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                  {item.flavor}
+                </span>
+              </div>
+            </div>
+          )
         ))}
 
         {/* Total cookies */}
