@@ -261,6 +261,9 @@ class BundleModel(Base):
     isSpecial   = Column(Boolean, default=False)
     category    = Column(String)   # "everyday" | "sampler" | "party" | "custom"
     badge       = Column(String, nullable=True)
+    # Controls display order within its category on the Bundles page, ascending.
+    # Ties broken by id — same convention as FanFavoriteModel.sort_order.
+    sort_order  = Column(Integer, default=0)
 
 
 class OrderItemModel(Base):
@@ -536,6 +539,10 @@ def _migrate_sqlite_columns():
         if existing_tiktok and "photo_urls" not in existing_tiktok:
             conn.exec_driver_sql("ALTER TABLE tiktok_videos ADD COLUMN photo_urls TEXT")
 
+        existing_bundles = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(bundles)")}
+        if "sort_order" not in existing_bundles:
+            conn.exec_driver_sql("ALTER TABLE bundles ADD COLUMN sort_order INTEGER DEFAULT 0")
+
         conn.commit()
 
 
@@ -580,6 +587,8 @@ def _migrate_postgres_columns():
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS caption VARCHAR",
             # photo_urls (Photo Mode slideshow support) added after video_url.
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS photo_urls JSON",
+            # Lets an admin reorder bundles within their category on the Bundles page.
+            "ALTER TABLE bundles ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0",
         ]:
             conn.exec_driver_sql(ddl)
 

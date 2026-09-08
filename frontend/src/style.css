@@ -1729,6 +1729,25 @@ body.light-mode {
   border-color: var(--gold);
 }
 
+/* Discount codes callout — placed first in the Order form (see Order.jsx) and
+   visually set apart from the regular fields around it so it's obvious at a
+   glance, without competing with the gold accents used everywhere else. */
+.promo-codes-highlight {
+  background: linear-gradient(135deg, rgba(201, 150, 58, 0.14), rgba(201, 150, 58, 0.05));
+  border: 2px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 8px;
+}
+
+.promo-codes-heading {
+  font-family: var(--font-display);
+  color: var(--gold-light);
+  font-size: 1.1rem;
+  margin: 0 0 12px;
+  text-align: left;
+}
+
 /* Referral code input inside the Order form */
 .referral-input-section {
   margin-top: 8px;

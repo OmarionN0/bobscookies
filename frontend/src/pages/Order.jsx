@@ -527,6 +527,112 @@ function Order({ cart, token, showToast, username, clearCart }) {
       <form className="order-form" onSubmit={handlePayment}>
         <div className="form-grid">
 
+          {/* ── Discount codes — highlighted and placed first so it's hard to
+                miss, rather than buried near the bottom of the form ───────── */}
+          <div className="field-wrapper full-width promo-codes-highlight">
+            <h3 className="promo-codes-heading">🎟️ Have a discount code?</h3>
+
+            {/* Reward code */}
+            <div className="referral-input-section">
+              <label htmlFor="rewardCode">Reward code (optional)</label>
+              <p>Claimed a reward on your <Link to="/rewards">Rewards</Link> page? Enter its code here to apply it.</p>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
+                  style={{ flex: "1 1 200px" }}
+                  value={rewardCode}
+                  disabled={firstBiteValidation?.valid}
+                  onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
+                <button type="button" className="refresh-btn"
+                  disabled={!rewardCode.trim() || validatingReward || firstBiteValidation?.valid}
+                  onClick={handleValidateRewardCode}>
+                  {validatingReward ? "Checking..." : "Check Code"}
+                </button>
+              </div>
+              {firstBiteValidation?.valid && (
+                <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
+                  Only one promo or reward code can be used per order — remove FIRSTBITE below to use a reward code instead.
+                </p>
+              )}
+
+              {rewardValidation?.error && (
+                <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
+                  {rewardValidation.error}
+                </p>
+              )}
+              {rewardValidation?.valid && (
+                <div className="reward-discount-breakdown">
+                  {rewardValidation.label && (
+                    <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "6px" }}>
+                      ✅ {rewardValidation.label} applied
+                    </p>
+                  )}
+                  <div className="reward-discount-row"><span>Subtotal</span><span>${rewardValidation.subtotal.toFixed(2)}</span></div>
+                  <div className="reward-discount-row" style={{ color: "#4caf70" }}>
+                    <span>Discount</span><span>-${rewardValidation.discount_applied.toFixed(2)}</span>
+                  </div>
+                  <div className="reward-discount-row"><span>Tax</span><span>${rewardValidation.tax.toFixed(2)}</span></div>
+                  <div className="reward-discount-row reward-discount-total">
+                    <span>Total due at pickup</span><span>${rewardValidation.total_due.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* FIRSTBITE promo */}
+            <div className="referral-input-section" style={{ marginTop: "18px" }}>
+              <label htmlFor="firstBiteCode">Promo code (optional)</label>
+              <p>First-time customers get a free 5th cookie on a 4-cookie ($14) box — enter FIRSTBITE to apply it.</p>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <input id="firstBiteCode" type="text" placeholder="e.g. FIRSTBITE"
+                  style={{ flex: "1 1 200px" }}
+                  value={firstBiteCode}
+                  disabled={rewardValidation?.valid}
+                  onChange={e => { setFirstBiteCode(e.target.value); setFirstBiteValidation(null); setFirstBiteFlavor(""); }} />
+                <button type="button" className="refresh-btn"
+                  disabled={!firstBiteCode.trim() || validatingFirstBite || rewardValidation?.valid}
+                  onClick={handleValidateFirstBite}>
+                  {validatingFirstBite ? "Checking..." : "Check Code"}
+                </button>
+              </div>
+              {rewardValidation?.valid && (
+                <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
+                  Only one promo or reward code can be used per order — remove your reward code above to use FIRSTBITE instead.
+                </p>
+              )}
+
+              {firstBiteValidation?.error && (
+                <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
+                  {firstBiteValidation.error}
+                </p>
+              )}
+              {firstBiteValidation?.valid && (
+                <div className="reward-discount-breakdown">
+                  <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "10px" }}>
+                    ✅ FIRSTBITE applied — pick your free flavor
+                  </p>
+                  <div className="field-wrapper" style={{ marginBottom: "10px" }}>
+                    <label htmlFor="firstBiteFlavor">Free 5th cookie flavor</label>
+                    <select id="firstBiteFlavor" value={firstBiteFlavor}
+                      onChange={e => setFirstBiteFlavor(e.target.value)}>
+                      <option value="" disabled>Select a flavor from your order</option>
+                      {firstBiteValidation.eligible_flavors.map(f => (
+                        <option key={f} value={f}>{f}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="reward-discount-row"><span>Subtotal</span><span>${firstBiteValidation.subtotal.toFixed(2)}</span></div>
+                  <div className="reward-discount-row" style={{ color: "#4caf70" }}>
+                    <span>FIRSTBITE</span><span>Free Cookie</span>
+                  </div>
+                  <div className="reward-discount-row"><span>Tax</span><span>${firstBiteValidation.tax.toFixed(2)}</span></div>
+                  <div className="reward-discount-row reward-discount-total">
+                    <span>Total due at pickup</span><span>${firstBiteValidation.total_due.toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Name */}
           <div className="field-wrapper">
             <label htmlFor="name">Name</label>
@@ -691,106 +797,6 @@ function Order({ cart, token, showToast, username, clearCart }) {
             <p>Enter a friend's code and you both earn 100 bonus points!</p>
             <input id="referralCode" type="text" placeholder="e.g. FriendName1234"
               value={referralCode} onChange={e => setReferralCode(e.target.value)} />
-          </div>
-
-          {/* ── Reward code ──────────────────────────────────────────────── */}
-          <div className="field-wrapper full-width referral-input-section">
-            <label htmlFor="rewardCode">Have a reward code? (optional)</label>
-            <p>Claimed a reward on your <Link to="/rewards">Rewards</Link> page? Enter its code here to apply it.</p>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <input id="rewardCode" type="text" placeholder="e.g. BC-A1B2C3D4"
-                style={{ flex: "1 1 200px" }}
-                value={rewardCode}
-                disabled={firstBiteValidation?.valid}
-                onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
-              <button type="button" className="refresh-btn"
-                disabled={!rewardCode.trim() || validatingReward || firstBiteValidation?.valid}
-                onClick={handleValidateRewardCode}>
-                {validatingReward ? "Checking..." : "Check Code"}
-              </button>
-            </div>
-            {firstBiteValidation?.valid && (
-              <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
-                Only one promo or reward code can be used per order — remove FIRSTBITE below to use a reward code instead.
-              </p>
-            )}
-
-            {rewardValidation?.error && (
-              <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
-                {rewardValidation.error}
-              </p>
-            )}
-            {rewardValidation?.valid && (
-              <div className="reward-discount-breakdown">
-                {rewardValidation.label && (
-                  <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "6px" }}>
-                    ✅ {rewardValidation.label} applied
-                  </p>
-                )}
-                <div className="reward-discount-row"><span>Subtotal</span><span>${rewardValidation.subtotal.toFixed(2)}</span></div>
-                <div className="reward-discount-row" style={{ color: "#4caf70" }}>
-                  <span>Discount</span><span>-${rewardValidation.discount_applied.toFixed(2)}</span>
-                </div>
-                <div className="reward-discount-row"><span>Tax</span><span>${rewardValidation.tax.toFixed(2)}</span></div>
-                <div className="reward-discount-row reward-discount-total">
-                  <span>Total due at pickup</span><span>${rewardValidation.total_due.toFixed(2)}</span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* ── FIRSTBITE promo (first-time customers, September only) ─────── */}
-          <div className="field-wrapper full-width referral-input-section">
-            <label htmlFor="firstBiteCode">Have a promo code? (optional)</label>
-            <p>First-time customers get a free 5th cookie on a 4-cookie ($14) box — enter FIRSTBITE to apply it.</p>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <input id="firstBiteCode" type="text" placeholder="e.g. FIRSTBITE"
-                style={{ flex: "1 1 200px" }}
-                value={firstBiteCode}
-                disabled={rewardValidation?.valid}
-                onChange={e => { setFirstBiteCode(e.target.value); setFirstBiteValidation(null); setFirstBiteFlavor(""); }} />
-              <button type="button" className="refresh-btn"
-                disabled={!firstBiteCode.trim() || validatingFirstBite || rewardValidation?.valid}
-                onClick={handleValidateFirstBite}>
-                {validatingFirstBite ? "Checking..." : "Check Code"}
-              </button>
-            </div>
-            {rewardValidation?.valid && (
-              <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
-                Only one promo or reward code can be used per order — remove your reward code above to use FIRSTBITE instead.
-              </p>
-            )}
-
-            {firstBiteValidation?.error && (
-              <p style={{ color: "#e07060", marginTop: "8px", fontSize: "0.85rem" }}>
-                {firstBiteValidation.error}
-              </p>
-            )}
-            {firstBiteValidation?.valid && (
-              <div className="reward-discount-breakdown">
-                <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "10px" }}>
-                  ✅ FIRSTBITE applied — pick your free flavor
-                </p>
-                <div className="field-wrapper" style={{ marginBottom: "10px" }}>
-                  <label htmlFor="firstBiteFlavor">Free 5th cookie flavor</label>
-                  <select id="firstBiteFlavor" value={firstBiteFlavor}
-                    onChange={e => setFirstBiteFlavor(e.target.value)}>
-                    <option value="" disabled>Select a flavor from your order</option>
-                    {firstBiteValidation.eligible_flavors.map(f => (
-                      <option key={f} value={f}>{f}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="reward-discount-row"><span>Subtotal</span><span>${firstBiteValidation.subtotal.toFixed(2)}</span></div>
-                <div className="reward-discount-row" style={{ color: "#4caf70" }}>
-                  <span>FIRSTBITE</span><span>Free Cookie</span>
-                </div>
-                <div className="reward-discount-row"><span>Tax</span><span>${firstBiteValidation.tax.toFixed(2)}</span></div>
-                <div className="reward-discount-row reward-discount-total">
-                  <span>Total due at pickup</span><span>${firstBiteValidation.total_due.toFixed(2)}</span>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* ── Payment notice ───────────────────────────────────────────── */}

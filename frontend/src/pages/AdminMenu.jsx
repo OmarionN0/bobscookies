@@ -35,7 +35,7 @@ function AdminMenu({ token, showToast }) {
   const [bundles, setBundles]             = useState([]);
   const [editingBundle, setEditingBundle] = useState(null);
   const [deleteConfirmBundle, setDeleteConfirmBundle] = useState(null);
-  const blankBundleForm = { name: "", quantity: "", price: "", savings: "0",
+  const blankBundleForm = { name: "", quantity: "", price: "", savings: "0", sort_order: "0",
     description: "", isActive: true, isSpecial: false, category: "everyday", badge: "" };
   const [bundleForm, setBundleForm]       = useState(blankBundleForm);
   const [showAddBundleForm, setShowAddBundleForm] = useState(false);
@@ -265,6 +265,7 @@ function AdminMenu({ token, showToast }) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...bundleForm, quantity: parseInt(bundleForm.quantity) || 0,
         price: parseFloat(bundleForm.price) || 0, savings: parseFloat(bundleForm.savings) || 0,
+        sort_order: parseInt(bundleForm.sort_order) || 0,
         badge: bundleForm.badge || null }),
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
@@ -276,6 +277,7 @@ function AdminMenu({ token, showToast }) {
     setEditingBundle(bundle.id);
     setBundleForm({ name: bundle.name, quantity: String(bundle.quantity),
       price: String(bundle.price), savings: String(bundle.savings),
+      sort_order: String(bundle.sort_order || 0),
       description: bundle.description, isActive: bundle.isActive,
       isSpecial: bundle.isSpecial, category: bundle.category, badge: bundle.badge || "" });
     setShowAddBundleForm(false);
@@ -286,6 +288,7 @@ function AdminMenu({ token, showToast }) {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...bundleForm, quantity: parseInt(bundleForm.quantity) || 0,
         price: parseFloat(bundleForm.price) || 0, savings: parseFloat(bundleForm.savings) || 0,
+        sort_order: parseInt(bundleForm.sort_order) || 0,
         badge: bundleForm.badge || null }),
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
@@ -420,6 +423,9 @@ function AdminMenu({ token, showToast }) {
         <div className="field-wrapper"><label>Badge (optional)</label>
           <input type="text" placeholder="e.g. Most Popular" value={bundleForm.badge}
             onChange={e => handleBundleField("badge", e.target.value)} /></div>
+        <div className="field-wrapper"><label>Bundle Order</label>
+          <input type="number" placeholder="0" value={bundleForm.sort_order}
+            onChange={e => handleBundleField("sort_order", e.target.value)} /></div>
         <div className="field-wrapper full-width"><label>Description</label>
           <textarea placeholder="Describe the bundle..." value={bundleForm.description}
             onChange={e => handleBundleField("description", e.target.value)} /></div>
@@ -621,6 +627,9 @@ function AdminMenu({ token, showToast }) {
           {showAddBundleForm ? "Cancel" : "+ Add New Bundle"}
         </button>
       </div>
+      <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginTop: "4px" }}>
+        Shown on the Bundles page in Bundle Order (lowest first) within each section below.
+      </p>
       {showAddBundleForm && (
         <div className="admin-cookie-panel">
           <h3 style={{ color: "var(--gold-light)", marginBottom: "16px" }}>New Bundle</h3>
@@ -670,6 +679,7 @@ function AdminMenu({ token, showToast }) {
                       <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                         ${bundle.price.toFixed(2)} ·
                         {bundle.quantity > 0 ? ` ${bundle.quantity} cookies` : " Per cookie"} ·
+                        {" "}Order {bundle.sort_order || 0} ·
                         {bundle.isActive
                           ? <span style={{ color: "#4caf70" }}> Active</span>
                           : <span style={{ color: "var(--muted)" }}> Hidden</span>}

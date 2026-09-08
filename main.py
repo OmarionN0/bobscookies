@@ -290,6 +290,7 @@ class BundleCreate(BaseModel):
     isSpecial: bool = False
     category: str
     badge: Optional[str] = None
+    sort_order: int = 0
 
 class BundleOrderItem(BaseModel):
     bundle_name: str
@@ -1024,7 +1025,7 @@ def bundle_to_dict(bundle: BundleModel, db: Session) -> dict:
         "price": bundle.price, "savings": bundle.savings,
         "description": bundle.description, "isActive": bundle.isActive,
         "isSpecial": bundle.isSpecial, "category": bundle.category,
-        "badge": bundle.badge,
+        "badge": bundle.badge, "sort_order": bundle.sort_order,
         "sampler_flavors": [
             {"cookie_name": f.cookie_name, "quantity": f.quantity} for f in flavors
         ],
@@ -1053,7 +1054,9 @@ def location_date_to_dict(d: LocationPickupDateModel) -> dict:
 
 @app.get("/bundles")
 def get_bundles(db: Session = Depends(get_db)):
-    bundles = db.query(BundleModel).filter(BundleModel.isActive == True).all()
+    bundles = db.query(BundleModel).filter(BundleModel.isActive == True).order_by(
+        BundleModel.sort_order, BundleModel.id
+    ).all()
     return [bundle_to_dict(b, db) for b in bundles]
 
 
@@ -2451,7 +2454,8 @@ def get_all_bundles(token: str, db: Session = Depends(get_db)):
     admin = require_admin(token, db)
     if not admin:
         return {"error": "Access denied"}
-    return [bundle_to_dict(b, db) for b in db.query(BundleModel).all()]
+    bundles = db.query(BundleModel).order_by(BundleModel.sort_order, BundleModel.id).all()
+    return [bundle_to_dict(b, db) for b in bundles]
 
 
 @app.post("/admin/bundles")
