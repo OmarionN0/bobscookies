@@ -34,7 +34,7 @@ from database import (
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
     PickupSettingsModel, PickupLocationModel, LocationPickupDateModel,
-    TikTokVideoModel,
+    TikTokVideoModel, PromoCodeModel, PromoCodeTierModel,
     generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
@@ -864,58 +864,60 @@ def most_popular_cookie(db: Session = Depends(get_db)):
     return {"flavor": flavor, "order_count": order_count}
 
 
-# ── FIRSTBITE promo (first-time-customer free cookie, September 2026) ──────────
+# ── Promo codes (admin-manageable, e.g. FIRSTBITE) ──────────────────────────────
 # Deliberately separate from calculate_order_totals()/RewardRedemptionModel
 # (the existing reward-code system) rather than an extension of it — see the
-# comment above _firstbite_check_eligibility for why: it isn't a discount off
-# the subtotal, and it isn't a per-user pre-issued code.
+# comment above _promo_code_check_eligibility for why: it isn't a discount off
+# the subtotal, and it isn't a per-user pre-issued code. PromoCodeModel/
+# PromoCodeTierModel (database.py) hold the admin-editable codes themselves —
+# what used to be hardcoded FIRSTBITE_* constants here now lives in the DB, so
+# an admin can create new codes (see /admin/promo-codes below) without a code
+# change, and give one code several qualifying tiers (e.g. FIRSTBITE covering
+# both the 4 Pack and the 2 Pack).
 #
-# Cutoff is checked against BAKERY_TIMEZONE (Central Time — where the bakery
-# actually operates, and what every other date/time in this app is already
-# anchored to), not server/UTC time, so there's no ambiguity about an order
-# placed late on Sept 30 in one timezone but Oct 1 in another.
-FIRSTBITE_PROMO_START = date(2026, 9, 1)
-FIRSTBITE_PROMO_END   = date(2026, 9, 30)
-FIRSTBITE_FREE_BUNDLE_NAME = "FIRSTBITE Free Cookie"
-# The "4 cookies for $14" purchase this promo is pegged to. Hardcoded to match
-# the promo's own definition of "regular price" exactly as specified — if the
-# 4-Pack's real price ever changes, this threshold needs a matching update,
-# it does not track BundleModel automatically.
-FIRSTBITE_QUALIFYING_COOKIE_COUNT = 4
-FIRSTBITE_QUALIFYING_PRICE        = 14.00
+# Date windows are checked against BAKERY_TIMEZONE (Central Time — where the
+# bakery actually operates, and what every other date/time in this app is
+# already anchored to), not server/UTC time, so there's no ambiguity about an
+# order placed late on a code's last day in one timezone but the next day in
+# another.
 
-
-class FirstBiteOrderItem(BaseModel):
+class PromoOrderItem(BaseModel):
     bundle_name: str = ""
     flavor: str = ""
     cookie_count: int = 0
     price: float = 0.0
 
-class FirstBiteValidateRequest(BaseModel):
+class PromoValidateRequest(BaseModel):
     code: str
-    order_items: List[FirstBiteOrderItem] = []
-    free_flavor: str = ""
+    order_items: List[PromoOrderItem] = []
+    free_flavors: List[str] = []
 
 
-def _firstbite_eligible_flavors(order_items: list) -> set:
-    """Returns every flavor name present in a qualifying '4 cookies for $14'
-    line — the pool the customer may pick their free 5th cookie from. Reuses
-    _parse_flavor_string so a build-your-own box's "Chocolate Chip ×2, Biscoff
-    ×2" gets split into individual flavor choices, same as the Most Popular
-    flavor counter above."""
+def _promo_free_bundle_name(code: str) -> str:
+    return f"{code} Free Cookie"
+
+
+def _tier_eligible_flavors(order_items: list, qualifying_cookie_count: int, qualifying_price: float) -> set:
+    """Returns every flavor name present in a line matching this tier's
+    qualifying cookie count + price — the pool the customer may pick their
+    free cookie(s) from. Reuses _parse_flavor_string so a build-your-own box's
+    "Chocolate Chip ×2, Biscoff ×2" gets split into individual flavor choices,
+    same as the Most Popular flavor counter above. Skips any line priced at
+    $0 — a synthesized free line from THIS or another promo can never itself
+    be a qualifying purchase, and every real qualifying tier has a real price
+    by definition, so this is a simpler, code-agnostic way to exclude it than
+    matching a specific bundle_name string."""
     pool = set()
     for item in order_items:
-        # Accepts either FirstBiteOrderItem instances or plain dicts (the
-        # final checkout endpoint passes dicts straight from the request body).
-        bundle_name  = item.bundle_name  if hasattr(item, "bundle_name")  else item.get("bundle_name", "")
+        # Accepts either PromoOrderItem instances or plain dicts (the final
+        # checkout endpoint passes dicts straight from the request body).
         cookie_count = item.cookie_count if hasattr(item, "cookie_count") else item.get("cookie_count", 0)
         price        = item.price        if hasattr(item, "price")        else item.get("price", 0)
         flavor       = item.flavor       if hasattr(item, "flavor")       else item.get("flavor", "")
-        if bundle_name == FIRSTBITE_FREE_BUNDLE_NAME:
-            continue   # never a source for its own free cookie
         try:
-            qualifies = int(cookie_count) == FIRSTBITE_QUALIFYING_COOKIE_COUNT \
-                and abs(float(price) - FIRSTBITE_QUALIFYING_PRICE) < 0.01
+            price = float(price)
+            qualifies = price > 0 and int(cookie_count) == qualifying_cookie_count \
+                and abs(price - qualifying_price) < 0.01
         except (TypeError, ValueError):
             qualifies = False
         if qualifies:
@@ -923,79 +925,217 @@ def _firstbite_eligible_flavors(order_items: list) -> set:
     return pool
 
 
-def _firstbite_check_eligibility(db: Session, user: UserModel, order_items: list) -> set:
+def _promo_code_check_eligibility(db: Session, user: UserModel, code: str, order_items: list):
     """Raises HTTPException(400) with a specific, customer-facing reason if
-    FIRSTBITE cannot apply at all to this customer/cart — used by both the
+    this code cannot apply at all to this customer/cart — used by both the
     live-preview endpoint below and /create-checkout-session, so eligibility
     can never be checked in only one place and skipped via the other.
-    Returns the pool of flavors eligible to become the free cookie."""
+    Returns (promo, tier, eligible_flavors) for whichever tier matched —
+    the first one (by id) with a non-empty eligible-flavor pool."""
+    promo = db.query(PromoCodeModel).filter(PromoCodeModel.code == code, PromoCodeModel.active == True).first()
+    if not promo:
+        raise HTTPException(status_code=400, detail="That promo code isn't valid.")
+
     today_central = datetime.now(BAKERY_TIMEZONE).date()
-    if not (FIRSTBITE_PROMO_START <= today_central <= FIRSTBITE_PROMO_END):
-        raise HTTPException(status_code=400, detail="FIRSTBITE is only valid during September — this promotion isn't active right now.")
+    start = datetime.strptime(promo.start_date, "%Y-%m-%d").date()
+    end   = datetime.strptime(promo.end_date, "%Y-%m-%d").date()
+    if not (start <= today_central <= end):
+        raise HTTPException(status_code=400, detail=f"{promo.code} isn't active right now.")
 
     # "First-time customer" — every checkout requires a logged-in account, so
     # this checks that account's own order history rather than the freeform
-    # name/email typed into the order form (which the CRITICAL requirement
-    # flagged as an easy bypass — typing a different email doesn't create a
-    # different account, so it can't get around this check). A prior order
-    # counts if it was ever actually paid for OR marked Completed — either
-    # signal alone is solid evidence of a real past purchase, and checking
-    # both closes the gap where an order was paid/picked-up but never
-    # separately marked "Completed" by an admin.
+    # name/email typed into the order form (typing a different email doesn't
+    # create a different account, so it can't get around this check). A prior
+    # order counts if it was ever actually paid for OR marked Completed —
+    # either signal alone is solid evidence of a real past purchase, and
+    # checking both closes the gap where an order was paid/picked-up but
+    # never separately marked "Completed" by an admin.
     #
     # Residual, honestly-unfixable limitation: someone could still register a
-    # brand-new account to get a second FIRSTBITE. That's inherent to any
-    # account-based one-per-customer promo without stronger identity proof
-    # (phone verification, payment-method fingerprinting, etc.) — not a gap
-    # specific to this check, and out of scope to solve here.
-    prior_order = db.query(OrderModel).filter(
-        OrderModel.username == user.username,
-        (OrderModel.status == "Completed") | (OrderModel.payment_status == "paid"),
-    ).first()
-    if prior_order:
-        raise HTTPException(status_code=400, detail="FIRSTBITE is only available to first-time customers — we show a previous order on your account.")
+    # brand-new account to get a code meant to be used once. That's inherent
+    # to any account-based one-per-customer promo without stronger identity
+    # proof (phone verification, payment-method fingerprinting, etc.) — not a
+    # gap specific to this check, and out of scope to solve here.
+    if promo.first_time_customers_only:
+        prior_order = db.query(OrderModel).filter(
+            OrderModel.username == user.username,
+            (OrderModel.status == "Completed") | (OrderModel.payment_status == "paid"),
+        ).first()
+        if prior_order:
+            raise HTTPException(status_code=400, detail=f"{promo.code} is only available to first-time customers — we show a previous order on your account.")
 
-    eligible_flavors = _firstbite_eligible_flavors(order_items)
-    if not eligible_flavors:
-        raise HTTPException(status_code=400, detail="Add a 4-cookie box ($14) to your cart to use FIRSTBITE.")
+    tiers = db.query(PromoCodeTierModel).filter(
+        PromoCodeTierModel.promo_code_id == promo.id
+    ).order_by(PromoCodeTierModel.id).all()
+    for tier in tiers:
+        eligible_flavors = _tier_eligible_flavors(order_items, tier.qualifying_cookie_count, tier.qualifying_price)
+        if eligible_flavors:
+            return promo, tier, eligible_flavors
 
-    return eligible_flavors
+    qualifying_desc = " or ".join(
+        f"{t.qualifying_cookie_count}-cookie (${t.qualifying_price:.2f})" for t in tiers
+    ) or "qualifying"
+    raise HTTPException(status_code=400, detail=f"Add a {qualifying_desc} box to your cart to use {promo.code}.")
 
 
-@app.post("/promo/validate-firstbite")
-def validate_firstbite(body: FirstBiteValidateRequest, token: str, db: Session = Depends(get_db)):
+@app.post("/promo/validate")
+def validate_promo_code(body: PromoValidateRequest, token: str, db: Session = Depends(get_db)):
     """Live preview (like /rewards/validate-code) — checks eligibility and, once
-    a flavor is chosen, returns the same subtotal/tax/total shape so the
+    flavors are chosen, returns the same subtotal/tax/total shape so the
     checkout page can show the breakdown before actually placing the order.
     Doesn't create or reserve anything."""
     user = verify_token(token, db)
-    if body.code.strip().upper() != "FIRSTBITE":
-        raise HTTPException(status_code=400, detail="That promo code isn't valid.")
-
+    code = body.code.strip().upper()
     order_items = [item.model_dump() for item in body.order_items]
-    eligible_flavors = _firstbite_check_eligibility(db, user, order_items)
+    promo, tier, eligible_flavors = _promo_code_check_eligibility(db, user, code, order_items)
 
-    free_flavor = body.free_flavor.strip()
-    if free_flavor and free_flavor not in eligible_flavors:
-        raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your 4-cookie box.")
+    free_flavors = [f.strip() for f in body.free_flavors if f.strip()]
+    if free_flavors:
+        if len(free_flavors) != tier.free_cookie_count:
+            raise HTTPException(status_code=400, detail=f"Please choose {tier.free_cookie_count} free flavor(s).")
+        for f in free_flavors:
+            if f not in eligible_flavors:
+                raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your qualifying box.")
 
-    # The free cookie is never in order_items yet at preview time (it's only
-    # synthesized server-side once the real order is placed), so it
-    # contributes nothing here — subtotal is just the real cart as submitted.
+    # The free cookie(s) are never in order_items yet at preview time (only
+    # synthesized server-side once the real order is placed), so they
+    # contribute nothing here — subtotal is just the real cart as submitted.
     subtotal_cents  = round(sum(item.price for item in body.order_items) * 100)
     tax_cents       = round(subtotal_cents * MS_SALES_TAX_RATE)
     total_due_cents = subtotal_cents + tax_cents
 
     return {
-        "valid":            True,
-        "eligible_flavors": sorted(eligible_flavors),
-        "free_flavor":      free_flavor or None,
-        "label":            "FIRSTBITE: Free Cookie",
-        "subtotal":         subtotal_cents / 100,
-        "discount_applied": 0.0,   # not a dollar discount — see module comment above
-        "tax":              tax_cents / 100,
-        "total_due":        total_due_cents / 100,
+        "valid":             True,
+        "code":              promo.code,
+        "eligible_flavors":  sorted(eligible_flavors),
+        "free_cookie_count": tier.free_cookie_count,
+        "qualifying_cookie_count": tier.qualifying_cookie_count,
+        "qualifying_price":  tier.qualifying_price,
+        "free_flavors":      free_flavors or None,
+        "label":             f"{promo.code}: Free Cookie" if tier.free_cookie_count == 1 else f"{promo.code}: {tier.free_cookie_count} Free Cookies",
+        "subtotal":          subtotal_cents / 100,
+        "discount_applied":  0.0,   # not a dollar discount — see module comment above
+        "tax":               tax_cents / 100,
+        "total_due":         total_due_cents / 100,
     }
+
+
+def promo_code_to_dict(promo: PromoCodeModel, db: Session) -> dict:
+    tiers = db.query(PromoCodeTierModel).filter(
+        PromoCodeTierModel.promo_code_id == promo.id
+    ).order_by(PromoCodeTierModel.id).all()
+    return {
+        "id": promo.id, "code": promo.code, "description": promo.description,
+        "active": promo.active, "first_time_customers_only": promo.first_time_customers_only,
+        "start_date": promo.start_date, "end_date": promo.end_date,
+        "tiers": [
+            {"id": t.id, "qualifying_cookie_count": t.qualifying_cookie_count,
+             "qualifying_price": t.qualifying_price, "free_cookie_count": t.free_cookie_count}
+            for t in tiers
+        ],
+    }
+
+
+class PromoCodeTierInput(BaseModel):
+    qualifying_cookie_count: int
+    qualifying_price: float
+    free_cookie_count: int = 1
+
+class PromoCodeCreate(BaseModel):
+    code: str
+    description: str = ""
+    active: bool = True
+    first_time_customers_only: bool = True
+    start_date: str
+    end_date: str
+    tiers: List[PromoCodeTierInput] = []
+
+
+@app.get("/admin/promo-codes")
+def list_promo_codes(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    promos = db.query(PromoCodeModel).order_by(PromoCodeModel.id).all()
+    return [promo_code_to_dict(p, db) for p in promos]
+
+
+@app.post("/admin/promo-codes")
+def add_promo_code(body: PromoCodeCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    code = body.code.strip().upper()
+    if not code:
+        return {"error": "Enter a code."}
+    if db.query(PromoCodeModel).filter(PromoCodeModel.code == code).first():
+        return {"error": f"A promo code '{code}' already exists."}
+    if not body.tiers:
+        return {"error": "Add at least one qualifying tier."}
+    promo = PromoCodeModel(
+        code=code, description=body.description, active=body.active,
+        first_time_customers_only=body.first_time_customers_only,
+        start_date=body.start_date, end_date=body.end_date,
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    db.add(promo)
+    db.commit()
+    db.refresh(promo)
+    for t in body.tiers:
+        db.add(PromoCodeTierModel(
+            promo_code_id=promo.id, qualifying_cookie_count=t.qualifying_cookie_count,
+            qualifying_price=t.qualifying_price, free_cookie_count=t.free_cookie_count,
+        ))
+    db.commit()
+    return {"message": f"{code} added!", "id": promo.id}
+
+
+@app.put("/admin/promo-codes/{promo_id}")
+def edit_promo_code(promo_id: int, body: PromoCodeCreate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    promo = db.query(PromoCodeModel).filter(PromoCodeModel.id == promo_id).first()
+    if not promo:
+        return {"error": "Promo code not found"}
+    code = body.code.strip().upper()
+    if not code:
+        return {"error": "Enter a code."}
+    if code != promo.code and db.query(PromoCodeModel).filter(PromoCodeModel.code == code).first():
+        return {"error": f"A promo code '{code}' already exists."}
+    if not body.tiers:
+        return {"error": "Add at least one qualifying tier."}
+    promo.code        = code
+    promo.description = body.description
+    promo.active      = body.active
+    promo.first_time_customers_only = body.first_time_customers_only
+    promo.start_date  = body.start_date
+    promo.end_date    = body.end_date
+    # Simplest correct way to sync tiers with the submitted set: replace them
+    # all rather than diffing — a promo's tiers are small and edited as a
+    # whole in the admin form anyway, never referenced by id elsewhere.
+    db.query(PromoCodeTierModel).filter(PromoCodeTierModel.promo_code_id == promo.id).delete()
+    for t in body.tiers:
+        db.add(PromoCodeTierModel(
+            promo_code_id=promo.id, qualifying_cookie_count=t.qualifying_cookie_count,
+            qualifying_price=t.qualifying_price, free_cookie_count=t.free_cookie_count,
+        ))
+    db.commit()
+    return {"message": f"{code} updated!"}
+
+
+@app.delete("/admin/promo-codes/{promo_id}")
+def delete_promo_code(promo_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    promo = db.query(PromoCodeModel).filter(PromoCodeModel.id == promo_id).first()
+    if not promo:
+        return {"error": "Promo code not found"}
+    db.query(PromoCodeTierModel).filter(PromoCodeTierModel.promo_code_id == promo.id).delete()
+    db.delete(promo)
+    db.commit()
+    return {"message": "Promo code deleted"}
 
 
 # ── Availability ───────────────────────────────────────────────────────────────
@@ -3239,44 +3379,43 @@ async def create_checkout_session(
     # when that location actually has active custom dates (see below).
     location_date_id     = data.get("location_date_id")
     promo_code           = data.get("promo_code", "").strip().upper()
-    free_flavor          = data.get("free_flavor", "").strip()
+    free_flavors         = [f.strip() for f in data.get("free_flavors", []) if str(f).strip()]
 
     if not items:
         raise HTTPException(status_code=400, detail="Cart is empty")
     if not customer_name or not customer_email:
         raise HTTPException(status_code=400, detail="Name and email are required")
 
-    # ── FIRSTBITE promo ──────────────────────────────────────────────────────
+    # ── Promo code (e.g. FIRSTBITE) ──────────────────────────────────────────
     # Only one code per order — reward_code (the existing loyalty system) and
-    # promo_code (FIRSTBITE) are mutually exclusive, not stackable.
+    # promo_code are mutually exclusive, not stackable.
     if promo_code and reward_code:
         raise HTTPException(status_code=400, detail="Only one promo or reward code can be applied per order — please remove one and try again.")
     if promo_code:
-        if promo_code != "FIRSTBITE":
-            raise HTTPException(status_code=400, detail="That promo code isn't valid.")
         # Re-checked here in full even though the frontend already called
-        # /promo/validate-firstbite for the live preview — that preview never
-        # reserves anything, so eligibility (especially "first-time customer",
-        # which can change between preview and submit) must be re-verified
-        # against the real order, not trusted from an earlier response. Any
-        # failure here rejects the whole submission with the same message the
-        # preview would have shown — it never silently drops the code and
-        # completes the order anyway.
-        eligible_flavors = _firstbite_check_eligibility(db, user, order_items)
-        if not free_flavor:
-            raise HTTPException(status_code=400, detail="Please choose which flavor you'd like as your free cookie.")
-        if free_flavor not in eligible_flavors:
-            raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your 4-cookie box.")
-        # The free line is always built here from the validated flavor, never
-        # trusted from client-submitted order_items — that's what makes "limit
-        # one free cookie" and "can't be applied more than once" hold even
-        # against a tampered request, not just a well-behaved frontend.
-        order_items = order_items + [{
-            "bundle_name":  FIRSTBITE_FREE_BUNDLE_NAME,
-            "flavor":       free_flavor,
-            "cookie_count": 1,
-            "price":        0.0,
-        }]
+        # /promo/validate for the live preview — that preview never reserves
+        # anything, so eligibility (especially "first-time customer", which
+        # can change between preview and submit) must be re-verified against
+        # the real order, not trusted from an earlier response. Any failure
+        # here rejects the whole submission with the same message the preview
+        # would have shown — it never silently drops the code and completes
+        # the order anyway.
+        promo, tier, eligible_flavors = _promo_code_check_eligibility(db, user, promo_code, order_items)
+        if len(free_flavors) != tier.free_cookie_count:
+            raise HTTPException(status_code=400, detail=f"Please choose {tier.free_cookie_count} free flavor(s) for {promo.code}.")
+        for f in free_flavors:
+            if f not in eligible_flavors:
+                raise HTTPException(status_code=400, detail="Please choose a flavor that's actually in your qualifying box.")
+        # The free line(s) are always built here from the validated flavors,
+        # never trusted from client-submitted order_items — that's what makes
+        # "limit free cookies to the tier's count" and "can't be applied more
+        # than once" hold even against a tampered request, not just a
+        # well-behaved frontend.
+        free_bundle_name = _promo_free_bundle_name(promo.code)
+        order_items = order_items + [
+            {"bundle_name": free_bundle_name, "flavor": f, "cookie_count": 1, "price": 0.0}
+            for f in free_flavors
+        ]
 
     # ── Pickup/delivery location (required) ─────────────────────────────────────
     # Must be an active location — an admin deactivating a spot mid-order (rare,

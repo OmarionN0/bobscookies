@@ -266,6 +266,41 @@ class BundleModel(Base):
     sort_order  = Column(Integer, default=0)
 
 
+# ── Promo Codes (admin-manageable, e.g. FIRSTBITE) ──────────────────────────────
+# Replaces what used to be hardcoded FIRSTBITE_* constants in main.py. A promo
+# code grants a free cookie when the cart contains a qualifying purchase — one
+# code can have several qualifying "tiers" (e.g. FIRSTBITE covers both the
+# 4 Pack and the 2 Pack), each independently defined by a cookie count + price
+# rather than a specific bundle id, so it keeps matching even if a bundle gets
+# renamed. See _promo_code_check_eligibility in main.py for how these are used.
+class PromoCodeModel(Base):
+    __tablename__ = "promo_codes"
+    id          = Column(Integer, primary_key=True, index=True)
+    code        = Column(String, unique=True, index=True)   # stored uppercase
+    description = Column(String, nullable=True)             # admin-facing note only
+    active      = Column(Boolean, default=True)
+    # When True, only customers with no prior Completed/paid order may use
+    # this code (checked against their account, not the order's typed-in
+    # email — see main.py). Admin-configurable in case a future code isn't
+    # meant to be first-time-only.
+    first_time_customers_only = Column(Boolean, default=True)
+    start_date  = Column(String)   # "YYYY-MM-DD", inclusive, checked in Central Time
+    end_date    = Column(String)   # "YYYY-MM-DD", inclusive, checked in Central Time
+    created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class PromoCodeTierModel(Base):
+    """One qualifying purchase shape for a promo code — e.g. "4 cookies at
+    $14.00 -> 1 free" or "2 cookies at $7.00 -> 1 free". A code with several
+    tiers works across multiple bundles at once."""
+    __tablename__ = "promo_code_tiers"
+    id                      = Column(Integer, primary_key=True, index=True)
+    promo_code_id           = Column(Integer, index=True)
+    qualifying_cookie_count = Column(Integer)
+    qualifying_price        = Column(Float)
+    free_cookie_count       = Column(Integer, default=1)
+
+
 class OrderItemModel(Base):
     __tablename__ = "order_items"
     id          = Column(Integer, primary_key=True, index=True)
@@ -609,6 +644,44 @@ def _migrate_postgres_columns():
 
 
 _migrate_postgres_columns()
+
+
+# ── Seed the FIRSTBITE promo code ───────────────────────────────────────────────
+# FIRSTBITE used to be hardcoded in main.py (4 Pack only, Sept 1-30 2026,
+# first-time customers only). Now that promo codes are admin-manageable rows,
+# this preserves that exact existing behavior — and adds the 2 Pack tier — as
+# a one-time seed, so upgrading to the new system doesn't silently turn the
+# live promo off until an admin manually recreates it. Only runs if no
+# "FIRSTBITE" row exists yet; an admin who edits or deletes it afterward
+# controls it from the admin panel from then on, this never re-creates it.
+def _seed_firstbite_promo():
+    session = SessionLocal()
+    try:
+        existing = session.query(PromoCodeModel).filter(PromoCodeModel.code == "FIRSTBITE").first()
+        if existing:
+            return
+        promo = PromoCodeModel(
+            code="FIRSTBITE",
+            description="First-time customers get a free cookie on a 4 Pack or 2 Pack.",
+            active=True, first_time_customers_only=True,
+            start_date="2026-09-01", end_date="2026-09-30",
+            created_at=datetime.now(timezone.utc).isoformat(),
+        )
+        session.add(promo)
+        session.commit()
+        session.refresh(promo)
+        session.add_all([
+            PromoCodeTierModel(promo_code_id=promo.id, qualifying_cookie_count=4,
+                                qualifying_price=14.00, free_cookie_count=1),
+            PromoCodeTierModel(promo_code_id=promo.id, qualifying_cookie_count=2,
+                                qualifying_price=7.00, free_cookie_count=1),
+        ])
+        session.commit()
+    finally:
+        session.close()
+
+
+_seed_firstbite_promo()
 
 
 # ── Order number generator ─────────────────────────────────────────────────────

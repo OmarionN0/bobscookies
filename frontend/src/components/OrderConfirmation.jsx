@@ -83,17 +83,17 @@ function OrderConfirmation({
           <span>{orderData.email || "N/A"}</span>
         </div>
 
-        {/* Bundle line items — one row per cart item. The FIRSTBITE free
-            cookie (if applied) is its own distinct row, never merged into
-            the bundle it came from. */}
+        {/* Bundle line items — one row per cart item. A promo code's free
+            cookie(s), if applied, are their own distinct rows, never merged
+            into the bundle they came from. */}
         {cart.length > 0 && cart.map((item, i) => (
-          item.isFirstBiteFree ? (
+          item.isPromoFree ? (
             <div key={i} className="confirm-row">
               <span>1x {item.flavor}</span>
               <div style={{ textAlign: "right" }}>
                 <span style={{ display: "block", color: "#4caf70" }}>$0.00</span>
                 <span style={{ color: "#4caf70", fontSize: "0.8rem", fontWeight: 600 }}>
-                  FIRSTBITE — FREE
+                  {item.promoCode} — FREE
                 </span>
               </div>
             </div>
