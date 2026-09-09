@@ -1138,6 +1138,40 @@ def delete_promo_code(promo_id: int, token: str, db: Session = Depends(get_db)):
     return {"message": "Promo code deleted"}
 
 
+@app.get("/promo-codes/{code}")
+def get_public_promo_code(code: str, db: Session = Depends(get_db)):
+    """Public — minimal, sanitized promo code info for marketing display (the
+    homepage FIRSTBITE banner). Returns null if the code doesn't exist, is
+    disabled, or is outside its date window (checked in Central Time, same as
+    checkout) — so the banner can hide itself, or describe the current tiers,
+    the same way an admin editing the code in the promo panel would expect,
+    without a second copy of the promo's details drifting out of sync in
+    frontend source."""
+    promo = db.query(PromoCodeModel).filter(
+        PromoCodeModel.code == code.strip().upper(), PromoCodeModel.active == True
+    ).first()
+    if not promo:
+        return None
+    today_central = datetime.now(BAKERY_TIMEZONE).date()
+    start = datetime.strptime(promo.start_date, "%Y-%m-%d").date()
+    end   = datetime.strptime(promo.end_date, "%Y-%m-%d").date()
+    if not (start <= today_central <= end):
+        return None
+    tiers = db.query(PromoCodeTierModel).filter(
+        PromoCodeTierModel.promo_code_id == promo.id
+    ).order_by(PromoCodeTierModel.id).all()
+    return {
+        "code": promo.code,
+        "start_date": promo.start_date, "end_date": promo.end_date,
+        "first_time_customers_only": promo.first_time_customers_only,
+        "tiers": [
+            {"qualifying_cookie_count": t.qualifying_cookie_count,
+             "qualifying_price": t.qualifying_price, "free_cookie_count": t.free_cookie_count}
+            for t in tiers
+        ],
+    }
+
+
 # ── Availability ───────────────────────────────────────────────────────────────
 
 @app.get("/availability")

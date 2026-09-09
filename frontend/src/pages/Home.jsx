@@ -7,12 +7,19 @@ import TikTokFeed from "../components/TikTokFeed";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
-// FIRSTBITE banner window — cosmetic only, based on the visitor's own device
-// clock (just controls whether the banner bothers showing itself). The real
-// eligibility/expiration enforcement happens server-side in main.py, checked
-// against Central Time regardless of what this shows.
-const FIRSTBITE_BANNER_START = new Date(2026, 8, 1);   // Sept 1, 2026 (JS months are 0-indexed)
-const FIRSTBITE_BANNER_END   = new Date(2026, 8, 30, 23, 59, 59);
+// Builds the banner's marketing copy from the promo code's actual configured
+// tiers — e.g. "4 for $14 or 2 for $7" — so editing tiers in the Promo Codes
+// admin page (adding, removing, or reworking one) automatically updates this
+// text instead of it silently drifting out of sync with what checkout
+// actually enforces.
+function firstBiteBannerCopy(promo) {
+  const tierPhrases = promo.tiers.map(t => `${t.qualifying_cookie_count} for $${t.qualifying_price.toFixed(2).replace(/\.00$/, "")}`);
+  const purchases    = tierPhrases.length > 1
+    ? `${tierPhrases.slice(0, -1).join(", ")} or ${tierPhrases[tierPhrases.length - 1]}`
+    : (tierPhrases[0] || "a qualifying box");
+  const audience = promo.first_time_customers_only ? "New customers" : "Everyone";
+  return `${audience} get a FREE extra cookie when you order ${purchases}.`;
+}
 
 function Home() {
   useEffect(() => { document.title = "Bob's Cookies | Fresh Baked in Starkville MS"; }, []);
@@ -20,6 +27,16 @@ function Home() {
   const [current, setCurrent] = useState(0);
   const [featured, setFeatured] = useState(null);        // Cookie of the Week
   const [fanFavorites, setFanFavorites] = useState([]);  // admin-editable, from /fan-favorites
+  // The FIRSTBITE promo banner — null while loading or if the code is
+  // currently disabled/outside its date window, per GET /promo-codes/FIRSTBITE.
+  const [firstBitePromo, setFirstBitePromo] = useState(null);
+
+  useEffect(() => {
+    fetch(`${API}/promo-codes/FIRSTBITE`)
+      .then(r => r.json())
+      .then(data => { if (data && data.tiers?.length) setFirstBitePromo(data); })
+      .catch(() => {});
+  }, []);
 
   const cotmRef    = useScrollReveal({ delay: 100 });
   const cotmwRef   = useScrollReveal({ delay: 50 });
@@ -59,23 +76,21 @@ function Home() {
         <p>Freshly Baked Cookies</p>
       </section>
 
-      {/* ── FIRSTBITE promo banner — September only ─────────────────────────── */}
-      {(() => {
-        const now = new Date();
-        if (now < FIRSTBITE_BANNER_START || now > FIRSTBITE_BANNER_END) return null;
-        return (
-          <section className="firstbite-banner">
-            <h2 className="firstbite-banner-heading">FIRST BITE'S ON BOB 🍪</h2>
-            <p className="firstbite-banner-text">
-              New customers get a FREE 5th cookie when you order 4 for $14.
-            </p>
-            <p className="firstbite-banner-text">
-              Use code <span className="firstbite-banner-code">FIRSTBITE</span> at checkout.
-            </p>
-            <p className="firstbite-banner-note">September only.</p>
-          </section>
-        );
-      })()}
+      {/* ── FIRSTBITE promo banner — shown only while the code is active and
+            in its date window (see /promo-codes/FIRSTBITE); copy reflects
+            whatever tiers are actually configured in the admin panel ────── */}
+      {firstBitePromo && (
+        <section className="firstbite-banner">
+          <h2 className="firstbite-banner-heading">FIRST BITE'S ON BOB 🍪</h2>
+          <p className="firstbite-banner-text">{firstBiteBannerCopy(firstBitePromo)}</p>
+          <p className="firstbite-banner-text">
+            Use code <span className="firstbite-banner-code">{firstBitePromo.code}</span> at checkout.
+          </p>
+          <p className="firstbite-banner-note">
+            Through {new Date(`${firstBitePromo.end_date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.
+          </p>
+        </section>
+      )}
 
       {/* ── Cookie of the Week (only shown when admin has set one) ─────────── */}
       {featured && (
