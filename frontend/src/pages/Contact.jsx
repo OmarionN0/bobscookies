@@ -19,7 +19,7 @@ function Contact() {
     { q: "Do you deliver?",
       a: "We are pickup only in the Starkville, MS area. After placing your order we will reach out within 24 hours to arrange your pickup." },
     { q: "What is your minimum order?",
-      a: "Our minimum online order is 4 cookies. Individual cookies are available at our pop-up events only." },
+      a: "Any of our bundles — our smallest is currently a 2-cookie box. Individual cookies are available at our pop-up events only." },
     { q: "Do you accommodate allergies?",
       a: "Please contact us before ordering if you have severe allergies. Our cookies are made in a home kitchen that processes wheat, eggs, dairy, soy and tree nuts." },
     { q: "Can I place a custom order?",

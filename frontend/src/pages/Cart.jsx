@@ -2,7 +2,11 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
 // Cart — shows every bundle the customer has added.
-// Enforces the minimum 4-cookie rule before allowing checkout.
+// No separate minimum-cookie gate — every cart item already IS a complete,
+// valid bundle by construction (Bundles.jsx only lets "Add to Cart" fire once
+// a build-your-own box is filled to its exact quantity, and sampler/quick-add
+// paths always add a whole box too), including bundles as small as the 2 Pack.
+// A cart that isn't empty is always ready to check out.
 // Displays a savings summary when any bundle has a savings amount.
 
 function Cart({ cart, removeFromCart }) {
@@ -12,9 +16,6 @@ function Cart({ cart, removeFromCart }) {
   const totalPrice   = cart.reduce((sum, item) => sum + item.price, 0);
   const totalSavings = cart.reduce((sum, item) => sum + (item.savings || 0), 0);
   const totalCookies = cart.reduce((sum, item) => sum + (item.cookieCount || 0), 0);
-
-  // Minimum 4 cookies required to proceed to checkout
-  const meetsMinimum = totalCookies >= 4;
 
   // ── Category label helper ──────────────────────────────────────────────────
   function categoryLabel(category) {
@@ -101,22 +102,9 @@ function Cart({ cart, removeFromCart }) {
             </div>
           </div>
 
-          {/* ── Minimum order gate ── */}
-          {!meetsMinimum ? (
-            <div className="cart-minimum-warning">
-              <p>
-                Minimum order is 4 cookies. Your cart currently has {totalCookies}.
-                Add more to proceed.
-              </p>
-              <Link to="/bundles">
-                <button style={{ marginTop: "12px" }}>Add More Cookies</button>
-              </Link>
-            </div>
-          ) : (
-            <Link to="/order">
-              <button className="proceed-btn">Proceed to Order 🍪</button>
-            </Link>
-          )}
+          <Link to="/order">
+            <button className="proceed-btn">Proceed to Order 🍪</button>
+          </Link>
         </>
       )}
     </main>

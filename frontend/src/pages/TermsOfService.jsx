@@ -24,7 +24,7 @@ function TermsOfService() {
         <p>Your first missed pickup carries no penalty — it will simply be recorded as a missed pickup on your account. If you miss a second pickup, we reserve the right to flag your account, require prepayment arrangements before we prepare future orders, or restrict your ability to place future orders.</p>
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>5. Minimum Order Policy</h2>
-        <p>Online orders require a minimum purchase of 4 cookies. Individual cookies are available exclusively at in-person pop-up events. We reserve the right to modify this policy at any time.</p>
+        <p>Online orders require the purchase of one of our bundles, listed on the Bundles page. Individual cookies are available exclusively at in-person pop-up events. We reserve the right to modify this policy at any time.</p>
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>6. Allergen Disclaimer</h2>
         <p>Our products are made in a home kitchen that processes wheat, eggs, dairy, soy, and tree nuts. While we take precautions, we cannot guarantee our products are free from allergens. Customers with severe allergies should exercise caution and contact us before ordering.</p>

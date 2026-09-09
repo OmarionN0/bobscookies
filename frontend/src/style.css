@@ -2461,21 +2461,6 @@ body.light-mode {
   border-radius: var(--radius);
 }
 
-/* Minimum order warning */
-.cart-minimum-warning {
-  background: rgba(201, 150, 58, 0.08);
-  border: 1px solid rgba(201, 150, 58, 0.3);
-  border-radius: var(--radius);
-  padding: 16px 24px;
-  text-align: center;
-  margin-top: 16px;
-}
-
-.cart-minimum-warning p {
-  color: var(--gold-light);
-  font-size: 0.95rem;
-}
-
 /* Proceed to Order button */
 .proceed-btn {
   background: var(--gold);
