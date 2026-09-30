@@ -19,6 +19,7 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AllergenWarning from "../components/AllergenWarning";
 import OrderConfirmation from "../components/OrderConfirmation";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -539,7 +540,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
           {/* ── Discount codes — highlighted and placed first so it's hard to
                 miss, rather than buried near the bottom of the form ───────── */}
           <div className="field-wrapper full-width promo-codes-highlight">
-            <h3 className="promo-codes-heading">🎟️ Have a discount code?</h3>
+            <h3 className="promo-codes-heading"><Icon name="ticket" size={18} /> Have a discount code?</h3>
 
             {/* Reward code */}
             <div className="referral-input-section">
@@ -551,7 +552,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
                   value={rewardCode}
                   disabled={promoValidation?.valid}
                   onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
-                <button type="button" className="refresh-btn"
+                <button type="button" className="check-code-btn"
                   disabled={!rewardCode.trim() || validatingReward || promoValidation?.valid}
                   onClick={handleValidateRewardCode}>
                   {validatingReward ? "Checking..." : "Check Code"}
@@ -587,8 +588,10 @@ function Order({ cart, token, showToast, username, clearCart }) {
               )}
             </div>
 
+            <div className="discount-subsection-divider" />
+
             {/* Promo code (e.g. FIRSTBITE) — admin-managed, see /admin/promo-codes */}
-            <div className="referral-input-section" style={{ marginTop: "18px" }}>
+            <div className="referral-input-section">
               <label htmlFor="promoCode">Promo code (optional)</label>
               <p>Have a promo code? Enter it below to see if your cart qualifies for a free cookie.</p>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -597,7 +600,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
                   value={promoCode}
                   disabled={rewardValidation?.valid}
                   onChange={e => { setPromoCode(e.target.value); setPromoValidation(null); setPromoFlavors([]); }} />
-                <button type="button" className="refresh-btn"
+                <button type="button" className="check-code-btn"
                   disabled={!promoCode.trim() || validatingPromo || rewardValidation?.valid}
                   onClick={handleValidatePromoCode}>
                   {validatingPromo ? "Checking..." : "Check Code"}

@@ -19,57 +19,57 @@ const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 const QUESTIONS = [
   {
-    question: "Pick your dream Friday night 🎬",
+    question: "Pick your dream Friday night",
     options: [
-      { text: "🎥 Rewatching your comfort-show favorite",            trait: "nostalgic" },
-      { text: "🎉 Trying the wildest new spot in town",               trait: "adventurous" },
-      { text: "🍫 A quiet night in with something chocolatey",        trait: "chocolatey" },
-      { text: "🍓 A fresh, fruity dessert to end the night right",    trait: "fruity" },
+      { text: "Rewatching your comfort-show favorite",            trait: "nostalgic" },
+      { text: "Trying the wildest new spot in town",               trait: "adventurous" },
+      { text: "A quiet night in with something chocolatey",        trait: "chocolatey" },
+      { text: "A fresh, fruity dessert to end the night right",    trait: "fruity" },
     ],
   },
   {
-    question: "How do you take your coffee or cocoa? ☕",
+    question: "How do you take your coffee or cocoa?",
     options: [
-      { text: "☕ Simple and classic, same as always",                trait: "nostalgic" },
-      { text: "🌶️ With a dash of warm spice",                        trait: "spiced" },
-      { text: "🍦 Loaded with cream, the sweeter the better",         trait: "creamy" },
-      { text: "🧪 However the barista feels like experimenting today", trait: "creative" },
+      { text: "Simple and classic, same as always",                trait: "nostalgic" },
+      { text: "With a dash of warm spice",                        trait: "spiced" },
+      { text: "Loaded with cream, the sweeter the better",         trait: "creamy" },
+      { text: "However the barista feels like experimenting today", trait: "creative" },
     ],
   },
   {
-    question: "Your ideal cookie has... 🍪",
+    question: "Your ideal cookie has...",
     options: [
-      { text: "🥜 A satisfying crunch in every bite",                 trait: "crunchy" },
-      { text: "🍫 Rich chocolate in every single layer",              trait: "chocolatey" },
-      { text: "🌀 A little bit of everything mixed together",         trait: "creative" },
-      { text: "🤤 A gooey center you can't resist",                   trait: "indulgent" },
+      { text: "A satisfying crunch in every bite",                 trait: "crunchy" },
+      { text: "Rich chocolate in every single layer",              trait: "chocolatey" },
+      { text: "A little bit of everything mixed together",         trait: "creative" },
+      { text: "A gooey center you can't resist",                   trait: "indulgent" },
     ],
   },
   {
-    question: "Pick a flavor combo that sounds amazing 😋",
+    question: "Pick a flavor combo that sounds amazing",
     options: [
-      { text: "🍫 Chocolate on chocolate on chocolate",               trait: "chocolatey" },
-      { text: "🧈 Warm brown sugar and toasted spice",                trait: "spiced" },
-      { text: "🍌 Something fruity with a nostalgic twist",           trait: "fruity" },
-      { text: "😈 Something bold you've never tried before",         trait: "adventurous" },
+      { text: "Chocolate on chocolate on chocolate",               trait: "chocolatey" },
+      { text: "Warm brown sugar and toasted spice",                trait: "spiced" },
+      { text: "Something fruity with a nostalgic twist",           trait: "fruity" },
+      { text: "Something bold you've never tried before",         trait: "adventurous" },
     ],
   },
   {
-    question: "Your dessert-table strategy at a party 🎂",
+    question: "Your dessert-table strategy at a party",
     options: [
-      { text: "🥧 Straight for whatever looks homemade",              trait: "nostalgic" },
-      { text: "🌈 The most unusual-looking thing first",              trait: "adventurous" },
-      { text: "🍨 Whatever has the most frosting on it",              trait: "creamy" },
-      { text: "🥨 Something with real texture — crunch, crumble, anything", trait: "crunchy" },
+      { text: "Straight for whatever looks homemade",              trait: "nostalgic" },
+      { text: "The most unusual-looking thing first",              trait: "adventurous" },
+      { text: "Whatever has the most frosting on it",              trait: "creamy" },
+      { text: "Something with real texture — crunch, crumble, anything", trait: "crunchy" },
     ],
   },
   {
-    question: "If your personality were a dessert, it'd be... 🍨",
+    question: "If your personality were a dessert, it'd be...",
     options: [
-      { text: "🔥 Over-the-top and completely indulgent",             trait: "indulgent" },
-      { text: "🎨 A little unconventional, in the best way",          trait: "creative" },
-      { text: "🍓 Bright, fresh, and a little fruity",                trait: "fruity" },
-      { text: "🏡 Warm, familiar, and always hits the spot",          trait: "nostalgic" },
+      { text: "Over-the-top and completely indulgent",             trait: "indulgent" },
+      { text: "A little unconventional, in the best way",          trait: "creative" },
+      { text: "Bright, fresh, and a little fruity",                trait: "fruity" },
+      { text: "Warm, familiar, and always hits the spot",          trait: "nostalgic" },
     ],
   },
 ];
@@ -172,6 +172,7 @@ function CookieQuiz() {
               <div className="quiz-options">
                 {QUESTIONS[step].options.map((opt, i) => (
                   <button key={i} className="quiz-option-btn" onClick={() => answer(opt.trait)}>
+                    <span className="quiz-option-indicator" aria-hidden="true" />
                     {opt.text}
                   </button>
                 ))}
@@ -187,13 +188,13 @@ function CookieQuiz() {
               <span className="quiz-result-label">Your Match</span>
               {result.live?.image && (
                 <CookieImage
-                  src={result.live.image} name={result.name} width={500} height={300}
-                  className="quiz-result-img" style={{ height: "180px" }}
+                  src={result.live.image} name={result.name} width={500} height={340}
+                  className="quiz-result-img" style={{ height: "230px" }}
                 />
               )}
               <h3 className="quiz-result-name">{result.name}</h3>
               <p className="quiz-result-description">{result.tagline}</p>
-              <Link to="/order" className="cotm-order-btn quiz-order-btn">Order Now 🍪</Link>
+              <Link to="/order" className="cotm-order-btn quiz-order-btn">Order Now</Link>
               <button className="quiz-retake-btn" onClick={retake}>Retake Quiz</button>
             </div>
           );

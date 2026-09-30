@@ -115,29 +115,23 @@ function Bundles({ addToCart, showToast }) {
     return `${availability.remaining} cookies remaining today!`;
   }
 
-  // ── Card image collage ─────────────────────────────────────────────────────
-  // Bundles have no photo of their own (a box holds several flavors), so each
-  // card borrows a rotating trio of real flavor photos to give it appetite
-  // appeal — staggered by index so a grid of cards doesn't repeat the same
-  // three photos.
-  function collageFor(index) {
-    if (!cookies.length) return [];
-    const start = (index * 3) % cookies.length;
-    return [0, 1, 2].map(i => cookies[(start + i) % cookies.length]);
-  }
-
-  function renderCollage(index) {
-    const [main, a, b] = collageFor(index);
-    if (!main) return null;
+  // ── Card image ──────────────────────────────────────────────────────────
+  // One cohesive photo per card, not a collage — bundles don't have a
+  // dedicated photo of their own yet (BundleModel has no image column), so
+  // this uses `bundle.image` the moment the backend adds one, and falls
+  // back to a single representative flavor photo (rotated by index, so a
+  // grid of cards doesn't all show the same shot) until then. See the
+  // final-pass report for the actual photography this needs: one image per
+  // bundle showing that bundle's real cookie count (2/4/8/etc.), not a
+  // generic flavor photo standing in for the whole box.
+  function renderBundleImage(bundle, index) {
+    const fallback = cookies.length ? cookies[index % cookies.length] : null;
+    const src  = bundle.image || fallback?.image;
+    const name = bundle.image ? bundle.name : halloweenDisplayName(fallback?.name || bundle.name);
+    if (!src) return null;
     return (
       <div className="bundle-card-image">
-        <div className="bundle-card-image-main">
-          <CookieImage src={main.image} name={halloweenDisplayName(main.name)} width={400} height={400} />
-        </div>
-        <div className="bundle-card-image-stack">
-          {a && <div className="bundle-card-image-cell"><CookieImage src={a.image} name={halloweenDisplayName(a.name)} width={200} height={200} /></div>}
-          {b && <div className="bundle-card-image-cell"><CookieImage src={b.image} name={halloweenDisplayName(b.name)} width={200} height={200} /></div>}
-        </div>
+        <CookieImage src={src} name={name} width={500} height={375} />
       </div>
     );
   }
@@ -153,7 +147,7 @@ function Bundles({ addToCart, showToast }) {
     return (
       <div key={bundle.id} className={`bundle-card ${soldOut ? "bundle-card-soldout" : ""}`}>
         {soldOut && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
-        {renderCollage(index)}
+        {renderBundleImage(bundle, index)}
 
         <div className="bundle-card-body">
           <div className="bundle-header">
@@ -230,7 +224,7 @@ function Bundles({ addToCart, showToast }) {
       <div key={bundle.id} className={`bundle-card ${bundle.badge ? "bundle-card-featured" : ""} ${soldOut ? "bundle-card-soldout" : ""}`}>
         {bundle.badge && <span className="bundle-badge">{bundle.badge}</span>}
         {soldOut       && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
-        {renderCollage(index)}
+        {renderBundleImage(bundle, index)}
 
         <div className="bundle-card-body">
           <div className="bundle-header">

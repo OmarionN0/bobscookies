@@ -39,7 +39,8 @@ import Toast from "./components/Toast";
 // Cookie crumb cursor trail hook — spawns 🍪 particles on mousemove
 import { useCookieCursor } from "./hooks/useCookieCursor";
 
-// Ambient floating cookies — Halloween Mode only, see render below.
+// Subtle ambient floating cookies in the background
+import FloatingCookies from "./components/FloatingCookies";
 import FloatingCookiesHalloween from "./components/FloatingCookiesHalloween";
 import HalloweenJumpScare from "./components/HalloweenJumpScare";
 import { isHalloweenActive } from "./halloween";
@@ -263,11 +264,9 @@ function App() {
 
   return (
     <>
-      {/* Ambient floating-cookie-emoji background is Halloween-only now —
-          the winged variant is part of that separately-scoped seasonal
-          feature. The normal site no longer has a floating-emoji layer;
-          product photography and typography carry visual interest instead. */}
-      {isHalloweenActive && <FloatingCookiesHalloween />}
+      {/* Ambient floating cookie background — sits behind all content.
+          Halloween Mode swaps in the winged variant; same motion either way. */}
+      {isHalloweenActive ? <FloatingCookiesHalloween /> : <FloatingCookies />}
 
       {/* Halloween Mode jump-scare + discount code reveal — waits for the
           allergen modal to clear first (it's also a first-visit full-screen
