@@ -39,8 +39,10 @@ import Toast from "./components/Toast";
 // Cookie crumb cursor trail hook — spawns 🍪 particles on mousemove
 import { useCookieCursor } from "./hooks/useCookieCursor";
 
-// Subtle ambient floating cookies in the background
-import FloatingCookies from "./components/FloatingCookies";
+// Ambient floating cookies — Halloween Mode only, see render below.
+import FloatingCookiesHalloween from "./components/FloatingCookiesHalloween";
+import HalloweenJumpScare from "./components/HalloweenJumpScare";
+import { isHalloweenActive } from "./halloween";
 
 // PWA install banner — shown after 3 visits on compatible browsers
 import InstallPrompt from "./components/InstallPrompt";
@@ -177,6 +179,17 @@ function App() {
   }
 
 
+  // ── Halloween Mode ─────────────────────────────────────────────────────────
+  // isHalloweenActive is computed once from halloween.js (date/env-based, not
+  // a user preference) — this just applies the "halloween-mode" CSS-variable
+  // override on <body>, same mechanism as light-mode above. Every other
+  // Halloween-specific piece of the site (logo, floating cookies, jump-scare,
+  // flavor names) reads isHalloweenActive directly from halloween.js.
+  useEffect(() => {
+    document.body.classList.toggle("halloween-mode", isHalloweenActive);
+  }, []);
+
+
   // ── Birthday Club — Navbar cake emoji ────────────────────────────────────
   // When the user logs in (token changes), fetch their profile to check if
   // today is their birthday. This drives the 🎂 icon in the Navbar.
@@ -250,8 +263,18 @@ function App() {
 
   return (
     <>
-      {/* Ambient floating cookie background — sits behind all content */}
-      <FloatingCookies />
+      {/* Ambient floating-cookie-emoji background is Halloween-only now —
+          the winged variant is part of that separately-scoped seasonal
+          feature. The normal site no longer has a floating-emoji layer;
+          product photography and typography carry visual interest instead. */}
+      {isHalloweenActive && <FloatingCookiesHalloween />}
+
+      {/* Halloween Mode jump-scare + discount code reveal — waits for the
+          allergen modal to clear first (it's also a first-visit full-screen
+          modal; stacking both at once hides one behind the other and lets
+          the jump-scare's auto-fade timer run out unseen). Mounts fresh
+          (fresh timers) once nothing else is blocking it. */}
+      {isHalloweenActive && !showAllergenWarning && <HalloweenJumpScare />}
 
       {/* First-visit allergen warning modal */}
       {showAllergenWarning && (

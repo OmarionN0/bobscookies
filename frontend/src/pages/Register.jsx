@@ -152,9 +152,9 @@ function Register({ setToken, setUsername, showToast }) {
   }
 
   return (
-    <main>
-      <h1>Sign Up</h1>
-      <form className="order-form" onSubmit={handleSubmit}>
+    <main className="auth-page auth-page-wide">
+      <h1 className="auth-heading">Sign Up</h1>
+      <form className="auth-form" onSubmit={handleSubmit}>
 
         <div className="form-grid">
 
@@ -311,9 +311,9 @@ function Register({ setToken, setUsername, showToast }) {
         </div>
 
         {/* show error message if there is one */}
-        {error && <p style={{ color: "red" }}>{error}</p>}
+        {error && <p className="auth-error">{error}</p>}
 
-        <button type="submit">Sign Up</button>
+        <button type="submit" className="auth-submit-btn">Sign Up</button>
 
       </form>
       {confirmation && <p className="confirmation">{confirmation}</p>}

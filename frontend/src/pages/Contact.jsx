@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import tikLogo from "../components/tik.png";
 import igLogo from "../components/ig.jpg";
+import Icon from "../components/Icon";
 
 function Contact() {
   useEffect(() => { document.title = "Bob's Cookies | Contact"; }, []);
@@ -26,13 +27,6 @@ function Contact() {
       a: "Absolutely! Contact us for custom orders, catering and party packs. We love working with customers on special requests." },
   ];
 
-  const CONTACT_CARDS = [
-    { icon: "📩", title: "Email Us", detail: "ordersbobscookies@gmail.com",
-      sub: "We respond within 24 hours", href: "mailto:ordersbobscookies@gmail.com" },
-    { icon: "📍", title: "Location", detail: "Starkville MS",
-      sub: "Pickup only in the Starkville, MS area", href: null },
-  ];
-
   return (
     <main>
 
@@ -42,24 +36,15 @@ function Contact() {
         <p className="contact-hero-sub">We would love to hear from you</p>
       </section>
 
-      {/* ── Contact Info Cards ── */}
-      <section className="contact-section">
-        <div className="contact-cards-grid">
-          {CONTACT_CARDS.map((card, i) => (
-            <div key={i} className="contact-card">
-              <span className="contact-card-icon">{card.icon}</span>
-              <h3 className="contact-card-title">{card.title}</h3>
-              {card.href ? (
-                <a href={card.href} className="contact-card-detail">{card.detail}</a>
-              ) : (
-                <span className="contact-card-detail">{card.detail}</span>
-              )}
-              <p className="contact-card-sub">{card.sub}</p>
-            </div>
-          ))}
-        </div>
-        <p className="stripe-notice" style={{ maxWidth: "560px", margin: "24px auto 0" }}>
-          After placing your order you will be contacted within 24 hours to arrange your pickup.
+      {/* ── Contact Info — one editorial block instead of two info cards ── */}
+      <section className="contact-info-section">
+        <p className="contact-info-lead">Baked in Starkville.</p>
+        <p className="contact-info-line">Pickup only in the Starkville, MS area.</p>
+        <a href="mailto:ordersbobscookies@gmail.com" className="contact-info-email">
+          <Icon name="mail" size={17} /> ordersbobscookies@gmail.com
+        </a>
+        <p className="contact-info-note">
+          Orders are confirmed and contacted within 24 hours to arrange pickup.
         </p>
       </section>
 

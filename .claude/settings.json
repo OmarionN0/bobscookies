@@ -11,7 +11,19 @@
       "Bash(python3 -c \"import ast; ast.parse\\(open\\('main.py'\\).read\\(\\)\\)\")",
       "Bash(python3 -c ' *)",
       "Skill(run)",
-      "Skill(run:*)"
+      "Skill(run:*)",
+      "Bash(awk 'NR>=4210 && /═════════/{print NR\": \"$0}' /home/bob1800/projects/bobs-cookies/frontend/src/style.css)",
+      "Bash(export LD_LIBRARY_PATH=\"$SCRATCH/libs/extracted/usr/lib/x86_64-linux-gnu\")",
+      "Bash(NODE_PATH=/home/bob1800/.npm/_npx/e41f203b7505f1fb/node_modules SCRATCH=/tmp/claude-1000/-home-bob1800-projects-bobs-cookies/0151545a-d3f2-4bec-bb68-28cad6a59505/scratchpad node /tmp/claude-1000/-home-bob1800-projects-bobs-cookies/0151545a-d3f2-4bec-bb68-28cad6a59505/scratchpad/verify_halloween2.js)",
+      "Bash(kill 25148 25162)",
+      "Bash(disown)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:5173/)",
+      "Bash(pkill -f \"vite --port 5173\")",
+      "Bash(VITE_HALLOWEEN_MODE=true nohup npm run dev -- --port 5173)",
+      "Bash(sed -i 's/.cookie-card button:has-text\\('\\\\''Order Now'\\\\''\\)/button:has-text\\('\\\\''Order Now'\\\\''\\)/' /tmp/claude-1000/-home-bob1800-projects-bobs-cookies/0151545a-d3f2-4bec-bb68-28cad6a59505/scratchpad/verify_order_hw.js)",
+      "Bash(NODE_PATH=/home/bob1800/.npm/_npx/e41f203b7505f1fb/node_modules SCRATCH=/tmp/claude-1000/-home-bob1800-projects-bobs-cookies/0151545a-d3f2-4bec-bb68-28cad6a59505/scratchpad node /tmp/claude-1000/-home-bob1800-projects-bobs-cookies/0151545a-d3f2-4bec-bb68-28cad6a59505/scratchpad/verify_order_hw.js)",
+      "Bash(curl -s -X POST http://127.0.0.1:8000/register -H 'Content-Type: application/json' -d '{\"username\":\"hwtest29\",\"email\":\"hwtest29@example.com\",\"password\":\"TestPass123!\"}')",
+      "Bash(curl -s -X POST http://127.0.0.1:8000/register -H 'Content-Type: application/json' -d '{\"username\":\"hwtest29\",\"email\":\"hwtest29@example.com\",\"password\":\"TestPass123!\",\"phonenumber\":\"6625550100\"}')"
     ]
   }
 }

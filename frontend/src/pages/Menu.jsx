@@ -8,6 +8,7 @@ import { Link, useNavigate } from "react-router-dom";
 import CookieCard from "../components/Cookiecard";
 import CookieCardSkeleton from "../components/CookieCardSkeleton";
 import lemonImg from "../components/Lemon (2).png";
+import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
 
 // The bundle size "Order Now" quick-adds by default. Change this if order data
 // shows a different pack size converts better than the 4-Pack.
@@ -39,8 +40,14 @@ function Menu({ addToCart, showToast }) {
   const [availability, setAvailability] = useState(null);
   const [mostPopular, setMostPopular]   = useState(null);
 
-  const filteredCookies = cookies.filter(c =>
-    c.name.toLowerCase().includes(searchCookie.toLowerCase())
+  // October-exclusive flavors (e.g. "Witch's Brew") are hidden outside
+  // Halloween Mode here — the single place this list gets filtered.
+  const visibleCookies = halloweenVisibleCookies(cookies);
+
+  // Search matches whatever name is actually on screen (the October display
+  // name when Halloween Mode is on, the real name otherwise).
+  const filteredCookies = visibleCookies.filter(c =>
+    halloweenDisplayName(c.name).toLowerCase().includes(searchCookie.toLowerCase())
   );
 
   useEffect(() => {
@@ -76,7 +83,7 @@ function Menu({ addToCart, showToast }) {
       flavors: { [cookie.name]: quickOrderBundle.quantity }, flavor: cookie.name,
       price: quickOrderBundle.price, savings: quickOrderBundle.savings || 0,
     });
-    if (showToast) showToast(`${quickOrderBundle.name} of ${cookie.name} added! 🍪`);
+    if (showToast) showToast(`${quickOrderBundle.name} of ${halloweenDisplayName(cookie.name)} added! 🍪`);
     navigate("/cart");
   }
 
@@ -128,7 +135,7 @@ function Menu({ addToCart, showToast }) {
             {filteredCookies.map(cookie => (
               <CookieCard
                 key={cookie.id}
-                name={cookie.name}
+                name={halloweenDisplayName(cookie.name)}
                 description={cookie.description}
                 price={cookie.price}
                 instock={cookie.instock}

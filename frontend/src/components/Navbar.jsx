@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import HamburgerMenu from "./HamburgerMenu";
 import NotificationBell from "./NotificationBell";
 import ProfileCookieIcon from "./ProfileCookieIcon";
+import CookieMark from "./CookieMark";
+import Icon from "./Icon";
 
 // theme / toggleTheme come from App.jsx so the preference is shared site-wide
 // isBirthday comes from App.jsx — true when today matches the user's saved birthday
@@ -16,9 +18,14 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
 
       {/* Clicking the logo takes you home */}
       <div className="navi-left">
-        <Link to="/" style={{ textDecoration: "none", color: "inherit" }}>
-          {/* cookie-bounce class makes the 🍪 bounce on a loop (see style.css) */}
-          <h2>Bob's Cookies <span className="cookie-bounce">🍪</span></h2>
+        <Link to="/" className="brand-mark" style={{ textDecoration: "none", color: "inherit" }}>
+          {/* Once a real logo image lands at /images/halloween-logo.png (or a
+              normal-mode equivalent), swap CookieMark for an <img> here —
+              no other change needed. isHalloweenActive still applies (the
+              mark's color inherits var(--gold), which halloween-mode already
+              shifts orange), so this stays correct through October too. */}
+          <CookieMark size={24} />
+          <h2>Bob's Cookies</h2>
         </Link>
       </div>
 
@@ -29,19 +36,22 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
         <Link to="/contact">Contact</Link>
         <Link to="/about">About</Link>
         {/* This shows the number of items in the customer's cart */}
-        <Link to="/cart">🛒 {cart.length > 0 && <span className="cartAmount"> {cart.length} </span>}</Link>
+        <Link to="/cart" className="nav-icon-link">
+          <Icon name="shopping-cart" />
+          {cart.length > 0 && <span className="cartAmount"> {cart.length} </span>}
+        </Link>
         <Link to="/order">Order</Link>
 
         {/* ── Dark / Light mode toggle ─────────────────────────────────
-            ☀️  shown in dark mode  (click to switch to light)
-            🌙 shown in light mode (click to switch to dark)
+            sun icon shown in dark mode  (click to switch to light)
+            moon icon shown in light mode (click to switch to dark)
         ─────────────────────────────────────────────────────────────── */}
         <button
           className="theme-toggle"
           onClick={toggleTheme}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
         >
-          {theme === "dark" ? "☀️" : "🌙"}
+          <Icon name={theme === "dark" ? "sun" : "moon"} />
         </button>
 
         {/* Notification bell — only shown when logged in */}
@@ -98,9 +108,8 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
           className="theme-toggle"
           onClick={toggleTheme}
           title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          style={{ fontSize: "1.1rem" }}
         >
-          {theme === "dark" ? "☀️" : "🌙"}
+          <Icon name={theme === "dark" ? "sun" : "moon"} size={19} />
         </button>
 
         {/* Notification bell also shown on mobile */}

@@ -168,10 +168,10 @@ function Login({ setToken, setUsername, showToast }) {
   // ── 2FA Screen ─────────────────────────────────────────────────────────────
   if (needs2fa) {
     return (
-      <main>
-        <h1>Verify Your Identity</h1>
+      <main className="auth-page">
+        <h1 className="auth-heading">Verify Your Identity</h1>
 
-        <div className="order-form" style={{ maxWidth: "480px", margin: "0 auto" }}>
+        <div className="auth-form" style={{ maxWidth: "480px", margin: "0 auto" }}>
           <p style={{ color: "var(--muted)", textAlign: "center", marginBottom: "8px" }}>
             We sent a verification code to your admin email.
             Please enter it below.
@@ -207,7 +207,8 @@ function Login({ setToken, setUsername, showToast }) {
 
           <button
             onClick={handleVerify}
-            style={{ width: "100%", marginBottom: "12px" }}
+            className="auth-submit-btn"
+            style={{ marginBottom: "12px" }}
           >
             Verify
           </button>
@@ -242,76 +243,60 @@ function Login({ setToken, setUsername, showToast }) {
 
   // ── Step 1: Normal Login Screen ────────────────────────────────────────────
   return (
-    <main>
-      <h1>Login</h1>
-      <form className="order-form" onSubmit={handleSubmit}>
+    <main className="auth-page">
+      <h1 className="auth-heading">Login</h1>
 
-        <div className="form-grid">
+      <form className="auth-form" onSubmit={handleSubmit}>
 
-          {/* Username or Email */}
-          <div className="field-wrapper">
-            <label htmlFor="identifier">Username or Email</label>
-            <input
-              id="identifier"
-              type="text"
-              placeholder="Enter your username or email"
-              value={identifier}
-              onChange={e => setIdentifier(e.target.value)}
-            />
-          </div>
+        {/* Username or Email */}
+        <div className="auth-field">
+          <label htmlFor="identifier">Username or Email</label>
+          <input
+            id="identifier"
+            type="text"
+            placeholder="Enter your username or email"
+            value={identifier}
+            onChange={e => setIdentifier(e.target.value)}
+          />
+        </div>
 
-          {/* Password */}
-          <div className="field-wrapper">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="Enter your password"
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-            />
-            {/* Forgot password link */}
-            <Link
-              to="/forgot-password"
-              style={{
-                fontSize:  "0.82rem",
-                color:     "var(--muted)",
-                marginTop: "6px",
-                textAlign: "right",
-                display:   "block",
-                transition: "color 0.2s",
-              }}
-              onMouseEnter={e => e.target.style.color = "var(--gold)"}
-              onMouseLeave={e => e.target.style.color = "var(--muted)"}
-            >
-              Forgot your password?
-            </Link>
-          </div>
-
+        {/* Password */}
+        <div className="auth-field">
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            placeholder="Enter your password"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+          />
+          <Link to="/forgot-password" className="auth-forgot-link">
+            Forgot your password?
+          </Link>
         </div>
 
         {/* Error and lockout messages */}
         {error && (
-          <div style={{ marginBottom: "12px" }}>
-            <p style={{ color: "red", fontSize: "0.9rem" }}>{error}</p>
+          <div className="auth-error-block">
+            <p className="auth-error">{error}</p>
             {attemptsLeft !== null && !locked && (
-              <p style={{ color: "var(--muted)", fontSize: "0.82rem", marginTop: "4px" }}>
+              <p className="auth-error-note">
                 {attemptsLeft} attempts remaining before lockout
               </p>
             )}
           </div>
         )}
 
-        <button type="submit">Login</button>
+        <button type="submit" className="auth-submit-btn">Login</button>
       </form>
 
       {confirmation && !error && (
         <p className="confirmation">{confirmation}</p>
       )}
 
-      <p style={{ textAlign: "center", marginTop: "20px", color: "var(--muted)", fontSize: "0.9rem" }}>
+      <p className="auth-switch-line">
         Don't have an account?{" "}
-        <Link to="/register" style={{ color: "var(--gold)" }}>Sign up</Link>
+        <Link to="/register" className="auth-switch-link">Sign up</Link>
       </p>
     </main>
   );

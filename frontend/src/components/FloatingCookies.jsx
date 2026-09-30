@@ -2,22 +2,18 @@
 // in the background. They are intentionally invisible at a glance: very low
 // opacity, small size, and long animation durations so they feel like ambient
 // texture rather than a distraction.
+//
+// Position/timing data lives in floatingCookiesConfig.js, shared with the
+// winged Halloween Mode variant (FloatingCookiesHalloween.jsx) so both use
+// identical motion — only the per-cookie visual differs between the two.
+
+import { FLOATING_COOKIES } from "./floatingCookiesConfig";
 
 function FloatingCookies() {
-  // Each cookie has its own horizontal starting position and animation delay
-  // so they stagger naturally instead of all moving at the same time.
-  const cookies = [
-    { left: "8%",  delay: "0s",    duration: "28s", size: "18px" },
-    { left: "22%", delay: "6s",    duration: "34s", size: "16px" },
-    { left: "45%", delay: "12s",   duration: "26s", size: "20px" },
-    { left: "63%", delay: "3s",    duration: "38s", size: "16px" },
-    { left: "80%", delay: "9s",    duration: "30s", size: "22px" },
-  ];
-
   return (
     // Wrapper is fixed so it stays behind all content and never scrolls
     <div className="floating-cookies-wrapper" aria-hidden="true">
-      {cookies.map((c, i) => (
+      {FLOATING_COOKIES.map((c, i) => (
         <span
           key={i}
           className="floating-cookie"

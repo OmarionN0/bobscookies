@@ -347,77 +347,91 @@
   
   /* ─────────────────────────────────────────
      Hero Section (Home page)
+     Photography-led, asymmetric — a real cookie
+     photo carries the first impression instead
+     of a centered radial-glow text block.
   ───────────────────────────────────────── */
   .hero {
-    height: calc(100vh - 73px);
     display: flex;
     align-items: center;
-    justify-content: center;
-    flex-direction: column; /* stacks items vertically */
-    text-align: center; /* aligns text in the center */
-    background-color: var(--bg);
-    background-image:
-      radial-gradient(ellipse at center, rgba(201,150,58,0.12) 0%, transparent 70%);
+    gap: 48px;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 56px 40px;
   }
-  
-  .hero-overlay {
+
+  .hero-photo {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .hero-photo img {
     width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border-radius: 6px;
+    display: block;
   }
-  
-  .hero-content {
-    text-align: center;
-    max-width: 700px;
-    padding: 20px;
+
+  .hero-photo-placeholder {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 6px;
+    background: var(--surface);
   }
-  
-  .hero-content h1 {
-    font-size: 4rem;
-    margin-bottom: 16px;
+
+  .hero-text {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
   }
-  
-  .hero-content p {
-    font-size: 1.2rem;
-    margin-bottom: 32px;
+
+  .hero-text h1 {
+    margin: 0 0 10px;
+    text-align: left;
+  }
+
+  .hero-text p {
+    font-size: 1.05rem;
     color: var(--muted);
+    margin: 0 0 24px;
+    max-width: 40ch;
   }
-/* This the styling for the Fan's Favorites display on the home page */
-  .favorites {
-    display: flex;
-    flex-direction: column; /* stacks items vertically */
-    align-items: center;
-    justify-content: center
+
+  .hero-cta {
+    display:         inline-block;
+    background:      var(--gold);
+    color:           var(--bg);
+    font-family:     var(--font-display);
+    font-weight:     700;
+    font-size:       1rem;
+    padding:         13px 32px;
+    border-radius:   6px;
+    text-decoration: none;
+    transition:      background var(--transition);
   }
-.favorites img 
-{
-  width: 500px;
-  border-radius: var(--radius);
 
-}
+  .hero-cta:hover { background: var(--gold-light); }
 
-.favorites h2
-{
-   font-family: var(--font-display);
-    font-size: 1.4rem;
-    color: var(--gold);
-    margin-bottom: 10px;
-    font-weight: 600;
-}
+  @media (max-width: 768px) {
+    .hero {
+      flex-direction: column;
+      align-items:    stretch;
+      gap:            20px;
+      padding:        0 0 32px;
+    }
+    .hero-photo img,
+    .hero-photo-placeholder {
+      aspect-ratio:  16 / 10;
+      border-radius: 0;
+    }
+    .hero-text { padding: 0 20px; text-align: center; }
+    .hero-text h1 { text-align: center; font-size: 2.1rem; }
+    .hero-text p { margin-left: auto; margin-right: auto; }
+    .hero-cta { width: 100%; text-align: center; }
+  }
 
-.favorites p
-{
-   font-size: 0.9rem;
-    color: var(--muted);
-    text-align: center;
-    line-height: 1.6;
-    margin-bottom: 20px;
-}
 
-  
-  
   
   /* ─────────────────────────────────────────
      Order Page
@@ -615,6 +629,123 @@
   }
 
   
+  /* ─────────────────────────────────────────
+   Auth Pages (Login / Register)
+   Deliberately lighter than .order-form — no
+   giant bordered card. Background, type,
+   underlined inputs and the gold CTA carry
+   the hierarchy instead.
+  ───────────────────────────────────────── */
+  .auth-page {
+    max-width: 420px;
+    margin:    0 auto;
+    padding:   48px 24px 64px;
+  }
+
+  .auth-heading {
+    text-align:    left;
+    margin-top:    0;
+    margin-bottom: 28px;
+  }
+
+  .auth-form {
+    display:        flex;
+    flex-direction: column;
+    gap:            22px;
+  }
+
+  .auth-field {
+    display:        flex;
+    flex-direction: column;
+    gap:            8px;
+  }
+
+  .auth-field label {
+    color:          var(--gold);
+    font-size:      0.8rem;
+    font-weight:    600;
+    letter-spacing: 0.4px;
+  }
+
+  /* Targets .auth-form input broadly (not just .auth-field) so Register's
+     .field-wrapper fields — a longer, multi-column form that keeps the
+     shared .form-grid/.field-wrapper layout — get the same underline
+     treatment without duplicating it under a second class name. */
+  .auth-form input,
+  .auth-form select {
+    background:    transparent;
+    border:        none;
+    border-bottom: 1px solid rgba(201, 150, 58, 0.35);
+    padding:       10px 2px;
+    color:         var(--cream);
+    font-size:     1rem;
+    width:         100%;
+    outline:       none;
+    transition:    border-color var(--transition);
+  }
+
+  .auth-form input:focus,
+  .auth-form select:focus {
+    border-bottom-color: var(--gold);
+  }
+
+  /* Wider variant for Register's two-column .form-grid */
+  .auth-page-wide { max-width: 640px; }
+
+  .auth-forgot-link {
+    display:    block;
+    margin-top: 8px;
+    text-align: right;
+    font-size:  0.82rem;
+    color:      var(--muted);
+    transition: color var(--transition);
+  }
+
+  .auth-forgot-link:hover { color: var(--gold); }
+
+  .auth-error-block { margin-top: -4px; }
+
+  .auth-error {
+    color:     #e07060;
+    font-size: 0.88rem;
+  }
+
+  .auth-error-note {
+    color:      var(--muted);
+    font-size:  0.8rem;
+    margin-top: 4px;
+  }
+
+  .auth-submit-btn {
+    width:         100%;
+    background:    var(--gold);
+    color:         var(--bg);
+    border:        none;
+    border-radius: 8px;
+    padding:       14px;
+    font-family:   var(--font-display);
+    font-size:     1rem;
+    font-weight:   700;
+    cursor:        pointer;
+    transition:    background var(--transition);
+  }
+
+  .auth-submit-btn:hover { background: var(--gold-light); }
+
+  .auth-switch-line {
+    text-align: center;
+    margin-top: 24px;
+    color:      var(--muted);
+    font-size:  0.9rem;
+  }
+
+  .auth-switch-link { color: var(--gold); }
+  .auth-switch-link:hover { color: var(--gold-light); }
+
+  @media (max-width: 480px) {
+    .auth-page { padding: 36px 20px 56px; }
+  }
+
   /* ─────────────────────────────────────────
    Register Page
   ───────────────────────────────────────── */
@@ -881,6 +1012,36 @@ body.light-mode {
 }
 
 /* ─────────────────────────────────────────
+   Halloween Mode Overrides
+   — applied when <body> has class "halloween-mode"
+     (see isHalloweenActive in halloween.js / App.jsx)
+   — orange/purple/black palette layered on top of the
+     existing design tokens, same variable-swap mechanism
+     as light-mode above. Every component that already
+     uses var(--gold)/var(--surface)/etc picks this up
+     automatically — nothing per-component to restyle.
+───────────────────────────────────────── */
+body.halloween-mode {
+  --bg:         #0f0714;       /* near-black purple */
+  --surface:    #1f1129;       /* card background */
+  --surface-2:  #2f1a3d;       /* slightly lighter surface */
+  --gold:       #ff7518;       /* pumpkin orange — main accent */
+  --gold-light: #ff9a4d;       /* lighter orange for hover states */
+  --cream:      #f2e9fa;       /* soft lavender-white text */
+  --muted:      #a98fc4;       /* muted purple secondary text */
+  --nav-bg:     #0a050d;       /* near-black nav */
+}
+
+/* Re-declare background gradients for Halloween mode — the base gradient
+   uses hardcoded gold rgba() values, not var(--gold), so it needs its own
+   override the same way light-mode's does above. */
+body.halloween-mode {
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(255,117,24,0.08) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 20%, rgba(138,43,226,0.08) 0%, transparent 50%);
+}
+
+/* ─────────────────────────────────────────
    Theme Toggle Button (Navbar)
 ───────────────────────────────────────── */
 .theme-toggle {
@@ -901,18 +1062,41 @@ body.light-mode {
 }
 
 /* ─────────────────────────────────────────
-   Animated Cookie Emoji (Navbar logo)
+   Brand Mark (Navbar / mobile panel logo)
+   Static by default — a small tilt on hover
+   only, instead of a continuous looping
+   animation running on every page load.
 ───────────────────────────────────────── */
-.cookie-bounce {
-  display: inline-block;
-  animation: cookieBounce 2.4s ease-in-out infinite;
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
-@keyframes cookieBounce {
-  0%,  100% { transform: translateY(0)    rotate(0deg);   }
-  30%        { transform: translateY(-7px) rotate(-12deg); }
-  60%        { transform: translateY(-3px) rotate(6deg);   }
-  80%        { transform: translateY(-1px) rotate(-3deg);  }
+.cookie-mark {
+  color: var(--gold);
+  flex-shrink: 0;
+  transition: transform var(--transition);
+}
+
+.brand-mark:hover .cookie-mark {
+  transform: rotate(-10deg);
+}
+
+/* ─────────────────────────────────────────
+   Functional Icons (theme toggle, cart, etc.)
+   Consistent line-icon treatment site-wide —
+   see components/Icon.jsx.
+───────────────────────────────────────── */
+.icon {
+  line-height: 1;
+  display: inline-block;
+}
+
+.nav-icon-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* ─────────────────────────────────────────
@@ -1069,129 +1253,112 @@ body.light-mode {
 }
 
 /* ─────────────────────────────────────────
-   Cookie of the Month Section (Home Page)
+   Product Showcase (Home Page)
+   Shared by Cookie of the Week and Fan
+   Favorites — real photography + typography
+   define the section, no card wrapper.
+   .showcase-reverse flips image/text sides so
+   the two sections read as an editorial
+   rhythm rather than one repeated layout.
 ───────────────────────────────────────── */
-.cotm-section {
-  max-width: 680px;
-  margin: 60px auto;
-  padding: 0 20px;
+.showcase-section {
+  max-width: 1000px;
+  margin:    64px auto;
+  padding:   0 40px;
 }
 
-.cotm-card {
-  background: var(--surface);
-  /* Double gold border + outer glow to make it pop above regular cards */
-  border: 2px solid var(--gold);
-  border-radius: var(--radius);
-  padding: 40px 36px 32px;
-  position: relative;
-  box-shadow:
-    0 0 30px rgba(201, 150, 58, 0.25),
-    0 0 70px rgba(201, 150, 58, 0.1);
+.showcase-inner {
+  display:     flex;
+  align-items: center;
+  gap:         48px;
 }
 
-/* "Cookie of the Month" label that floats above the top border */
-.cotm-badge {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--gold);
-  color: var(--bg);
-  font-family: var(--font-display);
-  font-size: 0.78rem;
-  font-weight: 700;
+.showcase-reverse { flex-direction: row-reverse; }
+
+.showcase-image-wrap { flex: 1; min-width: 0; }
+
+.showcase-image {
+  width:         100%;
+  aspect-ratio:  4 / 3;
+  object-fit:    cover;
+  border-radius: 6px;
+  display:       block;
+}
+
+.showcase-details {
+  flex:       1;
+  min-width:  0;
+  text-align: left;
+}
+
+.showcase-eyebrow {
+  display:        block;
+  font-size:      0.72rem;
+  font-weight:    700;
   letter-spacing: 1.5px;
   text-transform: uppercase;
-  padding: 4px 22px;
-  border-radius: 50px;
-  white-space: nowrap;
+  color:          var(--gold);
+  margin-bottom:  10px;
 }
 
-.cotm-card h2 {
+.showcase-name {
   font-family: var(--font-display);
-  color: var(--gold-light);
-  font-size: 2rem;
-  text-align: center;
-  margin-bottom: 10px;
-  margin-top: 0;
+  color:       var(--gold-light);
+  font-size:   1.9rem;
+  margin:      0 0 12px;
+  text-align:  left;
 }
 
-.cotm-description {
-  color: var(--muted);
-  text-align: center;
-  font-size: 1rem;
-  line-height: 1.75;
-  margin-bottom: 20px;
+.showcase-description {
+  color:       var(--muted);
+  font-size:   0.98rem;
+  line-height: 1.7;
+  text-align:  left;
+  margin:      0 0 12px;
 }
 
-/* Price row: big sale price + smaller crossed-out regular price */
-.cotm-pricing {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 14px;
-  margin: 16px 0 24px;
+.showcase-tagline {
+  color:      var(--cream);
+  font-style: italic;
+  font-size:  0.95rem;
+  text-align: left;
+  margin:     0 0 12px;
 }
 
-.cotm-price-special {
-  font-family: var(--font-display);
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--gold);
+.showcase-allergens {
+  display:     flex;
+  align-items: center;
+  gap:         6px;
+  color:       var(--muted);
+  font-size:   0.82rem;
+  margin:      0 0 22px;
 }
 
-.cotm-price-regular {
-  font-size: 1.1rem;
-  color: var(--muted);
-  text-decoration: line-through;
+.showcase-order-btn {
+  display:         inline-block;
+  background:      var(--gold);
+  color:           var(--bg);
+  font-family:     var(--font-display);
+  font-weight:     700;
+  font-size:       1rem;
+  padding:         12px 30px;
+  border-radius:   6px;
+  text-decoration: none;
+  transition:      background var(--transition);
 }
 
-/* Countdown row: four boxes for days / hours / minutes / seconds */
-.cotm-countdown {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  margin: 0 0 24px;
-}
+.showcase-order-btn:hover { background: var(--gold-light); }
 
-.countdown-unit {
-  background: var(--surface-2);
-  border: 1px solid rgba(201, 150, 58, 0.2);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  text-align: center;
-  min-width: 62px;
-}
-
-.countdown-value {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--gold-light);
-  display: block;
-  line-height: 1;
-}
-
-.countdown-label {
-  font-size: 0.65rem;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  margin-top: 4px;
-  display: block;
-}
-
-/* ─────────────────────────────────────────
-   Fan Favorites — rotating image and dots
-───────────────────────────────────────── */
-
-/* Cookie photo inside the card */
-.fan-fav-img {
-  width: 100%;
-  height: 220px;
-  object-fit: cover;
-  border-radius: calc(var(--radius) - 2px);
-  margin-bottom: 20px;
+@media (max-width: 768px) {
+  .showcase-section { padding: 0 20px; margin: 44px auto; }
+  .showcase-inner,
+  .showcase-reverse   { flex-direction: column; gap: 20px; }
+  .showcase-name      { font-size: 1.5rem; }
+  .showcase-details   { text-align: center; }
+  .showcase-name,
+  .showcase-description,
+  .showcase-tagline   { text-align: center; }
+  .showcase-allergens { justify-content: center; }
 }
 
 /* Row of clickable dot indicators below the description */
@@ -1246,54 +1413,65 @@ body.light-mode {
 
 /* ═════════════════════════════════════════
    FIRSTBITE PROMO BANNER (Home page, below Hero)
-   September only — see FIRSTBITE_BANNER_START/END in Home.jsx.
+   Editorial callout, not a bordered/gradient card — a single left rule
+   is the only "container" cue, matching the contact info block's
+   treatment elsewhere on the site.
 ═════════════════════════════════════════ */
 .firstbite-banner {
-  max-width: 640px;
-  margin: 32px auto;
-  padding: 26px 30px;
-  border-radius: var(--radius);
-  text-align: center;
-  background: linear-gradient(135deg, rgba(201, 150, 58, 0.16), rgba(201, 150, 58, 0.04));
-  border: 2px solid rgba(201, 150, 58, 0.35);
+  max-width:   640px;
+  margin:      48px auto;
+  padding:     4px 0 4px 24px;
+  border-left: 3px solid var(--gold);
+  text-align:  left;
+}
+
+.firstbite-banner-eyebrow {
+  display:        block;
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color:          var(--gold);
+  margin-bottom:  8px;
 }
 
 .firstbite-banner-heading {
   font-family: var(--font-display);
-  color: var(--gold-light);
-  font-size: 1.5rem;
-  margin: 0 0 10px;
+  color:       var(--cream);
+  font-size:   1.9rem;
+  margin:      0 0 10px;
 }
 
 .firstbite-banner-text {
-  color: var(--cream);
-  font-size: 0.95rem;
+  color:       var(--muted);
+  font-size:   1rem;
   line-height: 1.6;
-  margin: 0 0 6px;
+  margin:      0 0 14px;
+}
+
+.firstbite-banner-code-row {
+  display:      flex;
+  align-items:  baseline;
+  flex-wrap:    wrap;
+  gap:          14px;
 }
 
 .firstbite-banner-code {
-  display: inline-block;
-  background: var(--gold);
-  color: var(--bg);
-  font-weight: 700;
-  font-family: var(--font-display);
-  padding: 2px 12px;
-  border-radius: 50px;
-  letter-spacing: 0.5px;
-}
-
-.firstbite-banner-note {
-  color: var(--muted);
-  font-size: 0.82rem;
-  margin: 10px 0 0;
-  text-transform: uppercase;
+  font-family:    var(--font-display);
+  font-weight:    700;
+  font-size:      1.1rem;
+  color:          var(--gold);
   letter-spacing: 1px;
 }
 
+.firstbite-banner-note {
+  color:      var(--muted);
+  font-size:  0.8rem;
+}
+
 @media (max-width: 640px) {
-  .firstbite-banner { margin: 24px 16px; padding: 20px 22px; }
-  .firstbite-banner-heading { font-size: 1.25rem; }
+  .firstbite-banner    { margin: 36px 20px; padding-left: 18px; }
+  .firstbite-banner-heading { font-size: 1.5rem; }
 }
 
 /* ═════════════════════════════════════════
@@ -1790,6 +1968,31 @@ body.light-mode {
   filter: grayscale(40%);       /* desaturate slightly so it matches the brown palette */
 }
 
+/* Halloween Mode — bat wings on each floating cookie (FloatingCookiesHalloween.jsx).
+   Same faint, low-opacity ambient treatment as the normal cookie — the wings
+   are children of .floating-cookie, so they inherit its opacity/animation for free. */
+.floating-cookie-winged {
+  display: inline-block;
+}
+
+.floating-cookie-wing {
+  position: absolute;
+  top: 30%;
+  width: 0.9em;
+  height: 0.75em;
+  color: #2a1338;                /* dark purple, reads faintly against the espresso bg */
+  pointer-events: none;
+}
+
+.floating-cookie-wing-left {
+  right: 100%;
+  transform: scaleX(-1);
+}
+
+.floating-cookie-wing-right {
+  left: 100%;
+}
+
 /* Floats straight up with a very gentle horizontal sway */
 @keyframes floatUp {
   0% {
@@ -1950,26 +2153,65 @@ body.light-mode {
   background: var(--surface);
   border: 1px solid rgba(201, 150, 58, 0.2);
   border-radius: var(--radius);
-  padding: 28px 24px 24px;
+  padding: 0;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transition: transform var(--transition), box-shadow var(--transition);
+  transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
 }
 
-/* Gold glow on hover */
+/* Restrained lift on hover — one soft shadow, no colored glow */
 .bundle-card:hover {
-  transform: translateY(-3px);
-  box-shadow:
-    0 0 25px rgba(201, 150, 58, 0.2),
-    0 8px 30px rgba(0, 0, 0, 0.3);
+  transform: translateY(-2px);
+  border-color: rgba(201, 150, 58, 0.4);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
 }
 
 /* Featured cards (those with a badge) get a brighter gold border */
 .bundle-card-featured {
   border-color: var(--gold);
-  box-shadow: 0 0 18px rgba(201, 150, 58, 0.15);
+}
+
+/* ─────────────────────────────────────────
+   Bundle Card — Photo Collage
+   One larger photo + two stacked smaller ones,
+   real flavor photography standing in for a
+   dedicated bundle photo. Bleeds to the card's
+   edges; content padding starts below it.
+───────────────────────────────────────── */
+.bundle-card-image {
+  display: flex;
+  gap: 2px;
+  height: 148px;
+  background: var(--surface-2);
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+
+.bundle-card-image-main {
+  flex: 1.4;
+  min-width: 0;
+}
+
+.bundle-card-image-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bundle-card-image-cell {
+  flex: 1;
+  min-height: 0;
+}
+
+.bundle-card-body {
+  padding: 20px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
 }
 
 /* ─────────────────────────────────────────
@@ -2001,36 +2243,49 @@ body.light-mode {
 .bundle-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: baseline;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
 .bundle-name {
   font-family: var(--font-display);
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   color: var(--cream);
   margin: 0;
 }
 
-/* "8 cookies" or "Min. 4 cookies" label */
+/* "8 cookies" caption — small uppercase eyebrow, not a pill */
 .bundle-cookie-count {
-  font-size: 0.82rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
-  padding-top: 4px;
 }
 
-/* Row that holds the main price and the savings badge */
+.bundle-description {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  text-align: left;
+  margin: 0 0 16px;
+}
+
+/* Row that holds the main price and the savings badge — the card's
+   most noticeable element, so it gets its own breathing room. */
 .bundle-price-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 /* Main price figure */
 .bundle-price {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: 2.1rem;
   font-weight: 700;
   color: var(--gold);
   line-height: 1;
@@ -2048,12 +2303,14 @@ body.light-mode {
   border-radius: 50px;
 }
 
-.bundle-description {
-  color: var(--muted);
-  font-size: 0.88rem;
-  line-height: 1.65;
-  text-align: left;
-  margin: 0;
+/* Thin hairline separating the card's info (name/price/description)
+   from its interactive controls (flavor picker / qty stepper) — the
+   one divider each card uses, replacing the per-section borders that
+   used to appear ad hoc throughout. */
+.bundle-divider {
+  height: 1px;
+  background: rgba(201, 150, 58, 0.15);
+  margin-bottom: 16px;
 }
 
 /* ─────────────────────────────────────────
@@ -2071,10 +2328,11 @@ body.light-mode {
 
 /* Label above flavor controls */
 .bundle-flavor-label {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   color: var(--gold);
-  font-weight: 500;
-  letter-spacing: 0.4px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
   margin: 0;
   text-align: left;
 }
@@ -2190,8 +2448,6 @@ body.light-mode {
 .bundle-flavor-picker {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid rgba(201, 150, 58, 0.1);
-  padding-top: 14px;
   gap: 0;
 }
 
@@ -2330,7 +2586,7 @@ body.light-mode {
 
 .bundle-add-btn:hover {
   background: var(--gold-light);
-  box-shadow: 0 6px 20px rgba(201, 150, 58, 0.4);
+  box-shadow: 0 4px 14px rgba(201, 150, 58, 0.3);
 }
 
 /* ─────────────────────────────────────────
@@ -3084,7 +3340,10 @@ select option {
   to   { opacity: 1; }
 }
 
-/* The slide-in navigation panel */
+/* The slide-in navigation panel — unchanged from its original animation
+   (right-offset slide). It's rendered via a portal straight into
+   document.body (see HamburgerMenu.jsx) rather than as a descendant of
+   .navibar; see the containing-block note there for why. */
 .mobile-nav {
   position:   fixed;
   top:        0;
@@ -3171,6 +3430,17 @@ select option {
 .mobile-nav-links a:hover,
 .mobile-nav-links button:hover {
   color: var(--gold-light);
+}
+
+/* Theme toggle row at the bottom of the mobile panel — same row treatment
+   as the nav links above, just gold-tinted with an icon to mark it as a
+   control rather than a destination. */
+.mobile-nav-theme-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold) !important;
+  border-bottom-color: rgba(201, 150, 58, 0.25) !important;
 }
 
 /* ═════════════════════════════════════════
@@ -3350,9 +3620,6 @@ select option {
 
   /* ── Flavor checkbox grid — single column on small screens ── */
   .flavor-checkbox-grid { grid-template-columns: 1fr; }
-
-  /* ── Hero section on home page ── */
-  .hero { height: auto; min-height: 60vh; padding: 60px 20px; }
 }
 
 /* ═════════════════════════════════════════
@@ -3446,9 +3713,30 @@ select option {
   font-size: 1.9rem;
   color: var(--gold-light);
   text-align: center;
-  margin: 0 0 6px;
+  margin: 0;
   letter-spacing: 0.3px;
 }
+
+/* Bob's Cookies signature detail: a small trail of gold crumbs beneath
+   each section heading — the page's one custom decorative flourish. */
+.section-crumb-trail {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.section-crumb-trail i {
+  display: block;
+  border-radius: 50%;
+  background: var(--gold);
+  opacity: 0.55;
+}
+
+.section-crumb-trail i:nth-child(1) { width: 5px; height: 5px; }
+.section-crumb-trail i:nth-child(2) { width: 3.5px; height: 3.5px; opacity: 0.4; }
+.section-crumb-trail i:nth-child(3) { width: 2.5px; height: 2.5px; opacity: 0.28; }
 
 /* One-line description under the heading */
 .bundle-section-subtext {
@@ -3466,7 +3754,6 @@ select option {
 .bundle-per-cookie {
   font-size: 0.8rem;
   color: var(--muted);
-  margin-top: -6px;   /* pulls it close to the main price */
 }
 
 /* ─────────────────────────────────────────
@@ -3480,8 +3767,6 @@ select option {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-top: 1px solid rgba(201, 150, 58, 0.1);
-  padding-top: 14px;
 }
 
 /* Horizontal row holding the input and the live total */
@@ -3519,26 +3804,18 @@ select option {
 }
 
 /* ─────────────────────────────────────────
-   Bundle Card — Sampler "Mixed Flavors" Tag
+   Bundle Card — Sampler "Mixed Flavors" Note
    Replaces the flavor dropdown for sampler
-   boxes since the flavors are preset.
+   boxes since the flavors are preset. A quiet
+   accent line rather than a pill/badge.
 ───────────────────────────────────────── */
-.bundle-mixed-flavors {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* The "Mixed flavors included" pill */
-.bundle-mixed-tag {
-  display: inline-block;
-  background: rgba(201, 150, 58, 0.1);
-  border: 1px solid rgba(201, 150, 58, 0.3);
-  color: var(--gold-light);
+.bundle-mixed-note {
+  color: var(--muted);
   font-size: 0.85rem;
-  padding: 6px 14px;
-  border-radius: 50px;
-  text-align: center;
+  font-style: italic;
+  border-left: 2px solid rgba(201, 150, 58, 0.4);
+  padding-left: 10px;
+  margin: 0 0 16px;
 }
 
 /* ─────────────────────────────────────────
@@ -3548,12 +3825,10 @@ select option {
 ───────────────────────────────────────── */
 .bundle-contact-banner {
   margin-top: 60px;
-  padding: 28px 40px;
-  background: linear-gradient(135deg,
-    rgba(201, 150, 58, 0.12) 0%,
-    rgba(232, 184, 109, 0.06) 100%);
-  border: 1px solid rgba(201, 150, 58, 0.35);
-  border-radius: var(--radius);
+  padding: 26px 40px;
+  background: var(--surface);
+  border-left: 3px solid var(--gold);
+  border-radius: 4px;
   text-align: center;
 }
 
@@ -3958,65 +4233,50 @@ select option {
   margin-bottom: 24px;
 }
 
-/* ── Contact Info Cards ── */
-.contact-cards-grid {
-  display:         flex;
-  flex-wrap:       wrap;
-  justify-content: center;
-  gap:              20px;
-  margin-top:       28px;
+/* ── Contact Info — one editorial block, not two info cards ──
+   Typography and spacing establish hierarchy instead of a bordered
+   container; the email link is the one place gold is used here. */
+.contact-info-section {
+  max-width:  480px;
+  margin:     56px auto;
+  padding:    0 40px;
+  text-align: center;
 }
 
-.contact-cards-grid .contact-card {
-  flex:      0 1 260px;
+.contact-info-lead {
+  font-family: var(--font-display);
+  color:       var(--cream);
+  font-size:   1.4rem;
+  margin:      0 0 6px;
 }
 
-.contact-card {
-  background:    var(--surface);
-  border:        1px solid rgba(201, 150, 58, 0.18);
-  border-radius: var(--radius);
-  padding:       32px 24px;
-  text-align:    center;
-  transition:    transform var(--transition), box-shadow var(--transition);
+.contact-info-line {
+  color:      var(--muted);
+  font-size:  0.95rem;
+  margin:     0 0 20px;
 }
 
-.contact-card:hover {
-  transform:  translateY(-3px);
-  box-shadow: 0 8px 24px rgba(201, 150, 58, 0.12);
-}
-
-.contact-card-icon {
-  font-size:     2.2rem;
-  display:       block;
-  margin-bottom: 12px;
-}
-
-.contact-card-title {
-  font-family:   var(--font-display);
-  color:         var(--gold-light);
-  font-size:     1rem;
-  margin:        0 0 8px;
-}
-
-/* The main info line — also used as an anchor */
-.contact-card-detail {
-  color:           var(--cream);
-  font-size:       1rem;
+.contact-info-email {
+  display:         inline-flex;
+  align-items:     center;
+  gap:             8px;
+  color:           var(--gold);
+  font-size:       1.05rem;
   font-weight:     600;
   text-decoration: none;
-  display:         block;
   transition:      color var(--transition);
 }
 
-a.contact-card-detail:hover {
+.contact-info-email:hover {
   color: var(--gold-light);
 }
 
-.contact-card-sub {
+.contact-info-note {
   color:      var(--muted);
-  font-size:  0.82rem;
-  margin-top: 4px;
-  text-align: center;
+  font-size:  0.85rem;
+  margin:     20px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid rgba(201, 150, 58, 0.15);
 }
 
 /* ── Social Cards ── */
@@ -4217,11 +4477,19 @@ a.contact-card-detail:hover {
   box-shadow:    0 20px 60px rgba(0, 0, 0, 0.6);
 }
 
+/* One warning icon for the whole modal — sits above the heading rather
+   than repeating before every list item below. */
+.allergen-modal-icon {
+  display:       block;
+  color:         var(--gold);
+  margin-bottom: 10px;
+}
+
 .allergen-modal h2 {
   font-family:   var(--font-display);
   color:         var(--gold-light);
   font-size:     1.5rem;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   text-align:    left;
 }
 
@@ -4250,11 +4518,17 @@ a.contact-card-detail:hover {
   position: relative;
 }
 
+/* A single quiet gold bullet — the warning icon above already establishes
+   what kind of list this is, so each line doesn't need to repeat it. */
 .allergen-list li::before {
-  content:  "⚠️ ";
+  content:  "";
   position: absolute;
-  left:     0;
-  font-size: 0.75rem;
+  left:     2px;
+  top:      0.6em;
+  width:    5px;
+  height:   5px;
+  border-radius: 50%;
+  background: var(--gold);
 }
 
 /* Checkbox row (do not show again + pre-order confirm) */
@@ -4321,6 +4595,103 @@ a.contact-card-detail:hover {
   line-height: 1.65;
   text-align:  left;
   margin:      0;
+}
+
+/* ═════════════════════════════════════════
+   HALLOWEEN JUMP SCARE
+   First-visit-per-day overlay while Halloween
+   Mode is active. Reuses .modal-overlay/
+   .modal-backdrop from the allergen modal above.
+   Colors use the same --surface/--gold tokens
+   as the rest of the site, so they pick up the
+   Halloween palette override automatically.
+═════════════════════════════════════════ */
+
+/* Brief flash phase — a big jack-o-lantern that pops in, under 1s */
+.jumpscare-flash {
+  position: relative;
+  z-index: 2001;
+  font-size: 6rem;
+  animation: jumpscarePop 0.5s ease;
+}
+
+@keyframes jumpscarePop {
+  0%   { transform: scale(0.2); opacity: 0; }
+  60%  { transform: scale(1.3); opacity: 1; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* Discount-code reveal card */
+.jumpscare-card {
+  position:      relative;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  padding:       36px 36px 28px;
+  max-width:     420px;
+  width:         100%;
+  z-index:       2001;
+  box-shadow:    0 20px 60px rgba(0, 0, 0, 0.6);
+  text-align:    center;
+}
+
+.jumpscare-heading {
+  font-family:   var(--font-display);
+  color:         var(--gold-light);
+  font-size:     1.8rem;
+  margin-bottom: 10px;
+}
+
+.jumpscare-body {
+  color:         var(--cream);
+  font-size:     0.95rem;
+  margin-bottom: 18px;
+}
+
+.jumpscare-code-row {
+  display:       flex;
+  align-items:   center;
+  justify-content: center;
+  gap:           10px;
+  margin-bottom: 20px;
+  flex-wrap:     wrap;
+}
+
+.jumpscare-code {
+  font-family:   var(--font-display);
+  font-weight:   700;
+  font-size:     1.3rem;
+  letter-spacing: 1px;
+  color:         var(--bg);
+  background:    var(--gold);
+  padding:       8px 18px;
+  border-radius: 50px;
+}
+
+.jumpscare-copy-btn {
+  background:    transparent;
+  border:        1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  color:         var(--gold-light);
+  padding:       8px 16px;
+  font-size:     0.85rem;
+  cursor:        pointer;
+  transition:    all var(--transition);
+}
+
+.jumpscare-copy-btn:hover {
+  background: rgba(201, 150, 58, 0.1);
+}
+
+.jumpscare-dismiss-btn {
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: var(--radius);
+  padding:       12px 24px;
+  font-weight:   700;
+  cursor:        pointer;
+  width:         100%;
 }
 
 /* ═════════════════════════════════════════
@@ -5286,109 +5657,8 @@ button:active {
   margin-top: 10px;
 }
 
-/* ═════════════════════════════════════════
-   COOKIE OF THE WEEK (Home Page)
-═════════════════════════════════════════ */
-
-.cotw-section {
-  max-width:  1100px;
-  margin:     40px auto;
-  padding:    0 40px;
-}
-
-.cotw-inner {
-  display:       flex;
-  gap:           40px;
-  align-items:   center;
-  background:    var(--surface);
-  border:        2px solid var(--gold);
-  border-radius: var(--radius);
-  padding:       36px;
-  box-shadow:    0 0 40px rgba(201,150,58,0.18),
-                 0 0 80px rgba(201,150,58,0.08);
-  animation:     cotwGlow 3s ease-in-out infinite;
-}
-
-@keyframes cotwGlow {
-  0%, 100% { box-shadow: 0 0 30px rgba(201,150,58,0.15), 0 0 60px rgba(201,150,58,0.06); }
-  50%       { box-shadow: 0 0 50px rgba(201,150,58,0.28), 0 0 90px rgba(201,150,58,0.12); }
-}
-
-.cotw-image-wrap { flex-shrink: 0; }
-
-.cotw-image {
-  width:         300px;
-  max-width:     100%;
-  border-radius: calc(var(--radius) - 2px);
-  object-fit:    cover;
-}
-
-.cotw-details { flex: 1; }
-
-.cotw-label {
-  font-size:      0.72rem;
-  font-weight:    700;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-  color:          var(--gold);
-  display:        block;
-  margin-bottom:  8px;
-}
-
-.cotw-name {
-  font-family:   var(--font-display);
-  font-size:     2rem;
-  color:         var(--gold-light);
-  margin:        0 0 12px;
-}
-
-.cotw-description {
-  color:       var(--muted);
-  line-height: 1.7;
-  margin:      0 0 10px;
-  text-align:  left;
-}
-
-.cotw-tagline {
-  color:       var(--cream);
-  font-style:  italic;
-  font-size:   0.95rem;
-  margin:      0 0 10px;
-  text-align:  left;
-}
-
-.cotw-allergens {
-  color:     var(--muted);
-  font-size: 0.82rem;
-  margin:    0 0 20px;
-  text-align: left;
-}
-
-.cotw-order-btn {
-  display:       inline-block;
-  background:    var(--gold);
-  color:         var(--bg);
-  border-radius: var(--radius);
-  padding:       12px 28px;
-  font-family:   var(--font-display);
-  font-weight:   700;
-  font-size:     1rem;
-  text-decoration: none;
-  transition:    all var(--transition);
-}
-
-.cotw-order-btn:hover {
-  background:  var(--gold-light);
-  box-shadow:  0 6px 20px rgba(201,150,58,0.4);
-  color:       var(--bg);
-}
-
-@media (max-width: 768px) {
-  .cotw-section  { padding: 0 16px; margin: 28px auto; }
-  .cotw-inner    { flex-direction: column; padding: 24px 20px; gap: 20px; }
-  .cotw-image    { width: 100%; }
-  .cotw-name     { font-size: 1.5rem; }
-}
+/* Cookie of the Week now shares .showcase-* with Fan Favorites — see
+   "Product Showcase" above (Home page hero section of style.css). */
 
 /* ═════════════════════════════════════════
    GIFT MESSAGE (Order Page)

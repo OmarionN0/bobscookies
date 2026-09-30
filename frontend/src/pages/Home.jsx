@@ -4,6 +4,7 @@ import useScrollReveal from "../hooks/useScrollReveal";
 import CookieImage from "../components/CookieImage";
 import CookieQuiz from "../components/CookieQuiz";
 import TikTokFeed from "../components/TikTokFeed";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -66,83 +67,104 @@ function Home() {
   }, []);
 
   const cookie = fanFavorites[current];
+  // Hero photo: whatever real cookie photography is already loaded —
+  // Cookie of the Week first, falling back to the first Fan Favorite —
+  // so the first thing a visitor sees is an actual cookie, not a graphic.
+  const heroImage = featured?.image || fanFavorites[0]?.image || null;
 
   return (
     <main>
 
-      {/* ── Hero ── */}
+      {/* ── Hero — photography-led, no ambient glow/emoji ── */}
       <section className="hero">
-        <h1>Bob's Cookies</h1>
-        <p>Freshly Baked Cookies</p>
+        <div className="hero-photo">
+          {heroImage
+            ? <img src={heroImage} alt="Freshly baked Bob's Cookies" />
+            : <div className="hero-photo-placeholder" />}
+        </div>
+        <div className="hero-text">
+          <h1>Bob's Cookies</h1>
+          <p>Rich, handmade cookies baked fresh in Starkville.</p>
+          <Link to="/bundles" className="hero-cta">Order Now</Link>
+        </div>
       </section>
 
       {/* ── FIRSTBITE promo banner — shown only while the code is active and
             in its date window (see /promo-codes/FIRSTBITE); copy reflects
-            whatever tiers are actually configured in the admin panel ────── */}
+            whatever tiers are actually configured in the admin panel.
+            Editorial callout, not a bordered/gradient card. ───────────── */}
       {firstBitePromo && (
         <section className="firstbite-banner">
-          <h2 className="firstbite-banner-heading">FIRST BITE'S ON BOB 🍪</h2>
+          <span className="firstbite-banner-eyebrow">Limited-Time Offer</span>
+          <h2 className="firstbite-banner-heading">First Bites On Bob</h2>
           <p className="firstbite-banner-text">{firstBiteBannerCopy(firstBitePromo)}</p>
-          <p className="firstbite-banner-text">
-            Use code <span className="firstbite-banner-code">{firstBitePromo.code}</span> at checkout.
-          </p>
-          <p className="firstbite-banner-note">
-            Through {new Date(`${firstBitePromo.end_date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.
-          </p>
+          <div className="firstbite-banner-code-row">
+            <span className="firstbite-banner-code">{firstBitePromo.code}</span>
+            <span className="firstbite-banner-note">
+              Through {new Date(`${firstBitePromo.end_date}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}
+            </span>
+          </div>
         </section>
       )}
 
-      {/* ── Cookie of the Week (only shown when admin has set one) ─────────── */}
+      {/* ── Cookie of the Week (only shown when admin has set one) ───────────
+            Product photography and typography carry this section — no
+            bordered/glowing card wrapping it. ───────────────────────────── */}
       {featured && (
-        <section className="cotw-section" ref={cotmwRef}>
-          <div className="cotw-inner">
-            {/* Left: large image */}
-            <div className="cotw-image-wrap">
+        <section className="showcase-section" ref={cotmwRef}>
+          <div className="showcase-inner">
+            <div className="showcase-image-wrap">
               <img
                 src={featured.image || "https://placehold.co/480x320"}
                 alt={featured.name}
-                className="cotw-image"
+                className="showcase-image"
               />
             </div>
-            {/* Right: details */}
-            <div className="cotw-details">
-              <span className="cotw-label">Cookie of the Week</span>
-              <h2 className="cotw-name">{featured.name}</h2>
-              <p className="cotw-description">{featured.description}</p>
+            <div className="showcase-details">
+              <span className="showcase-eyebrow">Cookie of the Week</span>
+              <h2 className="showcase-name">{featured.name}</h2>
+              <p className="showcase-description">{featured.description}</p>
               {featured.featured_tagline && (
-                <p className="cotw-tagline">"{featured.featured_tagline}"</p>
+                <p className="showcase-tagline">"{featured.featured_tagline}"</p>
               )}
               {featured.allergens && (
-                <p className="cotw-allergens">⚠️ Contains: {featured.allergens}</p>
+                <p className="showcase-allergens">
+                  <Icon name="alert-triangle" size={14} /> Contains: {featured.allergens}
+                </p>
               )}
-              <Link to="/bundles" className="cotm-order-btn cotw-order-btn">
-                Order Now 🍪
-              </Link>
+              <Link to="/bundles" className="cotm-order-btn">Order Now</Link>
             </div>
           </div>
         </section>
       )}
 
-      {/* ── Fan Favorites carousel (only shown once favorites are loaded) ──── */}
+      {/* ── Fan Favorites carousel (only shown once favorites are loaded) ────
+            Same photography-led treatment as Cookie of the Week, mirrored
+            (image right, text left) so the two sections read as a deliberate
+            editorial rhythm rather than one repeated component. ──────────── */}
       {cookie && (
-        <section className="cotm-section" ref={cotmRef}>
-          <div className="cotm-card">
-            <span className="cotm-badge">Fan Favorites</span>
-            <CookieImage src={cookie.image} name={cookie.name} width={600} height={360} className="fan-fav-img" />
-            <h2>{cookie.name}</h2>
-            <p className="cotm-description">{cookie.description}</p>
-            {fanFavorites.length > 1 && (
-              <div className="fan-fav-dots">
-                {fanFavorites.map((f, i) => (
-                  <button key={f.id}
-                    className={`fan-fav-dot ${i === current ? "dot-active" : ""}`}
-                    onClick={() => setCurrent(i)}
-                    aria-label={`View ${f.name}`}
-                  />
-                ))}
-              </div>
-            )}
-            <Link to="/menu" className="cotm-order-btn">Order Now 🍪</Link>
+        <section className="showcase-section" ref={cotmRef}>
+          <div className="showcase-inner showcase-reverse">
+            <div className="showcase-image-wrap">
+              <CookieImage src={cookie.image} name={cookie.name} width={600} height={450} className="showcase-image" />
+            </div>
+            <div className="showcase-details">
+              <span className="showcase-eyebrow">Fan Favorites</span>
+              <h2 className="showcase-name">{cookie.name}</h2>
+              <p className="showcase-description">{cookie.description}</p>
+              {fanFavorites.length > 1 && (
+                <div className="fan-fav-dots">
+                  {fanFavorites.map((f, i) => (
+                    <button key={f.id}
+                      className={`fan-fav-dot ${i === current ? "dot-active" : ""}`}
+                      onClick={() => setCurrent(i)}
+                      aria-label={`View ${f.name}`}
+                    />
+                  ))}
+                </div>
+              )}
+              <Link to="/menu" className="cotm-order-btn">Order Now</Link>
+            </div>
           </div>
         </section>
       )}

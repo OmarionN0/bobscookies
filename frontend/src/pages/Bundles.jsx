@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Spinner from "../components/Spinner";
 import CookieImage from "../components/CookieImage";
+import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -29,7 +30,7 @@ function Bundles({ addToCart, showToast }) {
       fetch(`${API}/bundles`).then(r => r.json()),
       fetch(`${API}/availability`).then(r => r.json()),
     ]).then(([cookieData, bundleData, availData]) => {
-      setCookies(Array.isArray(cookieData) ? cookieData.filter(c => c.instock) : []);
+      setCookies(Array.isArray(cookieData) ? halloweenVisibleCookies(cookieData.filter(c => c.instock)) : []);
       setBundles(Array.isArray(bundleData) ? bundleData : []);
       setAvailability(availData);
       setLoading(false);
@@ -114,8 +115,35 @@ function Bundles({ addToCart, showToast }) {
     return `${availability.remaining} cookies remaining today!`;
   }
 
+  // ── Card image collage ─────────────────────────────────────────────────────
+  // Bundles have no photo of their own (a box holds several flavors), so each
+  // card borrows a rotating trio of real flavor photos to give it appetite
+  // appeal — staggered by index so a grid of cards doesn't repeat the same
+  // three photos.
+  function collageFor(index) {
+    if (!cookies.length) return [];
+    const start = (index * 3) % cookies.length;
+    return [0, 1, 2].map(i => cookies[(start + i) % cookies.length]);
+  }
+
+  function renderCollage(index) {
+    const [main, a, b] = collageFor(index);
+    if (!main) return null;
+    return (
+      <div className="bundle-card-image">
+        <div className="bundle-card-image-main">
+          <CookieImage src={main.image} name={halloweenDisplayName(main.name)} width={400} height={400} />
+        </div>
+        <div className="bundle-card-image-stack">
+          {a && <div className="bundle-card-image-cell"><CookieImage src={a.image} name={halloweenDisplayName(a.name)} width={200} height={200} /></div>}
+          {b && <div className="bundle-card-image-cell"><CookieImage src={b.image} name={halloweenDisplayName(b.name)} width={200} height={200} /></div>}
+        </div>
+      </div>
+    );
+  }
+
   // ── Build-your-own card ────────────────────────────────────────────────────
-  function renderBuildCard(bundle) {
+  function renderBuildCard(bundle, index) {
     const picks = getPicks(bundle.id);
     const count = pickedCount(bundle.id);
     const need  = bundle.quantity - count;
@@ -125,70 +153,75 @@ function Bundles({ addToCart, showToast }) {
     return (
       <div key={bundle.id} className={`bundle-card ${soldOut ? "bundle-card-soldout" : ""}`}>
         {soldOut && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
+        {renderCollage(index)}
 
-        <div className="bundle-header">
-          <h3 className="bundle-name">{bundle.name}</h3>
-          <span className="bundle-cookie-count">{bundle.quantity} cookies</span>
-        </div>
+        <div className="bundle-card-body">
+          <div className="bundle-header">
+            <h3 className="bundle-name">{bundle.name}</h3>
+            <span className="bundle-cookie-count">{bundle.quantity} cookies</span>
+          </div>
 
-        <div className="bundle-price-row">
-          <span className="bundle-price">${bundle.price.toFixed(2)}</span>
-          <span className="bundle-per-cookie">
-            ${(bundle.price / bundle.quantity).toFixed(2)}/cookie
-          </span>
-        </div>
+          <p className="bundle-description">{bundle.description}</p>
 
-        <p className="bundle-description">{bundle.description}</p>
-
-        <div className="bundle-flavor-picker">
-          <div className="bundle-flavor-picker-header">
-            <span className="bundle-flavor-label">Pick your flavors</span>
-            <span className={`bundle-flavor-tally${done ? " bundle-flavor-tally-done" : ""}`}>
-              {count} of {bundle.quantity} selected
+          <div className="bundle-price-row">
+            <span className="bundle-price">${bundle.price.toFixed(2)}</span>
+            <span className="bundle-per-cookie">
+              ${(bundle.price / bundle.quantity).toFixed(2)}/cookie
             </span>
           </div>
 
-          {cookies.map(cookie => (
-            <div key={cookie.id} className="bundle-flavor-row">
-              <span className="bundle-flavor-row-name">
-                <span className="bundle-flavor-thumb">
-                  <CookieImage src={cookie.image} name={cookie.name} width={80} height={80} />
-                </span>
-                {cookie.name}
+          <div className="bundle-divider" />
+
+          <div className="bundle-flavor-picker">
+            <div className="bundle-flavor-picker-header">
+              <span className="bundle-flavor-label">Pick your flavors</span>
+              <span className={`bundle-flavor-tally${done ? " bundle-flavor-tally-done" : ""}`}>
+                {count} of {bundle.quantity} selected
               </span>
-              <div className="bundle-stepper">
-                <button
-                  className="bundle-stepper-btn"
-                  onClick={() => adjustFlavor(bundle.id, cookie.name, -1, bundle.quantity)}
-                  disabled={!(picks[cookie.name] > 0)}
-                >−</button>
-                <span className="bundle-stepper-count">{picks[cookie.name] || 0}</span>
-                <button
-                  className="bundle-stepper-btn"
-                  onClick={() => adjustFlavor(bundle.id, cookie.name, 1, bundle.quantity)}
-                  disabled={done}
-                >+</button>
-              </div>
             </div>
-          ))}
+
+            {cookies.map(cookie => (
+              <div key={cookie.id} className="bundle-flavor-row">
+                <span className="bundle-flavor-row-name">
+                  <span className="bundle-flavor-thumb">
+                    <CookieImage src={cookie.image} name={halloweenDisplayName(cookie.name)} width={80} height={80} />
+                  </span>
+                  {halloweenDisplayName(cookie.name)}
+                </span>
+                <div className="bundle-stepper">
+                  <button
+                    className="bundle-stepper-btn"
+                    onClick={() => adjustFlavor(bundle.id, cookie.name, -1, bundle.quantity)}
+                    disabled={!(picks[cookie.name] > 0)}
+                  >−</button>
+                  <span className="bundle-stepper-count">{picks[cookie.name] || 0}</span>
+                  <button
+                    className="bundle-stepper-btn"
+                    onClick={() => adjustFlavor(bundle.id, cookie.name, 1, bundle.quantity)}
+                    disabled={done}
+                  >+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {error && <p className="bundle-error">{error}</p>}
+
+          <button
+            className="bundle-add-btn"
+            onClick={() => handleAddBuild(bundle)}
+            disabled={soldOut || !done}
+            style={{ opacity: (soldOut || !done) ? 0.45 : 1, cursor: (soldOut || !done) ? "not-allowed" : "pointer" }}
+          >
+            {soldOut ? "Sold Out Today" : !done ? `Select ${need} more cookie${need !== 1 ? "s" : ""}` : "Build Your Box"}
+          </button>
         </div>
-
-        {error && <p className="bundle-error">{error}</p>}
-
-        <button
-          className="bundle-add-btn"
-          onClick={() => handleAddBuild(bundle)}
-          disabled={soldOut || !done}
-          style={{ opacity: (soldOut || !done) ? 0.45 : 1, cursor: (soldOut || !done) ? "not-allowed" : "pointer" }}
-        >
-          {soldOut ? "Sold Out Today" : !done ? `Select ${need} more cookie${need !== 1 ? "s" : ""}` : "Add to Cart 🛒"}
-        </button>
       </div>
     );
   }
 
   // ── Sampler card ──────────────────────────────────────────────────────────
-  function renderSamplerCard(bundle) {
+  function renderSamplerCard(bundle, index) {
     const qty   = getSamplerQty(bundle.id);
     const total = (qty * bundle.price).toFixed(2);
     const error = errors[bundle.id];
@@ -197,46 +230,48 @@ function Bundles({ addToCart, showToast }) {
       <div key={bundle.id} className={`bundle-card ${bundle.badge ? "bundle-card-featured" : ""} ${soldOut ? "bundle-card-soldout" : ""}`}>
         {bundle.badge && <span className="bundle-badge">{bundle.badge}</span>}
         {soldOut       && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
+        {renderCollage(index)}
 
-        <div className="bundle-header">
-          <h3 className="bundle-name">{bundle.name}</h3>
-          <span className="bundle-cookie-count">{bundle.quantity} cookies</span>
-        </div>
-
-        <div className="bundle-price-row">
-          <span className="bundle-price">${bundle.price.toFixed(2)}</span>
-          <span className="bundle-per-cookie">
-            ${(bundle.price / bundle.quantity).toFixed(2)}/cookie
-          </span>
-        </div>
-
-        <p className="bundle-description">{bundle.description}</p>
-
-        <div className="bundle-mixed-flavors">
-          <span className="bundle-flavor-label">Flavors</span>
-          <span className="bundle-mixed-tag">Bob's top picks — mixed flavors selected by Bob</span>
-        </div>
-
-        <div className="bundle-qty-row">
-          <label className="bundle-flavor-label">How many boxes?</label>
-          <div className="bundle-sampler-qty">
-            <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id, -1)} disabled={qty <= 1}>−</button>
-            <span className="bundle-stepper-count">{qty}</span>
-            <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id,  1)}>+</button>
-            {qty > 1 && <span className="bundle-qty-total">${total} total</span>}
+        <div className="bundle-card-body">
+          <div className="bundle-header">
+            <h3 className="bundle-name">{bundle.name}</h3>
+            <span className="bundle-cookie-count">{bundle.quantity} cookies</span>
           </div>
+
+          <p className="bundle-description">{bundle.description}</p>
+
+          <div className="bundle-price-row">
+            <span className="bundle-price">${bundle.price.toFixed(2)}</span>
+            <span className="bundle-per-cookie">
+              ${(bundle.price / bundle.quantity).toFixed(2)}/cookie
+            </span>
+          </div>
+
+          <div className="bundle-divider" />
+
+          <p className="bundle-mixed-note">Bob's top picks — mixed flavors selected by Bob</p>
+
+          <div className="bundle-qty-row">
+            <label className="bundle-flavor-label">How many boxes?</label>
+            <div className="bundle-sampler-qty">
+              <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id, -1)} disabled={qty <= 1}>−</button>
+              <span className="bundle-stepper-count">{qty}</span>
+              <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id,  1)}>+</button>
+              {qty > 1 && <span className="bundle-qty-total">${total} total</span>}
+            </div>
+          </div>
+
+          {error && <p className="bundle-error">{error}</p>}
+
+          <button
+            className="bundle-add-btn"
+            onClick={() => handleAddSampler(bundle)}
+            disabled={soldOut}
+            style={{ opacity: soldOut ? 0.45 : 1, cursor: soldOut ? "not-allowed" : "pointer" }}
+          >
+            {soldOut ? "Sold Out Today" : "Order This Sampler"}
+          </button>
         </div>
-
-        {error && <p className="bundle-error">{error}</p>}
-
-        <button
-          className="bundle-add-btn"
-          onClick={() => handleAddSampler(bundle)}
-          disabled={soldOut}
-          style={{ opacity: soldOut ? 0.45 : 1, cursor: soldOut ? "not-allowed" : "pointer" }}
-        >
-          {soldOut ? "Sold Out Today" : "Add to Cart 🛒"}
-        </button>
       </div>
     );
   }
@@ -269,24 +304,27 @@ function Bundles({ addToCart, showToast }) {
           {regularPacks.length > 0 && (
             <section className="bundle-page-section">
               <h2 className="bundle-section-heading">Regular Packs</h2>
+              <span className="section-crumb-trail" aria-hidden="true"><i /><i /><i /></span>
               <p className="bundle-section-subtext">Pick your flavors and fill your box</p>
-              <div className="bundle-grid">{regularPacks.map(renderBuildCard)}</div>
+              <div className="bundle-grid">{regularPacks.map((b, i) => renderBuildCard(b, i))}</div>
             </section>
           )}
 
           {samplers.length > 0 && (
             <section className="bundle-page-section">
               <h2 className="bundle-section-heading">Samplers</h2>
+              <span className="section-crumb-trail" aria-hidden="true"><i /><i /><i /></span>
               <p className="bundle-section-subtext">Let Bob curate the perfect mix for you</p>
-              <div className="bundle-grid">{samplers.map(renderSamplerCard)}</div>
+              <div className="bundle-grid">{samplers.map((b, i) => renderSamplerCard(b, i + 1))}</div>
             </section>
           )}
 
           {partyPacks.length > 0 && (
             <section className="bundle-page-section">
               <h2 className="bundle-section-heading">Party Packs</h2>
+              <span className="section-crumb-trail" aria-hidden="true"><i /><i /><i /></span>
               <p className="bundle-section-subtext">Bulk pricing for big gatherings — pick your flavors</p>
-              <div className="bundle-grid">{partyPacks.map(renderBuildCard)}</div>
+              <div className="bundle-grid">{partyPacks.map((b, i) => renderBuildCard(b, i + 2))}</div>
             </section>
           )}
 

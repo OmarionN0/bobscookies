@@ -10,6 +10,7 @@
 //                   onConfirm is called when box is checked.
 
 import { useState, useEffect } from "react";
+import Icon from "./Icon";
 
 function AllergenWarning({ mode = "first-visit", onDismiss, onConfirm }) {
 
@@ -43,7 +44,7 @@ function AllergenWarning({ mode = "first-visit", onDismiss, onConfirm }) {
   if (mode === "pre-order") {
     return (
       <div className="allergen-inline-banner">
-        <span className="allergen-inline-icon">⚠️</span>
+        <span className="allergen-inline-icon"><Icon name="alert-triangle" size={20} /></span>
         <div className="allergen-inline-content">
           <p className="allergen-inline-text">
             Please confirm you have reviewed all allergen information before placing your order.
@@ -71,7 +72,8 @@ function AllergenWarning({ mode = "first-visit", onDismiss, onConfirm }) {
       <div className="modal-backdrop" onClick={handleDismiss} />
 
       <div className="allergen-modal">
-        <h2 id="allergen-title">Allergen Warning ⚠️</h2>
+        <span className="allergen-modal-icon"><Icon name="alert-triangle" size={26} /></span>
+        <h2 id="allergen-title">Allergen Warning</h2>
 
         <p className="allergen-modal-body">
           Our cookies are made in a home kitchen that processes:

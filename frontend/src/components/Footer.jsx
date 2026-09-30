@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import tikLogo from "./tik.png";
 import igLogo from "./ig.jpg";
+import CookieMark from "./CookieMark";
+import Icon from "./Icon";
 
 function Footer() {
   return (
@@ -9,7 +11,7 @@ function Footer() {
 
         {/* Brand */}
         <div className="footer-brand">
-          <h3>Bob's Cookies 🍪</h3>
+          <h3 className="brand-mark"><CookieMark size={18} /> Bob's Cookies</h3>
           <p>Comfort in every bite.</p>
           <p>Starkville, MS</p>
         </div>
@@ -47,11 +49,11 @@ function Footer() {
         <div className="footer-links">
           <h4>Contact</h4>
           <a href="mailto:ordersbobscookies@gmail.com" className="social-link">
-            📩 ordersbobscookies@gmail.com
+            <Icon name="mail" size={15} /> ordersbobscookies@gmail.com
           </a>
-          
+
           <span className="social-link" style={{ cursor: "default" }}>
-            📍 Starkville, MS
+            <Icon name="map-pin" size={15} /> Starkville, MS
           </span>
         </div>
 
