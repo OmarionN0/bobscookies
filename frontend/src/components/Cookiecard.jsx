@@ -1,5 +1,6 @@
 import { useState } from "react";
 import CookieImage from "./CookieImage";
+import Icon from "./Icon";
 
 // CookieCard — displays a single cookie flavor as a flippable card.
 // Clicking anywhere on the card flips it to reveal the full description and allergens.
@@ -22,7 +23,11 @@ function CookieCard({ name, price, description, instock, allergens, image, onOrd
         <div className="card-front">
           {/* Auto-tagged from real order data once it clears a minimum order
               count (see /cookies/most-popular) — not a manual admin toggle */}
-          {isMostPopular && <span className="card-popular-badge">🔥 Most Popular</span>}
+          {isMostPopular && (
+            <span className="card-popular-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <Icon name="flame" size={13} /> Most Popular
+            </span>
+          )}
           {/* cookie photo — fixed height so it doesn't grow to fill the card
               and push the name/button out of view */}
           <CookieImage
@@ -44,7 +49,7 @@ function CookieCard({ name, price, description, instock, allergens, image, onOrd
               disabled={orderNowDisabled}
               style={{ opacity: orderNowDisabled ? 0.45 : 1, cursor: orderNowDisabled ? "not-allowed" : "pointer" }}
             >
-              Order Now 🍪
+              Order Now
             </button>
           )}
         </div>
@@ -56,7 +61,11 @@ function CookieCard({ name, price, description, instock, allergens, image, onOrd
           <p>{description}</p>
           <hr />
           {/* only shows allergens if they exist */}
-          {allergens && <p className="allergens">⚠️ Contains: {allergens}</p>}
+          {allergens && (
+            <p className="allergens" style={{ display: "flex", alignItems: "center", gap: "5px" }}>
+              <Icon name="alert-triangle" size={14} /> Contains: {allergens}
+            </p>
+          )}
 
           <div className="card-bottom">
             {/* Pop-up event price for reference */}

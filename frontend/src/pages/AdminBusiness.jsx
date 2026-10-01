@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Skeleton from "../components/Skeleton";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -302,7 +303,7 @@ function AdminBusiness({ token, showToast }) {
             <span>{user.email}</span>
             <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               {user.isAdmin
-                ? "👑 Admin"
+                ? <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="crown" size={13} /> Admin</span>
                 : "Customer"}
               {/* Unlock button for locked accounts */}
               {isLocked(user) && (
@@ -391,8 +392,8 @@ function AdminBusiness({ token, showToast }) {
                 </a>
               </div>
             </div>
-            <div style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-              📧 {inq.email} · 📱 {inq.phone}
+            <div style={{ color: "var(--muted)", fontSize: "0.82rem", display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+              <Icon name="mail" size={13} /> {inq.email} · <Icon name="phone" size={13} /> {inq.phone}
               {inq.cookies_needed > 0 && ` · ${inq.cookies_needed} cookies needed`}
               {inq.flavors && ` · Flavors: ${inq.flavors}`}
             </div>

@@ -512,7 +512,7 @@ function Order({ cart, token, showToast, username, clearCart }) {
               </div>
               {totalSavings > 0 && (
                 <div className="order-total-row" style={{ color: "#4caf70" }}>
-                  <span>You saved</span><span>${totalSavings.toFixed(2)} 🎉</span>
+                  <span>You saved</span><span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="discount-2" size={14} /> ${totalSavings.toFixed(2)}</span>
                 </div>
               )}
               {promoValidation?.valid && promoFlavors.length > 0 && (
@@ -572,8 +572,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
               {rewardValidation?.valid && (
                 <div className="reward-discount-breakdown">
                   {rewardValidation.label && (
-                    <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "6px" }}>
-                      ✅ {rewardValidation.label} applied
+                    <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "6px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Icon name="circle-check" size={16} /> {rewardValidation.label} applied
                     </p>
                   )}
                   <div className="reward-discount-row"><span>Subtotal</span><span>${rewardValidation.subtotal.toFixed(2)}</span></div>
@@ -619,8 +619,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
               )}
               {promoValidation?.valid && (
                 <div className="reward-discount-breakdown">
-                  <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "10px" }}>
-                    ✅ {promoValidation.code} applied — pick your free flavor{promoValidation.free_cookie_count > 1 ? "s" : ""}
+                  <p style={{ color: "var(--gold)", fontWeight: 700, marginBottom: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <Icon name="circle-check" size={16} /> {promoValidation.code} applied — pick your free flavor{promoValidation.free_cookie_count > 1 ? "s" : ""}
                   </p>
                   {Array.from({ length: promoValidation.free_cookie_count }).map((_, i) => (
                     <div className="field-wrapper" key={i} style={{ marginBottom: "10px" }}>
@@ -683,7 +683,9 @@ function Order({ cart, token, showToast, username, clearCart }) {
             <label className="gift-toggle-label">
               <input type="checkbox" checked={isGift} onChange={e => setIsGift(e.target.checked)}
                 style={{ accentColor: "var(--gold)", marginRight: "10px" }} />
-              <span>This is a gift 🎁</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <Icon name="gift" size={15} /> This is a gift
+              </span>
             </label>
           </div>
 
@@ -731,8 +733,9 @@ function Order({ cart, token, showToast, username, clearCart }) {
             </div>
           ) : orderingPaused && (
             <div className="field-wrapper full-width">
-              <p className="pickup-paused-notice">
-                🚫 Ordering is temporarily paused — no pickup location is currently available. Please check back soon!
+              <p className="pickup-paused-notice" style={{ display: "flex", alignItems: "flex-start", gap: "6px" }}>
+                <Icon name="alert-triangle" size={16} style={{ marginTop: "2px", flexShrink: 0 }} />
+                <span>Ordering is temporarily paused — no pickup location is currently available. Please check back soon!</span>
               </p>
             </div>
           )}
@@ -742,9 +745,12 @@ function Order({ cart, token, showToast, username, clearCart }) {
           {!orderingPaused && !settingsLoading && !locationsLoading && (
             locations.length === 1 ? (
               <div className="field-wrapper full-width">
-                <p className="pickup-date-readonly">
-                  📍 Pickup location: <strong>{locations[0].name}</strong> — {locations[0].address}
-                  {locations[0].notes && <><br /><em>{locations[0].notes}</em></>}
+                <p className="pickup-date-readonly" style={{ display: "flex", alignItems: "flex-start", gap: "6px" }}>
+                  <Icon name="map-pin" size={15} style={{ marginTop: "2px", flexShrink: 0 }} />
+                  <span>
+                    Pickup location: <strong>{locations[0].name}</strong> — {locations[0].address}
+                    {locations[0].notes && <><br /><em>{locations[0].notes}</em></>}
+                  </span>
                 </p>
               </div>
             ) : (
@@ -777,12 +783,13 @@ function Order({ cart, token, showToast, username, clearCart }) {
                   </select>
                 </>
               ) : effectivePickupDate ? (
-                <p className="pickup-date-readonly">
-                  📅 Ordering for pickup: <strong>{effectivePickupDate}</strong>
+                <p className="pickup-date-readonly" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                  <Icon name="calendar" size={15} /> Ordering for pickup: <strong>{effectivePickupDate}</strong>
                 </p>
               ) : (
-                <p className="pickup-paused-notice">
-                  🚫 No pickup date is currently available for this location. Please check back soon!
+                <p className="pickup-paused-notice" style={{ display: "flex", alignItems: "flex-start", gap: "6px" }}>
+                  <Icon name="alert-triangle" size={16} style={{ marginTop: "2px", flexShrink: 0 }} />
+                  <span>No pickup date is currently available for this location. Please check back soon!</span>
                 </p>
               )}
             </div>
@@ -824,8 +831,9 @@ function Order({ cart, token, showToast, username, clearCart }) {
 
           {/* ── Payment notice ───────────────────────────────────────────── */}
           <div className="field-wrapper full-width">
-            <p className="stripe-notice">
-              🤝 Pay at pickup — cash or card (tap, chip, or swipe) accepted when you pick up your order.
+            <p className="stripe-notice stripe-notice-with-icon">
+              <Icon name="cash" size={16} />
+              <span>Pay at pickup — cash or card (tap, chip, or swipe) accepted when you pick up your order.</span>
             </p>
           </div>
 

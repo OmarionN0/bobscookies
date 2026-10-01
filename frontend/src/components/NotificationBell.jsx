@@ -4,6 +4,7 @@
 // Unread notifications are highlighted; a badge shows the unread count.
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import Icon from "./Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -89,7 +90,7 @@ function NotificationBell({ token }) {
         onClick={() => setOpen(prev => !prev)}
         aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
       >
-        🔔
+        <Icon name="bell" size={19} />
         {unreadCount > 0 && (
           <span className="notif-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
         )}

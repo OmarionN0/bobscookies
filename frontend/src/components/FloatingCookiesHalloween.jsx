@@ -30,16 +30,18 @@ function FloatingCookiesHalloween() {
       {FLOATING_COOKIES.map((c, i) => (
         <span
           key={i}
-          className="floating-cookie floating-cookie-winged"
+          className="floating-cookie-winged"
           style={{
             left:              c.left,
-            fontSize:          c.size,
+            width:             c.size,
+            height:            c.size,
+            fontSize:          c.size, // sizes the wings below, which are in em
             animationDelay:    c.delay,
             animationDuration: c.duration,
           }}
         >
           <Wing side="left" />
-          🍪
+          <img src="/images/brand/bobs-cookie.png" alt="" className="floating-cookie-img" />
           <Wing side="right" />
         </span>
       ))}

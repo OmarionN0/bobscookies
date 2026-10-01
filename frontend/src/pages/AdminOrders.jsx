@@ -5,6 +5,7 @@
 
 import { useState, useEffect } from "react";
 import StatusBadge from "../components/StatusBadge";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -77,8 +78,16 @@ function AdminOrders({ token, showToast }) {
 
   return (
     <main className="order-wrapper">
+      {/* .order-wrapper lays its direct children out in a row by default
+          (same note as OrderHistory.jsx / Rewards.jsx / Profile.jsx) —
+          grouping the heading and content into one child keeps them
+          stacked instead of side-by-side, which previously squeezed
+          "Orders" into the gap between the admin sidebar and this content
+          panel. admin-orders-content also widens past .order-form's
+          default 820px — these order cards benefit from more room. */}
+      <div className="admin-orders-page">
       <h1 style={{ margin: 0 }}>Orders</h1>
-      <div className="order-form">
+      <div className="order-form admin-orders-content">
 
         <h2 style={{ color: "var(--gold)", marginTop: "0" }}>All Orders</h2>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap", marginBottom: "16px" }}>
@@ -111,7 +120,7 @@ function AdminOrders({ token, showToast }) {
                 <span style={{ color: "var(--gold)", fontFamily: "var(--font-display)", fontWeight: 700 }}>
                   {order.order_number || `#${order.id}`}
                   {order.cancelled && <span style={{ color: "#e07060", marginLeft: "8px", fontSize: "0.75rem" }}>CANCELLED</span>}
-                  {order.is_gift && <span style={{ marginLeft: "8px", fontSize: "0.82rem" }}>🎁 Gift{order.gift_recipient ? ` for ${order.gift_recipient}` : ""}</span>}
+                  {order.is_gift && <span style={{ marginLeft: "8px", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px" }}><Icon name="gift" size={13} /> Gift{order.gift_recipient ? ` for ${order.gift_recipient}` : ""}</span>}
                 </span>
                 {order.is_gift && order.gift_message && (
                   <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic", display: "block", marginTop: "2px" }}>
@@ -122,35 +131,38 @@ function AdminOrders({ token, showToast }) {
                   {order.username} · {order.delivery || "pickup"}
                   {order.pickup_time ? ` (${order.pickup_time})` : ""}
                 </span>
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                  📧 {order.email || "—"}{order.phonenumber ? ` · 📱 ${order.phonenumber}` : ""}
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px", flexWrap: "wrap" }}>
+                  <Icon name="mail" size={13} /> {order.email || "—"}
+                  {order.phonenumber ? <> · <Icon name="phone" size={13} /> {order.phonenumber}</> : ""}
                 </span>
                 {order.created_at && (
-                  <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
-                    🕐 Placed {new Date(order.created_at).toLocaleString(undefined, {
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="clock" size={12} /> Placed {new Date(order.created_at).toLocaleString(undefined, {
                       dateStyle: "medium", timeStyle: "short",
                     })}
                   </span>
                 )}
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                  {order.payment_method === "pay_at_pickup" ? "🤝 Pay at pickup" : "💳 Paid online"}
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  <Icon name={order.payment_method === "pay_at_pickup" ? "cash" : "credit-card"} size={13} />
+                  {order.payment_method === "pay_at_pickup" ? "Pay at pickup" : "Paid online"}
                   {order.pickup_date && ` · Booked ${order.pickup_date}`}
                   {order.pickup_time_window && ` (${order.pickup_time_window})`}
                 </span>
-                <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                  {order.location ? `📍 ${order.location.name} — ${order.location.address}` : "📍 No location on file"}
+                <span style={{ color: "var(--muted)", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  <Icon name="map-pin" size={13} />
+                  {order.location ? `${order.location.name} — ${order.location.address}` : "No location on file"}
                 </span>
                 {order.official_pickup_datetime && (
-                  <span style={{ color: "var(--gold)", fontSize: "0.82rem", fontWeight: 600 }}>
-                    ✅ Official pickup: {new Date(order.official_pickup_datetime).toLocaleString(undefined, {
+                  <span style={{ color: "var(--gold)", fontSize: "0.82rem", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="circle-check" size={14} /> Official pickup: {new Date(order.official_pickup_datetime).toLocaleString(undefined, {
                       dateStyle: "medium", timeStyle: "short",
                     })}
                   </span>
                 )}
                 {/* Charge THIS amount on Square — total_due already has any reward discount + tax applied */}
                 {typeof order.total_due === "number" && (
-                  <span style={{ color: "var(--gold)", fontSize: "0.88rem", fontWeight: 700 }}>
-                    💵 Charge on Square: ${order.total_due.toFixed(2)}
+                  <span style={{ color: "var(--gold)", fontSize: "0.88rem", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="cash" size={14} /> Charge on Square: ${order.total_due.toFixed(2)}
                     {order.reward_code && (
                       <span style={{ color: "var(--muted)", fontWeight: 500 }}>
                         {" "}(code {order.reward_code}, -${order.discount_applied?.toFixed(2)} discount applied)
@@ -227,6 +239,7 @@ function AdminOrders({ token, showToast }) {
         })()}
 
         {adminMsg && <p className="confirmation" style={{ marginTop: "20px" }}>{adminMsg}</p>}
+      </div>
       </div>
     </main>
   );

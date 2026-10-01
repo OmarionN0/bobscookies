@@ -4,6 +4,7 @@
 
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -51,7 +52,7 @@ function ForgotPassword() {
         {submitted ? (
           /* ── Success state — shown after form submission ── */
           <div style={{ textAlign: "center", padding: "20px 0" }}>
-            <p style={{ fontSize: "2.5rem", marginBottom: "16px" }}>📬</p>
+            <p style={{ marginBottom: "16px" }}><Icon name="mail" size={44} style={{ color: "var(--gold)" }} /></p>
             <p style={{ color: "var(--cream)", fontSize: "1.05rem", marginBottom: "8px" }}>
               If that email is registered we sent you a reset link.
             </p>

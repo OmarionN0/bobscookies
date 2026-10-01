@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import useScrollReveal from "../hooks/useScrollReveal";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -98,7 +99,7 @@ function Catering() {
     return (
       <main className="page-transition">
         <div className="catering-success">
-          <span style={{ fontSize: "3rem" }}>🎉</span>
+          <Icon name="confetti" size={48} style={{ color: "var(--gold)" }} />
           <h1>Inquiry Received!</h1>
           <p>Thank you, {form.name}! We will reach out to {form.email} within 24 hours to discuss your event.</p>
           <p style={{ color: "var(--muted)", marginTop: "8px" }}>
@@ -219,7 +220,7 @@ function Catering() {
           {error && <p style={{ color: "red", fontSize: "0.9rem" }}>{error}</p>}
 
           <button type="submit" disabled={loading} style={{ marginTop: "8px" }}>
-            {loading ? "Sending..." : "Send Inquiry 🍪"}
+            {loading ? "Sending..." : "Send Inquiry"}
           </button>
         </form>
       </section>

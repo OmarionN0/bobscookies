@@ -2,8 +2,7 @@
 // Personal, warm, and genuine — not a generic marketing page.
 
 import { useEffect } from "react";
-import tikLogo from "../components/tik.png";
-import igLogo from "../components/ig.jpg";
+import Icon from "../components/Icon";
 
 function About() {
   useEffect(() => { document.title = "Bob's Cookies | About Us"; }, []);
@@ -52,16 +51,12 @@ function About() {
         <p className="contact-section-sub">Come see what's baking next</p>
         <div className="social-cards-grid" style={{ justifyContent: "center" }}>
           <a href="https://www.tiktok.com/@bobscookie.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
-            <span className="social-platform-icon">
-              <img src={tikLogo} alt="TikTok" width="44" height="44" style={{ objectFit: "contain" }}/>
-            </span>
+            <span className="social-platform-icon"><Icon name="brand-tiktok" size={30} /></span>
             <span className="social-platform-name">TikTok</span>
             <span className="social-platform-handle">@bobscookie.co</span>
           </a>
           <a href="https://www.instagram.com/bobscookies.co" target="_blank" rel="noopener noreferrer" className="social-platform-card">
-            <span className="social-platform-icon">
-              <img src={igLogo} alt="Instagram" width="44" height="44" style={{ objectFit: "contain", borderRadius: "10px" }}/>
-            </span>
+            <span className="social-platform-icon"><Icon name="brand-instagram" size={30} /></span>
             <span className="social-platform-name">Instagram</span>
             <span className="social-platform-handle">@bobscookies.co</span>
           </a>

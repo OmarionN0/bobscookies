@@ -3,6 +3,7 @@
 // shows as paused there, so make sure this stays current.
 
 import { useState, useEffect } from "react";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -213,8 +214,10 @@ function AdminPickupSettings({ token, showToast }) {
             <p style={{
               marginTop: "10px", fontSize: "0.88rem", fontWeight: 600,
               color: pickupSaveStatus === "success" ? "#22c55e" : "#e07060",
+              display: "flex", alignItems: "center", gap: "6px",
             }}>
-              {pickupSaveStatus === "success" ? "✅ " : "⚠️ "}{pickupSaveMessage}
+              <Icon name={pickupSaveStatus === "success" ? "circle-check" : "alert-triangle"} size={15} />
+              {pickupSaveMessage}
             </p>
           )}
 

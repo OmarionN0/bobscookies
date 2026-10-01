@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import usePushNotifications from "../hooks/usePushNotifications";
+import Icon from "./Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -109,8 +110,8 @@ function AdminNotificationBell({ token }) {
           </div>
 
           {"Notification" in window && permission !== "denied" && !subscribed && (
-            <button className="admin-notif-enable-push-btn" onClick={subscribe} disabled={pushLoading}>
-              {pushLoading ? "Enabling..." : "🔔 Enable browser notifications"}
+            <button className="admin-notif-enable-push-btn" onClick={subscribe} disabled={pushLoading} style={{ display: "flex", alignItems: "center", gap: "6px", justifyContent: "center" }}>
+              {pushLoading ? "Enabling..." : (<><Icon name="bell" size={14} /> Enable browser notifications</>)}
             </button>
           )}
 

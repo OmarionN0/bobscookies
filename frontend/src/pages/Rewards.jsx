@@ -64,9 +64,24 @@ function Rewards({ token, showToast }) {
       .then(data => setRedemptions(Array.isArray(data) ? data : []));
   }
 
+  // Re-fetches whenever `token` changes — not just once on mount. This page
+  // is already wrapped in <ProtectedRoute>, which unmounts it the moment
+  // `token` goes null (logout), so in practice that alone prevents a stale
+  // account's points/redemptions from lingering. Keying this effect on
+  // `token` too is defense-in-depth: if this component is ever reached
+  // without an intervening unmount/remount (e.g. a future routing change),
+  // it still re-fetches fresh data for whoever is actually logged in now,
+  // instead of trusting that a previous mount's data is still correct.
   useEffect(() => {
+    if (!token) {
+      setPoints(0);
+      setRedemptions([]);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     Promise.all([loadPoints(), loadRedemptions()]).finally(() => setLoading(false));
-  }, []);
+  }, [token]);
 
   async function claimTier(tierPoints) {
     setClaiming(tierPoints);

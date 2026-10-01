@@ -10,13 +10,13 @@ function ProfileCookieIcon({ points = 0 }) {
   const isVIP = points >= GLOW_MAX_POINTS;
 
   return (
-    <span
+    <img
+      src="/images/brand/bobs-cookie.png"
+      alt=""
       className={`profile-cookie-icon${isVIP ? " profile-cookie-icon-vip" : ""}`}
       style={{ "--glow": glow }}
       title={isVIP ? "Cookie Legend!" : `${points} points`}
-    >
-      🍪
-    </span>
+    />
   );
 }
 

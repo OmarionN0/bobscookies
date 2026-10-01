@@ -37,9 +37,6 @@ import CookiePolicy from "./pages/CookiePolicy";
 import RefundPolicy from "./pages/RefundPolicy";
 import Toast from "./components/Toast";
 
-// Cookie crumb cursor trail hook — spawns 🍪 particles on mousemove
-import { useCookieCursor } from "./hooks/useCookieCursor";
-
 // Subtle ambient floating cookies in the background
 import FloatingCookies from "./components/FloatingCookies";
 import FloatingCookiesHalloween from "./components/FloatingCookiesHalloween";
@@ -242,9 +239,6 @@ function App() {
       .catch(() => { setIsBirthday(false); setIsAdmin(false); setPoints(0); });
   }, [token]);
 
-
-  // Activate the cookie crumb cursor trail across the whole site
-  useCookieCursor();
 
   // addToCart receives bundle objects from Bundles.jsx.
   // Bundle items: bundleName, category, cookieCount, flavor, price, savings.

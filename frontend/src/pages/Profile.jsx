@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import ProfileSkeleton from "../components/ProfileSkeleton";
 import usePushNotifications from "../hooks/usePushNotifications";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -103,7 +104,7 @@ function Profile({ token }) {
           </div>
 
           {updateMsg && <p className="confirmation">{updateMsg}</p>}
-          <p>Points: {saveUser.points} 🍪</p>
+          <p>Points: {saveUser.points}</p>
 
           {/* ── Referral Code ── */}
           {saveUser.referral_code && (
@@ -114,8 +115,8 @@ function Profile({ token }) {
               </p>
               <div className="referral-code-display">{saveUser.referral_code}</div>
               <br />
-              <button className="copy-btn" onClick={copyReferralCode}>
-                {codeCopied ? "Copied!" : "Copy Code 📋"}
+              <button className="copy-btn" onClick={copyReferralCode} style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                {codeCopied ? "Copied!" : (<><Icon name="copy" size={14} /> Copy Code</>)}
               </button>
             </div>
           )}
@@ -135,8 +136,8 @@ function Profile({ token }) {
                 </p>
               ) : subscribed ? (
                 <div>
-                  <p style={{ color: "#22c55e", fontSize: "0.88rem", marginBottom: "10px" }}>
-                    ✅ Notifications are enabled
+                  <p style={{ color: "#22c55e", fontSize: "0.88rem", marginBottom: "10px", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <Icon name="circle-check" size={15} /> Notifications are enabled
                   </p>
                   <button className="copy-btn" onClick={unsubscribe} disabled={pushLoading}>
                     Turn Off Notifications
@@ -147,8 +148,8 @@ function Profile({ token }) {
                   <p style={{ color: "var(--muted)", fontSize: "0.88rem", marginBottom: "10px" }}>
                     Notifications are off. Enable to get order updates instantly.
                   </p>
-                  <button className="copy-btn" onClick={subscribe} disabled={pushLoading}>
-                    {pushLoading ? "Setting up..." : "Enable Notifications 🔔"}
+                  <button className="copy-btn" onClick={subscribe} disabled={pushLoading} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                    {pushLoading ? "Setting up..." : (<><Icon name="bell" size={14} /> Enable Notifications</>)}
                   </button>
                 </div>
               )}

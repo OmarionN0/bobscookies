@@ -3,6 +3,7 @@
 // and social share buttons so the customer can spread the word.
 
 import { useState } from "react";
+import Icon from "./Icon";
 
 function OrderConfirmation({
   orderData, cart, message, orderNumber, onNewOrder, username, referralMsg,
@@ -56,7 +57,7 @@ function OrderConfirmation({
   return (
     <div className="order-confirmation">
       {/* Success icon */}
-      <span className="confirm-icon">🎉</span>
+      <span className="confirm-icon"><Icon name="circle-check-filled" size={44} style={{ color: "#22c55e" }} /></span>
 
       <h2>Order Confirmed!</h2>
       {/* Show the unique order number prominently */}
@@ -125,15 +126,15 @@ function OrderConfirmation({
 
       {/* ── Savings celebration ───────────────────────────────────────────── */}
       {totalSavings > 0 && (
-        <div className="confirm-eta" style={{ background: "rgba(52,168,83,0.1)", borderColor: "rgba(52,168,83,0.3)" }}>
-          🎉 &nbsp;You saved <strong>${totalSavings.toFixed(2)}</strong> by ordering in bundles!
+        <div className="confirm-eta" style={{ background: "rgba(52,168,83,0.1)", borderColor: "rgba(52,168,83,0.3)", display: "flex", alignItems: "center", gap: "6px" }}>
+          <Icon name="discount-2" size={16} /> You saved <strong>${totalSavings.toFixed(2)}</strong> by ordering in bundles!
         </div>
       )}
 
       {/* ── Total due at pickup (pay-at-pickup — includes tax + any reward discount) ── */}
       {typeof totalDue === "number" && (
-        <div className="confirm-eta" style={{ background: "rgba(201,150,58,0.1)", borderColor: "rgba(201,150,58,0.35)" }}>
-          💵 &nbsp;<strong>Total due at pickup: ${totalDue.toFixed(2)}</strong>
+        <div className="confirm-eta" style={{ background: "rgba(201,150,58,0.1)", borderColor: "rgba(201,150,58,0.35)", display: "flex", alignItems: "center", gap: "6px" }}>
+          <Icon name="cash" size={16} /> <strong>Total due at pickup: ${totalDue.toFixed(2)}</strong>
           {discountApplied > 0 && (
             <> (includes ${discountApplied.toFixed(2)} reward discount{rewardCode ? ` — code ${rewardCode}` : ""})</>
           )}
@@ -142,15 +143,15 @@ function OrderConfirmation({
 
       {/* ── Referral code result ──────────────────────────────────────────── */}
       {referralMsg && (
-        <div className="confirm-eta" style={{ marginTop: "12px" }}>
-          🎁 &nbsp;{referralMsg}
+        <div className="confirm-eta" style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+          <Icon name="gift" size={15} /> {referralMsg}
         </div>
       )}
 
       {/* ── Pickup location ──────────────────────────────────────────────── */}
       {locationName && (
-        <div className="confirm-eta">
-          📍 &nbsp;<strong>Pickup location:</strong> {locationName}
+        <div className="confirm-eta" style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <Icon name="map-pin" size={15} /> <strong>Pickup location:</strong> {locationName}
           {locationAddress && ` — ${locationAddress}`}
         </div>
       )}
@@ -180,15 +181,15 @@ function OrderConfirmation({
           <button className="share-btn share-btn-facebook" onClick={shareOnFacebook}>
             f Share on Facebook
           </button>
-          <button className="share-btn share-btn-copy" onClick={copyLink}>
-            {linkCopied ? "Copied!" : "Copy Link 🔗"}
+          <button className="share-btn share-btn-copy" onClick={copyLink} style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            {linkCopied ? "Copied!" : (<><Icon name="link" size={14} /> Copy Link</>)}
           </button>
         </div>
       </div>
 
       {/* Place another order */}
       <button className="confirm-back-btn" onClick={onNewOrder}>
-        🍪 Place Another Order
+        Place Another Order
       </button>
     </div>
   );

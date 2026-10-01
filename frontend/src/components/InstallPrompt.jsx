@@ -65,7 +65,7 @@ function InstallPrompt() {
   return (
     <div className="install-banner" role="complementary" aria-label="Install app">
       <div className="install-banner-content">
-        <span className="install-banner-icon">🍪</span>
+        <img src="/images/brand/bobs-cookie.png" alt="" className="install-banner-icon" />
         <p className="install-banner-text">
           Add Bob's Cookies to your home screen for faster ordering!
         </p>

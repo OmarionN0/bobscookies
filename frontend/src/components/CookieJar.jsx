@@ -11,43 +11,12 @@
 
 import { useState } from "react";
 
-// One reusable "baked" cookie shape — an irregular blob (not a perfect
-// circle) with scattered chocolate-chip chunks and a soft highlight, scaled/
-// positioned per slot via a wrapping <g transform>. This is the illustrated
-// cookie language used for every cookie AND every crumb in the jar —
-// deliberately stylized/animatable rather than a photo (see
-// public/images/brand/bobs-cookie.png for the real photographic brand
-// cookie used in the navbar/footer/cursor/background instead), but its
-// colors and silhouette are tuned to the same reference: a warm
-// golden-brown center, a darker toasted edge, and obvious dark chips.
-const BLOB_PATH =
-  "M -14 -3 C -16 -9 -11 -15 -4 -15 C 2 -17 11 -14 14 -7 " +
-  "C 17 -1 15 7 9 12 C 3 17 -7 16 -12 10 C -17 5 -15 -1 -14 -3 Z";
-
-// Small irregular chip chunks (not perfect dots) — a few triangular/teardrop
-// shapes mixed with rounder ones, like the chunky melted chips in the
-// reference photo rather than uniform polka dots.
-const CHIPS = [
-  { x: -5, y: -5, shape: "chunk",  rotation: 10 },
-  { x: 4,  y: -7, shape: "dot",    r: 1.6 },
-  { x: 7,  y: 2,  shape: "chunk",  rotation: -15 },
-  { x: -3, y: 6,  shape: "dot",    r: 1.5 },
-  { x: 1,  y: -1, shape: "chunk",  rotation: 35 },
-];
-
-function Chip({ x, y, shape, r, rotation = 0 }) {
-  if (shape === "dot") {
-    return <circle cx={x} cy={y} r={r} fill="#2b1810" opacity="0.9" />;
-  }
-  return (
-    <path
-      transform={`translate(${x} ${y}) rotate(${rotation})`}
-      d="M 0 -2.1 C 1.3 -1.9 1.9 -0.6 1.5 0.6 C 1.1 1.8 -0.4 2.1 -1.4 1.3 C -2.2 0.7 -2 -0.8 -1.1 -1.6 C -0.7 -2 -0.4 -2.1 0 -2.1 Z"
-      fill="#2b1810"
-      opacity="0.9"
-    />
-  );
-}
+// Jar cookies use the same real brand-cookie photo as the navbar/footer
+// (public/images/brand/bobs-cookie.png) — NOT the dedicated cursor asset,
+// which was shrunk down to ~20px specifically for cursor use and would
+// look soft/pixelated scaled back up to the jar's ~30px cookie slots.
+// Already cached from the navbar, so this costs no extra network request.
+const COOKIE_PHOTO = "/images/brand/bobs-cookie.png";
 
 // Two nested <g>s on purpose: the outer one carries the static SVG
 // `transform` ATTRIBUTE that places this cookie in its slot (position/size/
@@ -61,12 +30,11 @@ function Cookie({ cx, cy, r, rotation = 0, delay = 0 }) {
   return (
     <g transform={`translate(${cx} ${cy}) scale(${scale}) rotate(${rotation})`}>
       <g className="jar-cookie-drop" style={{ animationDelay: `${delay}s` }}>
-        {/* Darker toasted edge — the same silhouette, slightly larger and
-            behind, so a rim of it peeks out around the lighter center. */}
-        <path d={BLOB_PATH} fill="#8a5a1f" transform="scale(1.1)" />
-        <path d={BLOB_PATH} fill="#c9963a" stroke="#a87a2c" strokeWidth="0.6" />
-        <ellipse cx="-4" cy="-6" rx="6" ry="3.5" fill="#e8b86d" opacity="0.35" />
-        {CHIPS.map((c, i) => <Chip key={i} {...c} />)}
+        <image
+          href={COOKIE_PHOTO}
+          x="-16" y="-16" width="32" height="32"
+          preserveAspectRatio="xMidYMid meet"
+        />
       </g>
     </g>
   );

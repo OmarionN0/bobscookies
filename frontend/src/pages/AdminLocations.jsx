@@ -14,6 +14,7 @@
 // hours, its own dates, both, or neither.
 
 import { useState, useEffect } from "react";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -462,10 +463,11 @@ function AdminLocations({ token, showToast }) {
                   {location.notes && (
                     <span style={{ color: "var(--muted)", fontSize: "0.78rem", fontStyle: "italic" }}>{location.notes}</span>
                   )}
-                  <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+                  <span style={{ color: "var(--muted)", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="clock" size={12} />
                     {location.time_slots && location.time_slots.length > 0
-                      ? `🕐 Custom hours: ${location.time_slots.map(s => s.label).join(", ")}`
-                      : "🕐 Uses default hours"}
+                      ? `Custom hours: ${location.time_slots.map(s => s.label).join(", ")}`
+                      : "Uses default hours"}
                   </span>
                 </div>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -535,10 +537,11 @@ function AdminLocations({ token, showToast }) {
                                 ? <span style={{ marginLeft: "8px", fontSize: "0.72rem", color: "#4caf70" }}>Active</span>
                                 : <span style={{ marginLeft: "8px", fontSize: "0.72rem", color: "var(--muted)" }}>Hidden</span>}
                             </span>
-                            <span style={{ color: "var(--muted)", fontSize: "0.78rem" }}>
+                            <span style={{ color: "var(--muted)", fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              <Icon name="clock" size={12} />
                               {date.time_slots && date.time_slots.length > 0
-                                ? `🕐 This date's own hours: ${date.time_slots.map(s => s.label).join(", ")}`
-                                : "🕐 Uses this location's hours"}
+                                ? `This date's own hours: ${date.time_slots.map(s => s.label).join(", ")}`
+                                : "Uses this location's hours"}
                             </span>
                           </div>
                           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import OrderSkeleton from "../components/OrderSkeleton";
+import Icon from "../components/Icon";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -130,8 +131,8 @@ function OrderHistory({ token, addToCart, showToast }) {
                   )}
                   {/* Gift ribbon badge */}
                   {order.is_gift && (
-                    <span className="order-gift-badge" title={`Gift for ${order.gift_recipient || "someone special"}`}>
-                      🎁 Gift
+                    <span className="order-gift-badge" title={`Gift for ${order.gift_recipient || "someone special"}`} style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                      <Icon name="gift" size={13} /> Gift
                     </span>
                   )}
                 </div>
@@ -184,15 +185,15 @@ function OrderHistory({ token, addToCart, showToast }) {
               {/* Date placed, total paid, pickup lifecycle, points earned */}
               <div className="order-history-meta" style={{ flexDirection: "column", alignItems: "flex-start", gap: "4px" }}>
                 {order.created_at && (
-                  <span style={{ color: "var(--muted)", fontSize: "0.82rem" }}>
-                    🕐 Placed {new Date(order.created_at).toLocaleString(undefined, {
+                  <span style={{ color: "var(--muted)", fontSize: "0.82rem", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="clock" size={12} /> Placed {new Date(order.created_at).toLocaleString(undefined, {
                       dateStyle: "medium", timeStyle: "short",
                     })}
                   </span>
                 )}
                 {typeof order.total_paid === "number" && (
-                  <span style={{ color: "var(--gold)", fontSize: "0.85rem", fontWeight: 600 }}>
-                    💵 Total: ${order.total_paid.toFixed(2)}
+                  <span style={{ color: "var(--gold)", fontSize: "0.85rem", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                    <Icon name="cash" size={14} /> Total: ${order.total_paid.toFixed(2)}
                   </span>
                 )}
                 {!order.cancelled && (

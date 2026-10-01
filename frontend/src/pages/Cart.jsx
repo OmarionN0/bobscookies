@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
+import Icon from "../components/Icon";
 
 // Cart — shows every bundle the customer has added.
 // No separate minimum-cookie gate — every cart item already IS a complete,
@@ -39,7 +40,7 @@ function Cart({ cart, removeFromCart }) {
           </p>
           <Link to="/bundles">
             <button className="cotm-order-btn" style={{ width: "auto", display: "inline-block", marginTop: "20px" }}>
-              Browse Bundles 🍪
+              Browse Bundles
             </button>
           </Link>
         </div>
@@ -91,8 +92,8 @@ function Cart({ cart, removeFromCart }) {
             {totalSavings > 0 && (
               <div className="cart-summary-row cart-savings-row">
                 <span>You saved</span>
-                <span className="cart-savings-amount">
-                  ${totalSavings.toFixed(2)} 🎉
+                <span className="cart-savings-amount" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                  <Icon name="discount-2" size={14} /> ${totalSavings.toFixed(2)}
                 </span>
               </div>
             )}
@@ -103,7 +104,7 @@ function Cart({ cart, removeFromCart }) {
           </div>
 
           <Link to="/order">
-            <button className="proceed-btn">Proceed to Order 🍪</button>
+            <button className="proceed-btn">Proceed to Order</button>
           </Link>
         </>
       )}

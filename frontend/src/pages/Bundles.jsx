@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Spinner from "../components/Spinner";
 import CookieImage from "../components/CookieImage";
+import Icon from "../components/Icon";
 import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
@@ -288,7 +289,9 @@ function Bundles({ addToCart, showToast }) {
         )}
         <div className="bundles-hero-links">
           <Link to="/menu" className="bundles-hero-link">Browse Flavors</Link>
-          <Link to="/cart" className="bundles-hero-link bundles-hero-link-cart">View Cart 🛒</Link>
+          <Link to="/cart" className="bundles-hero-link bundles-hero-link-cart" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+            <Icon name="shopping-cart" size={15} /> View Cart
+          </Link>
         </div>
       </section>
 
