@@ -55,21 +55,24 @@
 
   /* ─────────────────────────────────────────
      Custom Cookie Cursor
-     No prior implementation was found in git
-     history/assets — this is a new build. A
-     small branded signature detail, desktop
-     fine-pointer devices only (never forced
-     onto touch). Interactive elements keep
-     their own cursor (buttons/links already
-     declare cursor:pointer throughout this
-     file, which — being more specific than the
-     inherited body cursor — wins naturally);
-     text fields get a plain text-caret cursor
-     here so typing still feels normal.
+     Derived from the real brand cookie photo
+     (public/images/brand/bobs-cookie-cursor.png
+     — a small 64x64 square crop, not the full
+     navbar-size asset, so it stays crisp at
+     normal cursor scale instead of looking
+     soft/oversized). Desktop fine-pointer
+     devices only (never forced onto touch).
+     Interactive elements keep their own cursor
+     (buttons/links already declare
+     cursor:pointer throughout this file, which
+     — being more specific than the inherited
+     body cursor — wins naturally); text fields
+     get a plain text-caret cursor here so
+     typing still feels normal.
   ───────────────────────────────────────── */
   @media (hover: hover) and (pointer: fine) {
     body {
-      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2c2 0 3 1.5 5 1 2-.5 4 1 4.5 3 .5 2 2 2.5 2.5 4.5.5 2-1 3.5-1 5.5 0 2 1.5 3.5 0 5-1.5 1.5-3 .5-5 1-2 .5-3.5 2-5.5 1.5-2-.5-2.5-2.5-4.5-3-2-.5-4-1-4.5-3-.5-2 1-3 1.5-5 .5-2-1-4 .5-5.5C8.5 4.5 10 4 12 3.5 12.8 3.2 13 2 14 2Z' fill='%23c9963a' stroke='%233a2614' stroke-width='0.75'/%3E%3Ccircle cx='10' cy='11' r='1.4' fill='%233a2614'/%3E%3Ccircle cx='16' cy='9' r='1.1' fill='%233a2614'/%3E%3Ccircle cx='18' cy='15' r='1.3' fill='%233a2614'/%3E%3Ccircle cx='12' cy='17' r='1' fill='%233a2614'/%3E%3Ccircle cx='15' cy='19' r='0.9' fill='%233a2614'/%3E%3C/svg%3E") 14 14, auto;
+      cursor: url("/images/brand/bobs-cookie-cursor.png") 32 32, auto;
     }
 
     input[type="text"], input[type="email"], input[type="password"],
@@ -736,7 +739,10 @@
 
   .auth-forgot-link {
     display:    block;
-    margin-top: 8px;
+    /* More separation from the password underline than the standard
+       label/input gap, so it clearly reads as a secondary action below
+       the field rather than part of the input itself. */
+    margin-top: 16px;
     text-align: right;
     font-size:  0.82rem;
     color:      var(--muted);
@@ -1116,11 +1122,17 @@ body.halloween-mode {
   gap: 8px;
 }
 
+/* The real cookie photo (public/images/brand/bobs-cookie.png) — not a
+   colorizable SVG, so `color` no longer tints it; kept here harmlessly in
+   case a future SVG variant reuses this class. */
 .cookie-mark {
-  color:      var(--gold);
+  width:       26px;
+  height:      26px;
+  object-fit:  contain;
+  color:       var(--gold);
   flex-shrink: 0;
-  transition: transform var(--transition);
-  animation:  cookieMarkWiggle 3.2s ease-in-out infinite;
+  transition:  transform var(--transition);
+  animation:   cookieMarkWiggle 3.2s ease-in-out infinite;
 }
 
 @keyframes cookieMarkWiggle {
@@ -1136,6 +1148,15 @@ body.halloween-mode {
 
 @media (prefers-reduced-motion: reduce) {
   .cookie-mark { animation: none; }
+}
+
+/* Footer cookie — same photo, smaller, static (no wiggle; nothing about
+   the footer heading was ever an interactive/hoverable element). */
+.footer-cookie-mark {
+  width:       20px;
+  height:      20px;
+  object-fit:  contain;
+  flex-shrink: 0;
 }
 
 /* ─────────────────────────────────────────
@@ -2269,6 +2290,40 @@ body.halloween-mode {
   z-index: 0;                   /* behind page content (pages are z-index auto / 1+) */
 }
 
+/* Auth-page "safe zone" (toggled on <body> by App.jsx based on route) — a
+   horizontal-only mask, so it covers the full page height regardless of
+   Login's vs. Register's different content height, fading cookies out in
+   the center column the form occupies and leaving them visible in the
+   outer margins. Wider on mobile, where the form is nearly full-width. */
+body.form-safe-zone .floating-cookies-wrapper {
+  /* Register uses .auth-page-wide (max-width: 640px) — at a typical 1280px
+     desktop that's 25%-75% of the viewport, so the fully-transparent band
+     needs to reach a bit past that, not just past Login's narrower 420px
+     form, or its outer edges would sit in the feather instead of being
+     fully hidden. */
+  -webkit-mask-image: linear-gradient(to right,
+    black 0%, black 10%,
+    transparent 24%, transparent 76%,
+    black 90%, black 100%);
+  mask-image: linear-gradient(to right,
+    black 0%, black 10%,
+    transparent 24%, transparent 76%,
+    black 90%, black 100%);
+}
+
+@media (max-width: 480px) {
+  body.form-safe-zone .floating-cookies-wrapper {
+    -webkit-mask-image: linear-gradient(to right,
+      black 0%, black 4%,
+      transparent 10%, transparent 90%,
+      black 96%, black 100%);
+    mask-image: linear-gradient(to right,
+      black 0%, black 4%,
+      transparent 10%, transparent 90%,
+      black 96%, black 100%);
+  }
+}
+
 /* Individual floating cookie */
 .floating-cookie {
   position: absolute;
@@ -2276,6 +2331,8 @@ body.halloween-mode {
   opacity: 0.08;                /* barely visible — blends into dark bg */
   animation: floatUp linear infinite;
   /* size and timing are set inline per cookie for variety */
+  object-fit: contain;          /* now an <img> of the real brand cookie photo */
+  display: block;
   user-select: none;
   filter: grayscale(40%);       /* desaturate slightly so it matches the brown palette */
 }

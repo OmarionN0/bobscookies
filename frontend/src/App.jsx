@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { useState, useEffect } from "react";
 import Navbar from "./components/Navbar";
 
@@ -81,6 +81,8 @@ window.fetch = async function (...args) {
 
 
 function App() {
+
+  const location = useLocation();
 
   // ── Cart — persisted to localStorage so it survives page refreshes ────────
   const [cart, setCart] = useState(() => {
@@ -190,6 +192,19 @@ function App() {
   useEffect(() => {
     document.body.classList.toggle("halloween-mode", isHalloweenActive);
   }, []);
+
+  // ── Floating-cookie "safe zone" on auth pages ─────────────────────────────
+  // The ambient floating-cookie background otherwise drifts across the whole
+  // page; on Login/Register its centered form is narrow enough (and, on
+  // mobile, nearly full-width) that cookies kept drifting directly behind
+  // labels/inputs/the underline, reading like stray icons. Rather than
+  // removing them here, a CSS mask (see .floating-cookies-wrapper in
+  // style.css) fades them out specifically in the center column these pages'
+  // forms occupy, full page height, leaving them visible in the margins.
+  useEffect(() => {
+    const isAuthRoute = location.pathname === "/login" || location.pathname === "/register";
+    document.body.classList.toggle("form-safe-zone", isAuthRoute);
+  }, [location.pathname]);
 
 
   // ── Birthday Club — Navbar cake emoji ────────────────────────────────────

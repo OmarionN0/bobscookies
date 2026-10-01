@@ -1,8 +1,11 @@
-// CookieMark — small branded cookie glyph used in place of the system 🍪
-// emoji anywhere the logo appears (Navbar, HamburgerMenu). Pure inline SVG,
-// no external asset needed; uses currentColor so it inherits var(--gold) —
-// which already shifts under both light-mode and halloween-mode, so no
-// separate theme handling is needed here.
+// CookieMark — small abstract branded cookie glyph. Pure inline SVG, no
+// external asset needed; uses currentColor so it inherits var(--gold).
+//
+// UNUSED as of the real-photo brand cookie (public/images/brand/
+// bobs-cookie.png) replacing it in Navbar/HamburgerMenu/Footer — kept
+// rather than deleted in case a future abstract/colorizable mark is
+// needed again (e.g. a monochrome favicon or loading state) where a real
+// photo wouldn't work. Safe to delete if it's still unused later.
 
 function CookieMark({ size = 22, className = "" }) {
   return (

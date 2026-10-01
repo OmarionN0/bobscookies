@@ -5,7 +5,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import CookieMark from "./CookieMark";
 import Icon from "./Icon";
 
 function HamburgerMenu({ cart, token, username, logout, isBirthday, isAdmin, theme, toggleTheme }) {
@@ -60,7 +59,7 @@ function HamburgerMenu({ cart, token, username, logout, isBirthday, isAdmin, the
 
             {/* Brand name inside the panel — links home, same as the desktop logo */}
             <Link to="/" onClick={close} className="brand-mark" style={{ textDecoration: "none", color: "inherit" }}>
-              <CookieMark size={20} />
+              <img src="/images/brand/bobs-cookie.png" alt="" className="cookie-mark" />
               <p className="mobile-nav-brand">Bob's Cookies</p>
             </Link>
 

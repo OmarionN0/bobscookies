@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import HamburgerMenu from "./HamburgerMenu";
 import NotificationBell from "./NotificationBell";
 import ProfileCookieIcon from "./ProfileCookieIcon";
-import CookieMark from "./CookieMark";
 import Icon from "./Icon";
 
 // theme / toggleTheme come from App.jsx so the preference is shared site-wide
@@ -19,12 +18,10 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
       {/* Clicking the logo takes you home */}
       <div className="navi-left">
         <Link to="/" className="brand-mark" style={{ textDecoration: "none", color: "inherit" }}>
-          {/* Once a real logo image lands at /images/halloween-logo.png (or a
-              normal-mode equivalent), swap CookieMark for an <img> here —
-              no other change needed. isHalloweenActive still applies (the
-              mark's color inherits var(--gold), which halloween-mode already
-              shifts orange), so this stays correct through October too. */}
-          <CookieMark size={24} />
+          {/* Real brand cookie photo (public/images/brand/bobs-cookie.png) —
+              decorative, the visible "Bob's Cookies" text beside it is
+              already the accessible name. */}
+          <img src="/images/brand/bobs-cookie.png" alt="" className="cookie-mark" />
           <h2>Bob's Cookies</h2>
         </Link>
       </div>

@@ -12,22 +12,42 @@
 import { useState } from "react";
 
 // One reusable "baked" cookie shape — an irregular blob (not a perfect
-// circle) with scattered chocolate-chip dots and a soft highlight, scaled/
-// positioned per slot via a wrapping <g transform>. This is the shared
-// illustrated-cookie language used for every cookie AND every crumb in the
-// jar, standing in for dedicated original brand artwork (none was found in
-// the project's assets or git history — see the implementation notes).
+// circle) with scattered chocolate-chip chunks and a soft highlight, scaled/
+// positioned per slot via a wrapping <g transform>. This is the illustrated
+// cookie language used for every cookie AND every crumb in the jar —
+// deliberately stylized/animatable rather than a photo (see
+// public/images/brand/bobs-cookie.png for the real photographic brand
+// cookie used in the navbar/footer/cursor/background instead), but its
+// colors and silhouette are tuned to the same reference: a warm
+// golden-brown center, a darker toasted edge, and obvious dark chips.
 const BLOB_PATH =
   "M -14 -3 C -16 -9 -11 -15 -4 -15 C 2 -17 11 -14 14 -7 " +
   "C 17 -1 15 7 9 12 C 3 17 -7 16 -12 10 C -17 5 -15 -1 -14 -3 Z";
 
+// Small irregular chip chunks (not perfect dots) — a few triangular/teardrop
+// shapes mixed with rounder ones, like the chunky melted chips in the
+// reference photo rather than uniform polka dots.
 const CHIPS = [
-  { x: -5, y: -5, r: 2.1 },
-  { x: 4,  y: -7, r: 1.7 },
-  { x: 7,  y: 2,  r: 2.0 },
-  { x: -3, y: 6,  r: 1.6 },
-  { x: 1,  y: -1, r: 1.3 },
+  { x: -5, y: -5, shape: "chunk",  rotation: 10 },
+  { x: 4,  y: -7, shape: "dot",    r: 1.6 },
+  { x: 7,  y: 2,  shape: "chunk",  rotation: -15 },
+  { x: -3, y: 6,  shape: "dot",    r: 1.5 },
+  { x: 1,  y: -1, shape: "chunk",  rotation: 35 },
 ];
+
+function Chip({ x, y, shape, r, rotation = 0 }) {
+  if (shape === "dot") {
+    return <circle cx={x} cy={y} r={r} fill="#2b1810" opacity="0.9" />;
+  }
+  return (
+    <path
+      transform={`translate(${x} ${y}) rotate(${rotation})`}
+      d="M 0 -2.1 C 1.3 -1.9 1.9 -0.6 1.5 0.6 C 1.1 1.8 -0.4 2.1 -1.4 1.3 C -2.2 0.7 -2 -0.8 -1.1 -1.6 C -0.7 -2 -0.4 -2.1 0 -2.1 Z"
+      fill="#2b1810"
+      opacity="0.9"
+    />
+  );
+}
 
 // Two nested <g>s on purpose: the outer one carries the static SVG
 // `transform` ATTRIBUTE that places this cookie in its slot (position/size/
@@ -41,11 +61,12 @@ function Cookie({ cx, cy, r, rotation = 0, delay = 0 }) {
   return (
     <g transform={`translate(${cx} ${cy}) scale(${scale}) rotate(${rotation})`}>
       <g className="jar-cookie-drop" style={{ animationDelay: `${delay}s` }}>
-        <path d={BLOB_PATH} fill="#c9963a" stroke="#a87a2c" strokeWidth="0.8" />
+        {/* Darker toasted edge — the same silhouette, slightly larger and
+            behind, so a rim of it peeks out around the lighter center. */}
+        <path d={BLOB_PATH} fill="#8a5a1f" transform="scale(1.1)" />
+        <path d={BLOB_PATH} fill="#c9963a" stroke="#a87a2c" strokeWidth="0.6" />
         <ellipse cx="-4" cy="-6" rx="6" ry="3.5" fill="#e8b86d" opacity="0.35" />
-        {CHIPS.map((c, i) => (
-          <circle key={i} cx={c.x} cy={c.y} r={c.r} fill="#3a2614" opacity="0.88" />
-        ))}
+        {CHIPS.map((c, i) => <Chip key={i} {...c} />)}
       </g>
     </g>
   );
@@ -56,8 +77,8 @@ function Cookie({ cx, cy, r, rotation = 0, delay = 0 }) {
 function Crumb({ cx, cy, scale = 1, rotation = 0 }) {
   return (
     <g transform={`translate(${cx} ${cy}) scale(${scale}) rotate(${rotation})`}>
-      <path d="M -4 -2 L -1 -4 L 3 -3 L 4 1 L 1 3 L -3 2 Z" fill="#a87a2c" />
-      <circle cx="0" cy="-0.5" r="0.7" fill="#3a2614" opacity="0.8" />
+      <path d="M -4 -2 L -1 -4 L 3 -3 L 4 1 L 1 3 L -3 2 Z" fill="#8a5a1f" />
+      <circle cx="0" cy="-0.5" r="0.7" fill="#2b1810" opacity="0.85" />
     </g>
   );
 }
