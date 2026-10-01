@@ -56,12 +56,12 @@
   /* ─────────────────────────────────────────
      Custom Cookie Cursor
      Derived from the real brand cookie photo
-     (public/images/brand/bobs-cookie-cursor-14.png
-     — a dedicated 14x14 derivative, generated
+     (public/images/brand/bobs-cookie-cursor-24.png
+     — a dedicated 24x24 derivative, generated
      at that exact pixel size since cursor
      images render at their native resolution,
      not CSS-scaled). The filename is versioned
-     (-14) rather than reused because browsers
+     (-24) rather than reused because browsers
      cache a cursor image by URL very
      aggressively — swapping the file at the
      same path silently kept showing the old
@@ -80,7 +80,7 @@
   ───────────────────────────────────────── */
   @media (hover: hover) and (pointer: fine) {
     body {
-      cursor: url("/images/brand/bobs-cookie-cursor-14.png") 7 7, auto;
+      cursor: url("/images/brand/bobs-cookie-cursor-24.png") 12 12, auto;
     }
 
     input[type="text"], input[type="email"], input[type="password"],
