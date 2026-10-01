@@ -57,23 +57,24 @@
      Custom Cookie Cursor
      Derived from the real brand cookie photo
      (public/images/brand/bobs-cookie-cursor.png
-     — a dedicated 14x14 derivative, generated
+     — a dedicated 64x64 derivative, generated
      at that exact pixel size since cursor
      images render at their native resolution,
-     not CSS-scaled; a larger source would show
-     as an oversized cursor). Desktop
-     fine-pointer devices only (never forced
-     onto touch). Interactive elements keep
-     their own cursor (buttons/links already
-     declare cursor:pointer throughout this
-     file, which — being more specific than the
-     inherited body cursor — wins naturally);
-     text fields get a plain text-caret cursor
-     here so typing still feels normal.
+     not CSS-scaled; this matches the size of
+     the original cursor used before it was
+     ever shrunk). Desktop fine-pointer devices
+     only (never forced onto touch). Interactive
+     elements keep their own cursor (buttons/
+     links already declare cursor:pointer
+     throughout this file, which — being more
+     specific than the inherited body cursor —
+     wins naturally); text fields get a plain
+     text-caret cursor here so typing still
+     feels normal.
   ───────────────────────────────────────── */
   @media (hover: hover) and (pointer: fine) {
     body {
-      cursor: url("/images/brand/bobs-cookie-cursor.png") 7 7, auto;
+      cursor: url("/images/brand/bobs-cookie-cursor.png") 32 32, auto;
     }
 
     input[type="text"], input[type="email"], input[type="password"],
