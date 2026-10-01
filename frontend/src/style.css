@@ -57,7 +57,7 @@
      Custom Cookie Cursor
      Derived from the real brand cookie photo
      (public/images/brand/bobs-cookie-cursor.png
-     — a dedicated 20x20 derivative, generated
+     — a dedicated 14x14 derivative, generated
      at that exact pixel size since cursor
      images render at their native resolution,
      not CSS-scaled; a larger source would show
@@ -73,7 +73,7 @@
   ───────────────────────────────────────── */
   @media (hover: hover) and (pointer: fine) {
     body {
-      cursor: url("/images/brand/bobs-cookie-cursor.png") 10 10, auto;
+      cursor: url("/images/brand/bobs-cookie-cursor.png") 7 7, auto;
     }
 
     input[type="text"], input[type="email"], input[type="password"],
