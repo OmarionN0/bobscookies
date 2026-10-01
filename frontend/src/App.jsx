@@ -27,6 +27,7 @@ import AdminLocations from "./pages/AdminLocations";
 import AdminRewards from "./pages/AdminRewards";
 import AdminMenu from "./pages/AdminMenu";
 import AdminPromoCodes from "./pages/AdminPromoCodes";
+import AdminComments from "./pages/AdminComments";
 import AdminTikTok from "./pages/AdminTikTok";
 import AdminBusiness from "./pages/AdminBusiness";
 import Footer from "./components/Footer";
@@ -341,6 +342,7 @@ function App() {
           <Route path="rewards"         element={<AdminRewards token={token} />} />
           <Route path="menu"            element={<AdminMenu token={token} showToast={showToast} />} />
           <Route path="promo-codes"     element={<AdminPromoCodes token={token} showToast={showToast} />} />
+          <Route path="comments"        element={<AdminComments token={token} showToast={showToast} />} />
           <Route path="tiktok"          element={<AdminTikTok token={token} showToast={showToast} />} />
           <Route path="business"        element={<AdminBusiness token={token} showToast={showToast} />} />
         </Route>

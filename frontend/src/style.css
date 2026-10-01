@@ -52,7 +52,33 @@
   main {
     flex: 1 0 auto;
   }
-  
+
+  /* ─────────────────────────────────────────
+     Custom Cookie Cursor
+     No prior implementation was found in git
+     history/assets — this is a new build. A
+     small branded signature detail, desktop
+     fine-pointer devices only (never forced
+     onto touch). Interactive elements keep
+     their own cursor (buttons/links already
+     declare cursor:pointer throughout this
+     file, which — being more specific than the
+     inherited body cursor — wins naturally);
+     text fields get a plain text-caret cursor
+     here so typing still feels normal.
+  ───────────────────────────────────────── */
+  @media (hover: hover) and (pointer: fine) {
+    body {
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M14 2c2 0 3 1.5 5 1 2-.5 4 1 4.5 3 .5 2 2 2.5 2.5 4.5.5 2-1 3.5-1 5.5 0 2 1.5 3.5 0 5-1.5 1.5-3 .5-5 1-2 .5-3.5 2-5.5 1.5-2-.5-2.5-2.5-4.5-3-2-.5-4-1-4.5-3-.5-2 1-3 1.5-5 .5-2-1-4 .5-5.5C8.5 4.5 10 4 12 3.5 12.8 3.2 13 2 14 2Z' fill='%23c9963a' stroke='%233a2614' stroke-width='0.75'/%3E%3Ccircle cx='10' cy='11' r='1.4' fill='%233a2614'/%3E%3Ccircle cx='16' cy='9' r='1.1' fill='%233a2614'/%3E%3Ccircle cx='18' cy='15' r='1.3' fill='%233a2614'/%3E%3Ccircle cx='12' cy='17' r='1' fill='%233a2614'/%3E%3Ccircle cx='15' cy='19' r='0.9' fill='%233a2614'/%3E%3C/svg%3E") 14 14, auto;
+    }
+
+    input[type="text"], input[type="email"], input[type="password"],
+    input[type="tel"], input[type="number"], input[type="search"],
+    textarea, [contenteditable="true"] {
+      cursor: text;
+    }
+  }
+
   /* ─────────────────────────────────────────
      Navbar
   ───────────────────────────────────────── */
@@ -643,7 +669,16 @@
    underlined inputs and the gold CTA carry
    the hierarchy instead.
   ───────────────────────────────────────── */
+  /* width:100% is the actual fix here, not just max-width. <main> is a flex
+     item of #root (display:flex; flex-direction:column) — for a column
+     flex container, left/right margins are CROSS-axis margins, and `auto`
+     cross-axis margins make a flex item self-center via shrink-to-fit
+     sizing instead of the normal block "fill up to max-width" behavior
+     `margin: 0 auto` assumes. Explicit width:100% gives the flex sizing
+     algorithm a definite width to clamp against max-width, so it fills the
+     inputs' full intended width instead of collapsing to ~content size. */
   .auth-page {
+    width:     100%;
     max-width: 420px;
     margin:    0 auto;
     padding:   48px 24px 64px;
@@ -1070,9 +1105,10 @@ body.halloween-mode {
 
 /* ─────────────────────────────────────────
    Brand Mark (Navbar / mobile panel logo)
-   Static by default — a small tilt on hover
-   only, instead of a continuous looping
-   animation running on every page load.
+   Small automatic wiggle, restored from the
+   original site — subtle, transform-only (no
+   layout shift), no glow. Respects
+   prefers-reduced-motion (see below).
 ───────────────────────────────────────── */
 .brand-mark {
   display: inline-flex;
@@ -1081,13 +1117,25 @@ body.halloween-mode {
 }
 
 .cookie-mark {
-  color: var(--gold);
+  color:      var(--gold);
   flex-shrink: 0;
   transition: transform var(--transition);
+  animation:  cookieMarkWiggle 3.2s ease-in-out infinite;
+}
+
+@keyframes cookieMarkWiggle {
+  0%, 100% { transform: translateY(0)    rotate(0deg);   }
+  30%       { transform: translateY(-3px) rotate(-8deg); }
+  60%       { transform: translateY(-1px) rotate(4deg);  }
 }
 
 .brand-mark:hover .cookie-mark {
+  animation-play-state: paused;
   transform: rotate(-10deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cookie-mark { animation: none; }
 }
 
 /* ─────────────────────────────────────────
@@ -1815,6 +1863,180 @@ body.halloween-mode {
   .quiz-card { padding: 28px 22px; }
 }
 
+/* ═════════════════════════════════════════
+   COMMENTS ("Leave a Little Love")
+   Typography + quote styling + small gold
+   accents rather than a giant bordered card —
+   each approved comment gets a restrained
+   surface (not a gold outline) since it's
+   individual content worth a light boundary.
+═════════════════════════════════════════ */
+.comments-section {
+  max-width: 820px;
+  margin:    64px auto;
+  padding:   0 20px;
+}
+
+.comments-eyebrow {
+  display:        block;
+  text-align:     center;
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color:          var(--gold);
+  margin-bottom:  8px;
+}
+
+.comments-heading {
+  font-family: var(--font-display);
+  color:       var(--gold-light);
+  font-size:   1.6rem;
+  text-align:  center;
+  margin:      0 0 28px;
+}
+
+.comments-public { margin-bottom: 56px; }
+
+.comments-list {
+  display:               grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap:                   20px;
+}
+
+.comment-card {
+  background:    var(--surface);
+  border-radius: 8px;
+  padding:       20px;
+}
+
+.comment-stars { display: flex; gap: 2px; margin-bottom: 10px; }
+.comment-star-filled { color: var(--gold); }
+.comment-star-empty  { color: rgba(201, 150, 58, 0.25); }
+
+.comment-text {
+  color:       var(--cream);
+  font-style:  italic;
+  line-height: 1.6;
+  margin:      0 0 10px;
+  text-align:  left;
+}
+
+.comment-author {
+  color:      var(--muted);
+  font-size:  0.85rem;
+}
+
+/* ── Submission form ── */
+.comments-form-block { max-width: 480px; margin: 0 auto; }
+
+.comments-form {
+  display:        flex;
+  flex-direction: column;
+  gap:            20px;
+}
+
+.comments-field {
+  display:        flex;
+  flex-direction: column;
+  gap:            8px;
+}
+
+.comments-field label {
+  color:          var(--gold);
+  font-size:      0.8rem;
+  font-weight:    600;
+  letter-spacing: 0.4px;
+}
+
+.comments-field input,
+.comments-field textarea {
+  background:    transparent;
+  border:        none;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.35);
+  padding:       10px 2px;
+  color:         var(--cream);
+  font-family:   inherit;
+  font-size:     1rem;
+  width:         100%;
+  outline:       none;
+  resize:        vertical;
+  transition:    border-color var(--transition);
+}
+
+.comments-field input:focus,
+.comments-field textarea:focus {
+  border-bottom-color: var(--gold);
+}
+
+.comments-char-count {
+  align-self: flex-end;
+  color:      var(--muted);
+  font-size:  0.75rem;
+}
+
+.comments-rating-row {
+  display:        flex;
+  align-items:    center;
+  gap:            12px;
+}
+
+.comments-rating-label {
+  color:     var(--gold);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.comments-rating-stars { display: flex; gap: 2px; }
+
+.comments-rating-star-btn {
+  background: none;
+  border:     none;
+  padding:    2px;
+  cursor:     pointer;
+  line-height: 1;
+}
+
+.comments-rating-star-btn:focus-visible {
+  outline:        2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius:  4px;
+}
+
+.comments-success {
+  color:      var(--gold);
+  font-size:  1rem;
+  text-align: center;
+  padding:    20px 0;
+}
+
+.comments-error {
+  color:     #e07060;
+  font-size: 0.88rem;
+}
+
+.comments-submit-btn {
+  width:         100%;
+  background:    var(--gold);
+  color:         var(--bg);
+  border:        none;
+  border-radius: 8px;
+  padding:       14px;
+  font-family:   var(--font-display);
+  font-size:     1rem;
+  font-weight:   700;
+  cursor:        pointer;
+  transition:    background var(--transition), opacity var(--transition);
+}
+
+.comments-submit-btn:hover:not(:disabled) { background: var(--gold-light); }
+.comments-submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 600px) {
+  .comments-section { margin: 48px auto; }
+  .comments-list     { grid-template-columns: 1fr; }
+}
+
 /* ─────────────────────────────────────────
    Social Share Buttons (Order Confirmation)
 ───────────────────────────────────────── */
@@ -2056,6 +2278,10 @@ body.halloween-mode {
   /* size and timing are set inline per cookie for variety */
   user-select: none;
   filter: grayscale(40%);       /* desaturate slightly so it matches the brown palette */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-cookie { animation: none; opacity: 0.06; bottom: 20%; }
 }
 
 /* Halloween Mode — bat wings on each floating cookie (FloatingCookiesHalloween.jsx).
@@ -3211,6 +3437,20 @@ body.halloween-mode {
 select option {
   background-color: #2a1c0e;
   color:            #f5ead8;
+}
+
+/* ─────────────────────────────────────────
+   Profile Page
+───────────────────────────────────────── */
+
+/* Groups the heading + content into one column, since .order-wrapper
+   itself lays direct children out in a row — same fix as
+   .order-history-page below and .rewards-page. */
+.profile-page {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  width:          100%;
 }
 
 /* ─────────────────────────────────────────
@@ -5664,7 +5904,172 @@ button:active {
 }
 
 /* ═════════════════════════════════════════
+   REWARDS PAGE
+   Editorial two-column composition (jar +
+   points/progress side by side) instead of
+   one giant bordered card with a lot of
+   empty space. Stacks on mobile.
+═════════════════════════════════════════ */
+.rewards-page {
+  max-width: 820px;
+  margin:    0 auto;
+  width:     100%;
+}
+
+.rewards-layout {
+  display:     flex;
+  align-items: center;
+  gap:         48px;
+  margin:      28px 0 36px;
+}
+
+.rewards-info-col {
+  flex:           1;
+  min-width:      0;
+  display:        flex;
+  flex-direction: column;
+  gap:            20px;
+}
+
+.rewards-points-block {
+  display:        flex;
+  align-items:    baseline;
+  gap:            10px;
+}
+
+.rewards-points-value {
+  font-family: var(--font-display);
+  font-size:   3rem;
+  font-weight: 700;
+  color:       var(--gold);
+  line-height: 1;
+}
+
+.rewards-points-label {
+  font-size:      0.85rem;
+  font-weight:    600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color:          var(--muted);
+}
+
+.rewards-next-reward {
+  display:        flex;
+  flex-direction: column;
+  gap:            4px;
+  padding-top:    16px;
+  border-top:     1px solid rgba(201, 150, 58, 0.15);
+}
+
+.rewards-next-label {
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color:          var(--gold);
+}
+
+.rewards-next-name {
+  display:     flex;
+  align-items: center;
+  gap:         6px;
+  font-family: var(--font-display);
+  font-size:   1.3rem;
+  color:       var(--cream);
+}
+
+.rewards-next-remaining {
+  color:     var(--muted);
+  font-size: 0.88rem;
+}
+
+.rewards-progress-track {
+  height:        6px;
+  border-radius: 3px;
+  background:    var(--surface-2);
+  overflow:      hidden;
+}
+
+.rewards-progress-fill {
+  height:     100%;
+  border-radius: 3px;
+  background: var(--gold);
+  transition: width 0.6s ease;
+}
+
+/* ── Milestones — one row per tier, not a nested card ── */
+.rewards-milestones {
+  display:        flex;
+  flex-direction: column;
+  margin-bottom:  28px;
+}
+
+.rewards-milestone-row {
+  display:      flex;
+  align-items:  center;
+  gap:          12px;
+  padding:      12px 0;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.1);
+  color:        var(--muted);
+}
+
+.rewards-milestones .rewards-milestone-row:last-child { border-bottom: none; }
+
+.rewards-milestone-icon {
+  display:     flex;
+  flex-shrink: 0;
+  color:       var(--muted);
+}
+
+.rewards-milestone-done .rewards-milestone-icon { color: #4caf70; }
+.rewards-milestone-done .rewards-milestone-text { color: var(--cream); }
+
+.rewards-milestone-current .rewards-milestone-icon { color: var(--gold); }
+.rewards-milestone-current .rewards-milestone-text { color: var(--cream); font-weight: 600; }
+
+.rewards-milestone-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.95rem;
+}
+
+.rewards-milestone-vip {
+  display:        inline-flex;
+  align-items:    center;
+  gap:            3px;
+  margin-left:    8px;
+  color:          var(--gold);
+  font-size:      0.8rem;
+  font-weight:    700;
+}
+
+.rewards-claim-btn {
+  width:      auto;
+  flex-shrink: 0;
+  padding:    8px 18px;
+  font-size:  0.85rem;
+}
+
+.rewards-codes-block { margin-bottom: 20px; }
+
+@media (max-width: 700px) {
+  .rewards-layout {
+    flex-direction: column;
+    gap:            24px;
+  }
+  .rewards-info-col { width: 100%; }
+}
+
+/* ═════════════════════════════════════════
    COOKIE JAR (Rewards Page)
+   One-time ~3s entrance sequence on mount:
+   lid lifts → cookies drop in (staggered,
+   little bounce) → [zero-state: shake
+   instead] → lid closes → rest. Pure CSS
+   keyframes, single iteration — doesn't
+   replay on unrelated re-renders, doesn't
+   loop. See prefers-reduced-motion block
+   at the end for the accessible fallback.
 ═════════════════════════════════════════ */
 
 .rewards-jar-section {
@@ -5674,49 +6079,114 @@ button:active {
   padding:        20px 0 10px;
 }
 
-/* Constrain the SVG to a sensible size */
 .rewards-jar-wrapper {
-  width:    160px;
-  height:   200px;
+  width:  180px;
+  height: 225px;
+}
+
+.rewards-jar-replay-btn {
+  display:        block;
+  width:          100%;
+  height:         100%;
+  padding:        0;
+  margin:         0 auto;
+  background:     none;
+  border:         none;
+  cursor:         pointer;
+  transition:     transform var(--transition);
+}
+
+.rewards-jar-replay-btn:hover   { transform: scale(1.03); }
+.rewards-jar-replay-btn:focus-visible {
+  outline:        2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius:  50%;
 }
 
 .cookie-jar-svg {
-  width:  100%;
-  height: 100%;
-  filter: drop-shadow(0 4px 12px rgba(0,0,0,0.4));
-  transition: filter 0.4s ease;
+  width:      100%;
+  height:     100%;
+  filter:     drop-shadow(0 4px 12px rgba(0,0,0,0.4));
 }
 
-/* Gold glow when jar is full at 500+ points */
+/* Lid: lifts open, holds, closes. Percent positions leave room for the
+   cookie drops (which happen during the "held open" window) and, for the
+   zero-point jar, the shake (also during that window). */
+.jar-lid {
+  transform-origin: center;
+  animation: jarLidSequence 3s ease-in-out 1 both;
+}
+
+@keyframes jarLidSequence {
+  0%, 12%   { transform: translateY(0) rotate(0deg); }
+  28%, 78%  { transform: translateY(-14px) rotate(-6deg); }
+  94%, 100% { transform: translateY(0) rotate(0deg); }
+}
+
+/* Each cookie drops from above the jar with a small settle-bounce.
+   animation-delay is set per-cookie inline (staggered, see CookieJar.jsx)
+   so they fall in one at a time rather than all at once. */
+.jar-cookie-drop {
+  transform-origin: center;
+  animation: jarCookieDrop 0.55s cubic-bezier(.34,1.2,.64,1) both;
+}
+
+@keyframes jarCookieDrop {
+  0%   { opacity: 0; transform: translateY(-50px) scale(0.7); }
+  70%  { opacity: 1; transform: translateY(4px)   scale(1.05); }
+  85%  {             transform: translateY(-2px)  scale(0.98); }
+  100% { opacity: 1; transform: translateY(0)     scale(1); }
+}
+
+/* Zero points: no cookies drop — just the crumbs already sitting at the
+   bottom (rendered statically, no entrance animation of their own) — and
+   the whole jar gives a small disappointed shake while the lid is open. */
+.cookie-jar-shake {
+  transform-origin: center;
+  animation: jarShakeSequence 3s ease-in-out 1 both;
+}
+
+@keyframes jarShakeSequence {
+  0%, 38%   { transform: translateX(0) rotate(0deg); }
+  41%       { transform: translateX(-4px) rotate(-1.5deg); }
+  44%       { transform: translateX(4px)  rotate(1.5deg); }
+  47%       { transform: translateX(-3px) rotate(-1deg); }
+  50%       { transform: translateX(3px)  rotate(1deg); }
+  53%, 100% { transform: translateX(0) rotate(0deg); }
+}
+
+/* Reward reached (a tier is fully unlocked): a small restrained bounce once
+   the lid has closed, plus a slightly stronger static glow — not an
+   infinite pulse. */
 .cookie-jar-glow {
-  filter: drop-shadow(0 0 18px rgba(201,150,58,0.55))
-          drop-shadow(0 4px 12px rgba(0,0,0,0.4));
-  animation: jarPulse 2s ease-in-out infinite;
+  transform-origin: center;
+  filter: drop-shadow(0 0 16px rgba(201,150,58,0.5)) drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  animation: jarRewardBounce 3s ease-in-out 1 both;
 }
 
-@keyframes jarPulse {
-  0%, 100% { filter: drop-shadow(0 0 18px rgba(201,150,58,0.55)) drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
-  50%       { filter: drop-shadow(0 0 28px rgba(232,184,109,0.75)) drop-shadow(0 4px 12px rgba(0,0,0,0.4)); }
+/* VIP (top tier reached): same restrained bounce, a warmer/stronger static
+   glow to distinguish it — no neon, no layout change. */
+.cookie-jar-vip {
+  transform-origin: center;
+  filter: drop-shadow(0 0 20px rgba(232,184,109,0.6)) drop-shadow(0 4px 12px rgba(0,0,0,0.4));
+  animation: jarRewardBounce 3s ease-in-out 1 both;
 }
 
-/* Cookie inside the jar drops in */
-.jar-cookie {
-  animation: cookieDrop 0.4s ease-out both;
+@keyframes jarRewardBounce {
+  0%, 88%  { transform: scale(1); }
+  92%      { transform: scale(1.04); }
+  96%      { transform: scale(0.99); }
+  100%     { transform: scale(1); }
 }
 
-@keyframes cookieDrop {
-  from { opacity: 0; transform: translateY(-20px); }
-  to   { opacity: 1; transform: translateY(0); }
+.jar-vip-star {
+  transform-origin: center;
+  animation: jarVipStarIn 3s ease-out 1 both;
 }
 
-/* Overflow cookies bounce out the top */
-.jar-cookie-overflow {
-  animation: cookieOverflow 0.5s ease-out both;
-}
-
-@keyframes cookieOverflow {
-  from { opacity: 0; transform: translateY(10px) scale(0.8); }
-  to   { opacity: 1; transform: translateY(0)   scale(1); }
+@keyframes jarVipStarIn {
+  0%, 85% { opacity: 0; transform: scale(0.4) rotate(-15deg); }
+  100%    { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 
 .rewards-jar-text {
@@ -5724,6 +6194,17 @@ button:active {
   font-size:  0.88rem;
   text-align: center;
   margin-top: 10px;
+}
+
+/* Reduced motion: skip straight to the correct final state — lid closed,
+   cookies (or crumbs) already in place, no shake, no bounce, no star
+   fade-in delay. */
+@media (prefers-reduced-motion: reduce) {
+  .jar-lid, .jar-cookie-drop, .cookie-jar-shake,
+  .cookie-jar-glow, .cookie-jar-vip, .jar-vip-star {
+    animation: none;
+  }
+  .rewards-jar-replay-btn:hover { transform: none; }
 }
 
 /* Cookie of the Week now shares .showcase-* with Fan Favorites — see

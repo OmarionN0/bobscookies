@@ -34,7 +34,7 @@ from database import (
     TwoFactorCodeModel, CateringInquiryModel, PushSubscriptionModel,
     AdminNotificationModel, RewardRedemptionModel,
     PickupSettingsModel, PickupLocationModel, LocationPickupDateModel,
-    TikTokVideoModel, PromoCodeModel, PromoCodeTierModel,
+    TikTokVideoModel, PromoCodeModel, PromoCodeTierModel, CommentModel,
     generate_order_number, get_today_limit, get_pickup_settings,
 )
 import json
@@ -1170,6 +1170,109 @@ def get_public_promo_code(code: str, db: Session = Depends(get_db)):
             for t in tiers
         ],
     }
+
+
+# ── Customer Comments ("Leave a Little Love") ──────────────────────────────────
+# Public homepage comment feature. No account required to submit — matches
+# every other guest-facing form on the site (Contact, Catering) rather than
+# gating on login. New comments start "pending" and only become publicly
+# visible once an admin approves them via the endpoints below.
+
+class CommentCreate(BaseModel):
+    name: str
+    comment: str
+    rating: Optional[int] = None
+
+def comment_to_public_dict(c: CommentModel) -> dict:
+    """Only what's safe to show publicly — never exposes status or any
+    internal/admin-only field."""
+    return {"id": c.id, "name": c.name, "comment": c.comment, "rating": c.rating, "created_at": c.created_at}
+
+def comment_to_admin_dict(c: CommentModel) -> dict:
+    return {**comment_to_public_dict(c), "status": c.status}
+
+@app.get("/comments")
+def list_public_comments(db: Session = Depends(get_db)):
+    """Approved comments only, newest first, capped so the homepage doesn't
+    turn into an endless wall of text."""
+    comments = (
+        db.query(CommentModel)
+        .filter(CommentModel.status == "approved")
+        .order_by(CommentModel.id.desc())
+        .limit(12)
+        .all()
+    )
+    return [comment_to_public_dict(c) for c in comments]
+
+@app.post("/comments")
+def submit_comment(body: CommentCreate, db: Session = Depends(get_db)):
+    name    = body.name.strip()
+    comment = body.comment.strip()
+
+    if not (2 <= len(name) <= 50):
+        return {"error": "Name must be between 2 and 50 characters."}
+    if not (3 <= len(comment) <= 500):
+        return {"error": "Comment must be between 3 and 500 characters."}
+    if body.rating is not None and not (1 <= body.rating <= 5):
+        return {"error": "Rating must be between 1 and 5."}
+
+    new_comment = CommentModel(
+        name=name, comment=comment, rating=body.rating, status="pending",
+        created_at=datetime.now(timezone.utc).isoformat(),
+    )
+    db.add(new_comment)
+    db.commit()
+    db.refresh(new_comment)
+
+    # Same fire-and-forget pattern as the new-order notification — never
+    # raises, so a broken email setup can't block the customer's submission.
+    send_branded_email(
+        ADMIN_NOTIFICATION_EMAIL, "New comment awaiting approval - Bob's Cookies",
+        "New Comment Submitted",
+        f"<p><strong>{name}</strong> left a comment awaiting your approval:</p>"
+        f"<p style='font-style:italic;'>“{comment}”</p>"
+        + (f"<p>Rating: {body.rating}/5</p>" if body.rating else "")
+        + "<p>Approve or reject it from the admin Comments panel.</p>",
+    )
+
+    return {"message": "Thanks for the love! Your comment was submitted and is awaiting approval.", "id": new_comment.id}
+
+@app.get("/admin/comments")
+def list_all_comments(token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    comments = db.query(CommentModel).order_by(CommentModel.id.desc()).all()
+    return [comment_to_admin_dict(c) for c in comments]
+
+class CommentStatusUpdate(BaseModel):
+    status: str  # "approved" | "rejected" | "pending"
+
+@app.put("/admin/comments/{comment_id}/status")
+def update_comment_status(comment_id: int, body: CommentStatusUpdate, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    if body.status not in ("approved", "rejected", "pending"):
+        return {"error": "Invalid status."}
+    comment = db.query(CommentModel).filter(CommentModel.id == comment_id).first()
+    if not comment:
+        return {"error": "Comment not found"}
+    comment.status = body.status
+    db.commit()
+    return {"message": f"Comment {body.status}."}
+
+@app.delete("/admin/comments/{comment_id}")
+def delete_comment(comment_id: int, token: str, db: Session = Depends(get_db)):
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    comment = db.query(CommentModel).filter(CommentModel.id == comment_id).first()
+    if not comment:
+        return {"error": "Comment not found"}
+    db.delete(comment)
+    db.commit()
+    return {"message": "Comment deleted"}
 
 
 # ── Availability ───────────────────────────────────────────────────────────────

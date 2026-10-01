@@ -289,6 +289,21 @@ class PromoCodeModel(Base):
     created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
 
 
+# ── Customer Comments ("Leave a Little Love") ────────────────────────────────
+# Public homepage comment feature — pending admin approval before going live.
+# No account required to submit (matches the request: don't require auth
+# unless the architecture makes it necessary, and it doesn't here), so there's
+# no user_id foreign key — just the name/comment the customer typed in.
+class CommentModel(Base):
+    __tablename__ = "comments"
+    id          = Column(Integer, primary_key=True, index=True)
+    name        = Column(String)
+    comment     = Column(String)
+    rating      = Column(Integer, nullable=True)   # optional 1-5, may be omitted
+    status      = Column(String, default="pending")  # pending | approved | rejected
+    created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
+
+
 class PromoCodeTierModel(Base):
     """One qualifying purchase shape for a promo code — e.g. "4 cookies at
     $14.00 -> 1 free" or "2 cookies at $7.00 -> 1 free". A code with several

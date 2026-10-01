@@ -5,6 +5,7 @@ import CookieImage from "../components/CookieImage";
 import CookieQuiz from "../components/CookieQuiz";
 import TikTokFeed from "../components/TikTokFeed";
 import Icon from "../components/Icon";
+import Comments from "../components/Comments";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -172,8 +173,13 @@ function Home() {
       {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
       <CookieQuiz />
 
-      {/* ── TikTok feed — last, below Fan Favorites and the Quiz, lazy-loaded ── */}
+      {/* ── TikTok feed — below Fan Favorites and the Quiz, lazy-loaded ── */}
       <TikTokFeed />
+
+      {/* ── Customer comments — lower portion of the homepage, after all the
+            shopping content above, so it supports the journey instead of
+            interrupting it. ──────────────────────────────────────────────── */}
+      <Comments />
 
     </main>
   );

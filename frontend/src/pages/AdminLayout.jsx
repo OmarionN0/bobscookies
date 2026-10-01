@@ -11,6 +11,7 @@ const NAV_LINKS = [
   { to: "/admin/rewards",         label: "Rewards" },
   { to: "/admin/menu",            label: "Menu" },
   { to: "/admin/promo-codes",     label: "Promo Codes" },
+  { to: "/admin/comments",        label: "Comments" },
   { to: "/admin/tiktok",          label: "TikTok Feed" },
   { to: "/admin/business",        label: "Business" },
 ];

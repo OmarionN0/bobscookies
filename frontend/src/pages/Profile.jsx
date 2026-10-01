@@ -55,14 +55,20 @@ function Profile({ token }) {
 
   return (
     <main className="order-wrapper page-transition">
-      <h1>My Profile</h1>
+      {/* .order-wrapper lays its direct children out in a row by default
+          (same note as OrderHistory.jsx / Rewards.jsx) — grouping the
+          heading and content into one child keeps them stacked instead of
+          side-by-side, which previously left the heading detached to the
+          left of the page. */}
+      <div className="profile-page">
+        <h1>My Profile</h1>
 
-      {!saveUser ? (
-        <ProfileSkeleton />
-      ) : (
-        <div className="order-form">
+        {!saveUser ? (
+          <ProfileSkeleton />
+        ) : (
+          <div className="order-form">
 
-          {isBirthday && (
+            {isBirthday && (
             <div className="birthday-banner">
               <p>🎂 Happy Birthday! Your birthday discount is active today. Enjoy 20% off your next order!</p>
             </div>
@@ -153,8 +159,9 @@ function Profile({ token }) {
             </div>
           )}
 
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </main>
   );
 }
