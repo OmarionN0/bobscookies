@@ -19,15 +19,11 @@ export const isHalloweenActive =
 // Most Popular flavor tag all key off of). Only the rendered text changes;
 // nothing here ever touches the underlying flavor identity.
 //
-// "Espresso Dark Chocolate Sea Salt" is the October-exclusive debut flavor
-// ("Witch's Brew") — added as a real row via the admin Menu panel like any
-// other flavor, but octoberExclusive: true hides it outside Halloween Mode
-// (see halloweenVisibleCookies below) without needing a database column for it.
-export const HALLOWEEN_FLAVOR_RESKINS = {
-  "Red Velvet":       { name: "Vampire's Kiss" },
-  "Triple Chocolate": { name: "Witch's Cauldron" },
-  "Espresso Dark Chocolate Sea Salt": { name: "Witch's Brew", octoberExclusive: true },
-};
+// Intentionally empty — flavor names are picked manually (not auto-reskinned)
+// for now. Add entries here (e.g. "Red Velvet": { name: "Vampire's Kiss" })
+// to bring reskins back; set octoberExclusive: true on an entry to hide that
+// flavor outside Halloween Mode (see halloweenVisibleCookies below).
+export const HALLOWEEN_FLAVOR_RESKINS = {};
 
 // The display name to render for a real flavor name — unchanged outside
 // Halloween Mode, or if the flavor has no configured reskin.
