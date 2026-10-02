@@ -5008,6 +5008,55 @@ select option {
 }
 
 /* ═════════════════════════════════════════
+   IMAGE CROP MODAL (Admin Menu photo uploads)
+   Reuses .modal-overlay/.modal-backdrop from
+   the allergen modal above for the dimmed
+   full-screen backdrop.
+═════════════════════════════════════════ */
+.crop-modal {
+  position:      relative;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.4);
+  border-radius: var(--radius);
+  padding:       28px;
+  max-width:     520px;
+  width:         100%;
+  z-index:       2001;
+  box-shadow:    0 20px 60px rgba(0, 0, 0, 0.6);
+  text-align:    left;
+}
+
+/* react-easy-crop fills this box absolutely — it needs an explicit,
+   non-zero height and position:relative to size itself against. */
+.crop-modal-stage {
+  position:      relative;
+  width:         100%;
+  height:        340px;
+  background:    var(--bg);
+  border-radius: 8px;
+  overflow:      hidden;
+}
+
+.crop-modal-zoom {
+  display:     flex;
+  align-items: center;
+  gap:         12px;
+  margin-top:  16px;
+}
+
+.crop-modal-zoom input[type="range"] {
+  flex: 1;
+  accent-color: var(--gold);
+}
+
+.crop-modal-actions {
+  display:         flex;
+  justify-content: flex-end;
+  gap:             12px;
+  margin-top:      20px;
+}
+
+/* ═════════════════════════════════════════
    HALLOWEEN JUMP SCARE
    First-visit-per-day overlay while Halloween
    Mode is active. Reuses .modal-overlay/

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import CookieImage from "../components/CookieImage";
+import ImageCropModal from "../components/ImageCropModal";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -19,6 +20,9 @@ function AdminMenu({ token, showToast }) {
   const [showAddCookieForm, setShowAddCookieForm] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
   const [uploadingCookieId, setUploadingCookieId] = useState(null);
+  // Crop-before-upload — holds the picked file's object URL plus the
+  // original upload handler to resume once the admin confirms a crop.
+  const [cropState, setCropState] = useState(null);
   // Cookie of the Week tagline, per cookie id, staged before "Feature" is clicked.
   const [featureTaglines, setFeatureTaglines] = useState({});
 
@@ -69,6 +73,25 @@ function AdminMenu({ token, showToast }) {
       .then(r => r.json())
       .then(d => { if (!d.error) { showToast(d.message); fetchMenuCookies(); } else { setAdminMsg(d.error); } })
       .catch(() => setAdminMsg("Could not update the featured cookie. Please try again."));
+  }
+
+  // ── Crop-before-upload ──────────────────────────────────────────────────────
+  // Every photo picker below opens this crop step first instead of uploading
+  // the raw file straight away; onDone receives the cropped result and is
+  // whatever the original upload handler for that picker was.
+  function openCropForFile(file, onDone) {
+    if (!file) return;
+    setCropState({ previewUrl: URL.createObjectURL(file), fileName: file.name, onDone });
+  }
+  function closeCrop() {
+    if (cropState) URL.revokeObjectURL(cropState.previewUrl);
+    setCropState(null);
+  }
+  function handleCropConfirm(croppedFile) {
+    const { onDone, previewUrl } = cropState;
+    URL.revokeObjectURL(previewUrl);
+    setCropState(null);
+    onDone(croppedFile);
   }
 
   // ── Cookie flavor management ───────────────────────────────────────────────
@@ -343,7 +366,7 @@ function AdminMenu({ token, showToast }) {
               {imageUploading ? "Uploading..." : "Upload Photo"}
               <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
                 disabled={imageUploading}
-                onChange={e => handleCookieImageUpload(e.target.files[0])} />
+                onChange={e => { openCropForFile(e.target.files[0], handleCookieImageUpload); e.target.value = ""; }} />
             </label>
           </div>
           <input type="text" placeholder="or paste an image URL" value={cookieForm.image}
@@ -387,7 +410,7 @@ function AdminMenu({ token, showToast }) {
               {favoriteImageUploading ? "Uploading..." : "Upload Photo"}
               <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
                 disabled={favoriteImageUploading}
-                onChange={e => handleFavoriteImageUpload(e.target.files[0])} />
+                onChange={e => { openCropForFile(e.target.files[0], handleFavoriteImageUpload); e.target.value = ""; }} />
             </label>
           </div>
           <input type="text" placeholder="or paste an image URL" value={favoriteForm.image}
@@ -500,7 +523,10 @@ function AdminMenu({ token, showToast }) {
                     {uploadingCookieId === cookie.id ? "Uploading..." : "Upload Image"}
                     <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
                       disabled={uploadingCookieId === cookie.id}
-                      onChange={e => handleRowImageUpload(cookie.id, e.target.files[0])} />
+                      onChange={e => {
+                        openCropForFile(e.target.files[0], croppedFile => handleRowImageUpload(cookie.id, croppedFile));
+                        e.target.value = "";
+                      }} />
                   </label>
                   {/* Cookie of the Week feature button */}
                   {cookie.is_featured ? (
@@ -592,7 +618,10 @@ function AdminMenu({ token, showToast }) {
                     {uploadingFavoriteId === favorite.id ? "Uploading..." : "Upload Image"}
                     <input type="file" accept="image/jpeg,image/png,image/webp" style={{ display: "none" }}
                       disabled={uploadingFavoriteId === favorite.id}
-                      onChange={e => handleRowFavoriteImageUpload(favorite.id, e.target.files[0])} />
+                      onChange={e => {
+                        openCropForFile(e.target.files[0], croppedFile => handleRowFavoriteImageUpload(favorite.id, croppedFile));
+                        e.target.value = "";
+                      }} />
                   </label>
                   <button className="admin-action-btn" onClick={() => startEditingFavorite(favorite)}>Edit</button>
                   {deleteConfirmFavorite === favorite.id ? (
@@ -703,6 +732,16 @@ function AdminMenu({ token, showToast }) {
       })}
 
       {adminMsg && <p className="confirmation" style={{ marginTop: "20px" }}>{adminMsg}</p>}
+
+      {cropState && (
+        <ImageCropModal
+          imageSrc={cropState.previewUrl}
+          fileName={cropState.fileName}
+          aspect={4 / 3}
+          onCancel={closeCrop}
+          onConfirm={handleCropConfirm}
+        />
+      )}
     </div>
   );
 }
