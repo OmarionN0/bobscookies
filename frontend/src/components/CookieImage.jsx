@@ -11,8 +11,12 @@
 
 import { AdvancedImage } from "@cloudinary/react";
 import { Cloudinary } from "@cloudinary/url-gen";
-import { fill } from "@cloudinary/url-gen/actions/resize";
-import { autoGravity } from "@cloudinary/url-gen/qualifiers/gravity";
+import { pad } from "@cloudinary/url-gen/actions/resize";
+
+// Matches --surface in style.css — the card background these photos sit on,
+// so any letterboxed space from the uncropped pad blends in instead of
+// showing as a jarring box.
+const PAD_BG = "#2a1c0e";
 
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const cld = CLOUD_NAME ? new Cloudinary({ cloud: { cloudName: CLOUD_NAME } }) : null;
@@ -39,11 +43,11 @@ function extractPublicId(url) {
 
 function CookieImage({ src, name, width = 400, height = 400, className = "", style = {} }) {
   const publicId = extractPublicId(src);
-  const fillStyle = { width: "100%", height: "100%", objectFit: "cover", display: "block", ...style };
+  const fillStyle = { width: "100%", height: "100%", objectFit: "contain", display: "block", ...style };
 
   if (publicId) {
     const cldImage = cld.image(publicId)
-      .resize(fill().width(width).height(height).gravity(autoGravity()))
+      .resize(pad().width(width).height(height).background(PAD_BG))
       .format("auto")
       .quality("auto");
     return <AdvancedImage cldImg={cldImage} alt={name} className={className} style={fillStyle} />;
