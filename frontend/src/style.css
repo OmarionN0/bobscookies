@@ -5032,7 +5032,9 @@ select option {
   position:      relative;
   width:         100%;
   height:        340px;
-  background:    var(--bg);
+  /* Matches the fill color baked into the export in cropImage.js, so
+     zooming out shows exactly what the final upload will look like. */
+  background:    var(--surface);
   border-radius: 8px;
   overflow:      hidden;
 }

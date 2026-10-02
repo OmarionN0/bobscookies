@@ -8,6 +8,11 @@ import { useState, useCallback } from "react";
 import Cropper from "react-easy-crop";
 import { getCroppedImageFile } from "../utils/cropImage";
 
+// Below 1, the photo is smaller than the crop frame, so the leftover frame
+// space shows the stage's solid background instead of being empty/transparent.
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 3;
+
 function ImageCropModal({ imageSrc, fileName, aspect = 4 / 3, onCancel, onConfirm }) {
   const [crop, setCrop]               = useState({ x: 0, y: 0 });
   const [zoom, setZoom]               = useState(1);
@@ -43,6 +48,9 @@ function ImageCropModal({ imageSrc, fileName, aspect = 4 / 3, onCancel, onConfir
             image={imageSrc}
             crop={crop}
             zoom={zoom}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            restrictPosition={false}
             aspect={aspect}
             onCropChange={setCrop}
             onZoomChange={setZoom}
@@ -52,7 +60,7 @@ function ImageCropModal({ imageSrc, fileName, aspect = 4 / 3, onCancel, onConfir
 
         <div className="crop-modal-zoom">
           <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>Zoom</span>
-          <input type="range" min="1" max="3" step="0.01" value={zoom}
+          <input type="range" min={MIN_ZOOM} max={MAX_ZOOM} step="0.01" value={zoom}
             onChange={e => setZoom(Number(e.target.value))} />
         </div>
 

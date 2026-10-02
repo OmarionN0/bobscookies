@@ -20,6 +20,13 @@ export async function getCroppedImageFile(imageSrc, croppedAreaPixels, fileName,
   canvas.height = croppedAreaPixels.height;
   const ctx = canvas.getContext("2d");
 
+  // Zooming out past 1x leaves part of the crop frame outside the photo
+  // (see ImageCropModal's minZoom) — fill that leftover space with the
+  // site's card background (matches --surface) instead of leaving it to
+  // whatever color the JPEG encoder defaults an untouched canvas to.
+  ctx.fillStyle = "#2a1c0e";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
   ctx.drawImage(
     image,
     croppedAreaPixels.x, croppedAreaPixels.y, croppedAreaPixels.width, croppedAreaPixels.height,
