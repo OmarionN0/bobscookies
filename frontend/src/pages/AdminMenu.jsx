@@ -7,6 +7,14 @@ import ImageCropModal from "../components/ImageCropModal";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
+// One crop per box shape a photo actually gets displayed in: 4:3 for the
+// Menu card / homepage showcase, then square for the admin list thumbnail
+// and the Bundles flavor picker.
+const CROP_STEPS = [
+  { key: "image", aspect: 4 / 3, label: "Card photo — Menu card & homepage" },
+  { key: "image_square", aspect: 1, label: "Thumbnail — admin list & Bundles picker" },
+];
+
 function AdminMenu({ token, showToast }) {
   useEffect(() => { document.title = "Bob's Cookies | Admin - Menu"; }, []);
 
@@ -15,7 +23,7 @@ function AdminMenu({ token, showToast }) {
   const [menuCookies, setMenuCookies]     = useState([]);
   const [editingCookie, setEditingCookie] = useState(null);
   const [deleteConfirmCookie, setDeleteConfirmCookie] = useState(null);
-  const blankCookieForm = { name: "", description: "", price: "", allergens: "", image: "", instock: true };
+  const blankCookieForm = { name: "", description: "", price: "", allergens: "", image: "", image_square: "", instock: true };
   const [cookieForm, setCookieForm]       = useState(blankCookieForm);
   const [showAddCookieForm, setShowAddCookieForm] = useState(false);
   const [imageUploading, setImageUploading] = useState(false);
@@ -30,7 +38,7 @@ function AdminMenu({ token, showToast }) {
   const [fanFavorites, setFanFavorites]     = useState([]);
   const [editingFavorite, setEditingFavorite] = useState(null);
   const [deleteConfirmFavorite, setDeleteConfirmFavorite] = useState(null);
-  const blankFavoriteForm = { name: "", description: "", image: "", sort_order: "0" };
+  const blankFavoriteForm = { name: "", description: "", image: "", image_square: "", sort_order: "0" };
   const [favoriteForm, setFavoriteForm]     = useState(blankFavoriteForm);
   const [showAddFavoriteForm, setShowAddFavoriteForm] = useState(false);
   const [favoriteImageUploading, setFavoriteImageUploading] = useState(false);
@@ -87,52 +95,61 @@ function AdminMenu({ token, showToast }) {
     if (cropState) URL.revokeObjectURL(cropState.previewUrl);
     setCropState(null);
   }
-  function handleCropConfirm(croppedFile) {
+  function handleCropConfirm(croppedFiles) {
     const { onDone, previewUrl } = cropState;
     URL.revokeObjectURL(previewUrl);
     setCropState(null);
-    onDone(croppedFile);
+    onDone(croppedFiles);
+  }
+
+  // Uploads both crops from one ImageCropModal result and merges their
+  // Cloudinary URLs into the shape the cookie/favorite save endpoints expect.
+  function uploadCroppedPhotos(croppedFiles) {
+    const uploadOne = file => {
+      const body = new FormData();
+      body.append("file", file);
+      return fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body }).then(r => r.json());
+    };
+    return Promise.all([uploadOne(croppedFiles.image), uploadOne(croppedFiles.image_square)])
+      .then(([imageResult, squareResult]) => {
+        if (imageResult.error) return { error: imageResult.error };
+        if (squareResult.error) return { error: squareResult.error };
+        return { url: imageResult.url, image_square_url: squareResult.url };
+      });
   }
 
   // ── Cookie flavor management ───────────────────────────────────────────────
   function handleCookieField(f, v) { setCookieForm(p => ({ ...p, [f]: v })); }
 
-  function handleCookieImageUpload(file) {
-    if (!file) return;
+  function handleCookieImageUpload(croppedFiles) {
     setImageUploading(true);
-    const body = new FormData();
-    body.append("file", file);
-    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
-      .then(r => r.json())
+    uploadCroppedPhotos(croppedFiles)
       .then(d => {
         setImageUploading(false);
         if (d.error) { setAdminMsg(d.error); return; }
         handleCookieField("image", d.url);
+        handleCookieField("image_square", d.image_square_url);
       })
       .catch(() => { setImageUploading(false); setAdminMsg("Upload failed. Please try again."); });
   }
 
-  // Per-row upload from the cookie list — uploads the file, then immediately
-  // saves the returned URL onto that cookie, no need to open the edit form.
-  function handleRowImageUpload(cookieId, file) {
-    if (!file) return;
+  // Per-row upload from the cookie list — uploads both crops, then immediately
+  // saves their URLs onto that cookie, no need to open the edit form.
+  function handleRowImageUpload(cookieId, croppedFiles) {
     setUploadingCookieId(cookieId);
-    const body = new FormData();
-    body.append("file", file);
-    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
-      .then(r => r.json())
+    uploadCroppedPhotos(croppedFiles)
       .then(d => {
         if (d.error) { setAdminMsg(d.error); setUploadingCookieId(null); return null; }
         return fetch(`${API}/admin/cookies/${cookieId}/image?token=${token}`, {
           method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_url: d.url }),
+          body: JSON.stringify({ image_url: d.url, image_square_url: d.image_square_url }),
         }).then(r => r.json());
       })
       .then(d => {
         setUploadingCookieId(null);
         if (!d) return;
         if (d.error) { setAdminMsg(d.error); return; }
-        setMenuCookies(prev => prev.map(c => c.id === cookieId ? { ...c, image: d.image } : c));
+        setMenuCookies(prev => prev.map(c => c.id === cookieId ? { ...c, image: d.image, image_square: d.image_square } : c));
         showToast(`${d.name}'s photo updated!`);
       })
       .catch(() => { setUploadingCookieId(null); setAdminMsg("Upload failed. Please try again."); });
@@ -153,7 +170,7 @@ function AdminMenu({ token, showToast }) {
     setEditingCookie(cookie.id);
     setCookieForm({ name: cookie.name, description: cookie.description,
       price: String(cookie.price), allergens: cookie.allergens || "",
-      image: cookie.image || "", instock: cookie.instock });
+      image: cookie.image || "", image_square: cookie.image_square || "", instock: cookie.instock });
     setShowAddCookieForm(false);
   }
   function handleEditCookie(e) {
@@ -182,42 +199,35 @@ function AdminMenu({ token, showToast }) {
   // ── Fan Favorites management ───────────────────────────────────────────────
   function handleFavoriteField(f, v) { setFavoriteForm(p => ({ ...p, [f]: v })); }
 
-  function handleFavoriteImageUpload(file) {
-    if (!file) return;
+  function handleFavoriteImageUpload(croppedFiles) {
     setFavoriteImageUploading(true);
-    const body = new FormData();
-    body.append("file", file);
-    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
-      .then(r => r.json())
+    uploadCroppedPhotos(croppedFiles)
       .then(d => {
         setFavoriteImageUploading(false);
         if (d.error) { setAdminMsg(d.error); return; }
         handleFavoriteField("image", d.url);
+        handleFavoriteField("image_square", d.image_square_url);
       })
       .catch(() => { setFavoriteImageUploading(false); setAdminMsg("Upload failed. Please try again."); });
   }
 
   // Per-row upload from the fan favorites list — same pattern as cookie photos:
-  // upload, then immediately save the URL onto that favorite.
-  function handleRowFavoriteImageUpload(favoriteId, file) {
-    if (!file) return;
+  // upload both crops, then immediately save their URLs onto that favorite.
+  function handleRowFavoriteImageUpload(favoriteId, croppedFiles) {
     setUploadingFavoriteId(favoriteId);
-    const body = new FormData();
-    body.append("file", file);
-    fetch(`${API}/admin/upload-image?token=${token}`, { method: "POST", body })
-      .then(r => r.json())
+    uploadCroppedPhotos(croppedFiles)
       .then(d => {
         if (d.error) { setAdminMsg(d.error); setUploadingFavoriteId(null); return null; }
         return fetch(`${API}/admin/fan-favorites/${favoriteId}/image?token=${token}`, {
           method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image_url: d.url }),
+          body: JSON.stringify({ image_url: d.url, image_square_url: d.image_square_url }),
         }).then(r => r.json());
       })
       .then(d => {
         setUploadingFavoriteId(null);
         if (!d) return;
         if (d.error) { setAdminMsg(d.error); return; }
-        setFanFavorites(prev => prev.map(f => f.id === favoriteId ? { ...f, image: d.image } : f));
+        setFanFavorites(prev => prev.map(f => f.id === favoriteId ? { ...f, image: d.image, image_square: d.image_square } : f));
         showToast(`${d.name}'s photo updated!`);
       })
       .catch(() => { setUploadingFavoriteId(null); setAdminMsg("Upload failed. Please try again."); });
@@ -237,7 +247,8 @@ function AdminMenu({ token, showToast }) {
   function startEditingFavorite(favorite) {
     setEditingFavorite(favorite.id);
     setFavoriteForm({ name: favorite.name, description: favorite.description,
-      image: favorite.image || "", sort_order: String(favorite.sort_order) });
+      image: favorite.image || "", image_square: favorite.image_square || "",
+      sort_order: String(favorite.sort_order) });
     setShowAddFavoriteForm(false);
   }
   function handleEditFavorite(e) {
@@ -358,7 +369,7 @@ function AdminMenu({ token, showToast }) {
           <label>Cookie Photo</label>
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             {cookieForm.image && (
-              <img src={cookieForm.image} alt="Preview"
+              <img src={cookieForm.image_square || cookieForm.image} alt="Preview"
                 style={{ width: "56px", height: "56px", objectFit: "cover", borderRadius: "8px",
                   border: "1px solid rgba(201,150,58,0.3)" }} />
             )}
@@ -402,7 +413,7 @@ function AdminMenu({ token, showToast }) {
           <label>Photo</label>
           <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
             {favoriteForm.image && (
-              <img src={favoriteForm.image} alt="Preview"
+              <img src={favoriteForm.image_square || favoriteForm.image} alt="Preview"
                 style={{ width: "56px", height: "56px", objectFit: "cover", borderRadius: "8px",
                   border: "1px solid rgba(201,150,58,0.3)" }} />
             )}
@@ -509,7 +520,7 @@ function AdminMenu({ token, showToast }) {
               <div className="cart-item admin-cookie-row">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <div style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px", overflow: "hidden" }}>
-                    <CookieImage src={cookie.image} name={cookie.name} width={100} height={100} />
+                    <CookieImage src={cookie.image_square || cookie.image} name={cookie.name} width={100} height={100} />
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
                     <span style={{ color: "var(--cream)", fontWeight: 600 }}>{cookie.name}</span>
@@ -604,7 +615,7 @@ function AdminMenu({ token, showToast }) {
               <div className="cart-item admin-cookie-row">
                 <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
                   <div style={{ width: "48px", height: "48px", flexShrink: 0, borderRadius: "8px", overflow: "hidden" }}>
-                    <CookieImage src={favorite.image} name={favorite.name} width={100} height={100} />
+                    <CookieImage src={favorite.image_square || favorite.image} name={favorite.name} width={100} height={100} />
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "4px", textAlign: "left" }}>
                     <span style={{ color: "var(--cream)", fontWeight: 600 }}>{favorite.name}</span>
@@ -737,7 +748,7 @@ function AdminMenu({ token, showToast }) {
         <ImageCropModal
           imageSrc={cropState.previewUrl}
           fileName={cropState.fileName}
-          aspect={4 / 3}
+          steps={CROP_STEPS}
           onCancel={closeCrop}
           onConfirm={handleCropConfirm}
         />

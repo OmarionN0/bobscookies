@@ -205,6 +205,11 @@ class CookieModel(Base):
     instock          = Column(Boolean, default=True)
     allergens        = Column(String)
     image            = Column(String)
+    # Separate square-cropped version of the same photo, for the spots that
+    # display it in a square box (admin list thumbnail, Bundles flavor
+    # picker) instead of the 4:3 box `image` is cropped for (Menu card,
+    # homepage showcase). Optional — falls back to `image` until re-uploaded.
+    image_square     = Column(String, nullable=True)
     # Cookie of the Week — only one cookie should have is_featured=True at a time
     is_featured      = Column(Boolean, default=False)
     featured_tagline = Column(String, nullable=True)
@@ -220,6 +225,8 @@ class FanFavoriteModel(Base):
     name        = Column(String)
     description = Column(String)
     image       = Column(String, nullable=True)
+    # Square-cropped companion to `image` — see CookieModel.image_square.
+    image_square = Column(String, nullable=True)
     # Controls carousel order, ascending. Ties broken by id.
     sort_order  = Column(Integer, default=0)
     created_at  = Column(String, default=lambda: datetime.now(timezone.utc).isoformat())
@@ -593,6 +600,13 @@ def _migrate_sqlite_columns():
         if "sort_order" not in existing_bundles:
             conn.exec_driver_sql("ALTER TABLE bundles ADD COLUMN sort_order INTEGER DEFAULT 0")
 
+        existing_cookies = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(cookies)")}
+        if "image_square" not in existing_cookies:
+            conn.exec_driver_sql("ALTER TABLE cookies ADD COLUMN image_square VARCHAR")
+        existing_favorites = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(fan_favorites)")}
+        if "image_square" not in existing_favorites:
+            conn.exec_driver_sql("ALTER TABLE fan_favorites ADD COLUMN image_square VARCHAR")
+
         conn.commit()
 
 
@@ -639,6 +653,10 @@ def _migrate_postgres_columns():
             "ALTER TABLE tiktok_videos ADD COLUMN IF NOT EXISTS photo_urls JSON",
             # Lets an admin reorder bundles within their category on the Bundles page.
             "ALTER TABLE bundles ADD COLUMN IF NOT EXISTS sort_order INTEGER DEFAULT 0",
+            # Square-cropped companion photo for square display spots (admin
+            # list thumbnail, Bundles flavor picker) — see CookieModel.image_square.
+            "ALTER TABLE cookies ADD COLUMN IF NOT EXISTS image_square VARCHAR",
+            "ALTER TABLE fan_favorites ADD COLUMN IF NOT EXISTS image_square VARCHAR",
         ]:
             conn.exec_driver_sql(ddl)
 

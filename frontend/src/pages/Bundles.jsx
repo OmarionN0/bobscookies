@@ -179,7 +179,7 @@ function Bundles({ addToCart, showToast }) {
               <div key={cookie.id} className="bundle-flavor-row">
                 <span className="bundle-flavor-row-name">
                   <span className="bundle-flavor-thumb">
-                    <CookieImage src={cookie.image} name={halloweenDisplayName(cookie.name)} width={80} height={80} />
+                    <CookieImage src={cookie.image_square || cookie.image} name={halloweenDisplayName(cookie.name)} width={80} height={80} />
                   </span>
                   {halloweenDisplayName(cookie.name)}
                 </span>

@@ -262,15 +262,18 @@ class CookieCreate(BaseModel):
     price: float
     allergens: str = ""
     image: str = ""
+    image_square: str = ""
     instock: bool = True
 
 class ImageUrlUpdate(BaseModel):
     image_url: str
+    image_square_url: str = ""
 
 class FanFavoriteCreate(BaseModel):
     name: str
     description: str
     image: str = ""
+    image_square: str = ""
     sort_order: int = 0
 
 class TikTokVideoCreate(BaseModel):
@@ -2664,12 +2667,14 @@ def update_cookie_image(cookie_id: int, body: ImageUrlUpdate, token: str, db: Se
     if not cookie:
         return {"error": "Cookie not found"}
     cookie.image = body.image_url
+    if body.image_square_url:
+        cookie.image_square = body.image_square_url
     db.commit()
     db.refresh(cookie)
     return {
         "id": cookie.id, "name": cookie.name, "description": cookie.description,
         "price": cookie.price, "instock": cookie.instock, "allergens": cookie.allergens,
-        "image": cookie.image, "is_featured": cookie.is_featured,
+        "image": cookie.image, "image_square": cookie.image_square, "is_featured": cookie.is_featured,
         "featured_tagline": cookie.featured_tagline,
     }
 
@@ -2683,7 +2688,8 @@ def add_cookie(cookie: CookieCreate, token: str, request: Request, db: Session =
         return {"error": "Access denied"}
     db_cookie = CookieModel(
         name=cookie.name, description=cookie.description, price=cookie.price,
-        allergens=cookie.allergens, image=cookie.image, instock=cookie.instock,
+        allergens=cookie.allergens, image=cookie.image, image_square=cookie.image_square,
+        instock=cookie.instock,
     )
     db.add(db_cookie)
     db.commit()
@@ -2703,7 +2709,8 @@ def edit_cookie(cookie_id: int, cookie: CookieCreate, token: str, request: Reque
     old_price = db_cookie.price
     db_cookie.name = cookie.name; db_cookie.description = cookie.description
     db_cookie.price = cookie.price; db_cookie.allergens = cookie.allergens
-    db_cookie.image = cookie.image; db_cookie.instock = cookie.instock
+    db_cookie.image = cookie.image; db_cookie.image_square = cookie.image_square
+    db_cookie.instock = cookie.instock
     db.commit()
     log_action(db, admin.username, "cookie_edited", cookie.name, old_value=str(old_price), new_value=str(cookie.price), request=request)
     return {"message": f"{cookie.name} updated!"}
@@ -3020,7 +3027,7 @@ def unfeature_cookie(cookie_id: int, token: str, db: Session = Depends(get_db)):
 def fan_favorite_to_dict(f: FanFavoriteModel) -> dict:
     return {
         "id": f.id, "name": f.name, "description": f.description,
-        "image": f.image, "sort_order": f.sort_order,
+        "image": f.image, "image_square": f.image_square, "sort_order": f.sort_order,
     }
 
 
@@ -3040,7 +3047,7 @@ def add_fan_favorite(favorite: FanFavoriteCreate, token: str, db: Session = Depe
         return {"error": "Access denied"}
     db_favorite = FanFavoriteModel(
         name=favorite.name, description=favorite.description,
-        image=favorite.image, sort_order=favorite.sort_order,
+        image=favorite.image, image_square=favorite.image_square, sort_order=favorite.sort_order,
         created_at=datetime.now(timezone.utc).isoformat(),
     )
     db.add(db_favorite)
@@ -3057,10 +3064,11 @@ def edit_fan_favorite(favorite_id: int, favorite: FanFavoriteCreate, token: str,
     db_favorite = db.query(FanFavoriteModel).filter(FanFavoriteModel.id == favorite_id).first()
     if not db_favorite:
         return {"error": "Fan favorite not found"}
-    db_favorite.name        = favorite.name
-    db_favorite.description = favorite.description
-    db_favorite.image       = favorite.image
-    db_favorite.sort_order  = favorite.sort_order
+    db_favorite.name         = favorite.name
+    db_favorite.description  = favorite.description
+    db_favorite.image        = favorite.image
+    db_favorite.image_square = favorite.image_square
+    db_favorite.sort_order   = favorite.sort_order
     db.commit()
     return {"message": f"{favorite.name} updated!"}
 
@@ -3076,6 +3084,8 @@ def update_fan_favorite_image(favorite_id: int, body: ImageUrlUpdate, token: str
     if not favorite:
         return {"error": "Fan favorite not found"}
     favorite.image = body.image_url
+    if body.image_square_url:
+        favorite.image_square = body.image_square_url
     db.commit()
     db.refresh(favorite)
     return fan_favorite_to_dict(favorite)
