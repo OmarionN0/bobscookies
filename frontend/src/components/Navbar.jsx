@@ -81,10 +81,14 @@ function Navbar({ cart, token, username, logout, theme, toggleTheme, isBirthday,
         ) : (
           /* NOT LOGGED IN — show sign up/login dropdown */
           <div className="profile-dropdown">
-            <i
-              className="ti ti-user"
-              style={{ color: "var(--gold)", fontSize: "22px", cursor: "pointer" }}
+            <Icon
+              name="user"
+              size={22}
+              style={{ color: "var(--gold)", cursor: "pointer" }}
               onClick={() => setDropdownOpen(!dropdownOpen)}
+              role="button"
+              aria-label="Account menu"
+              aria-hidden={undefined}
             />
             {dropdownOpen && (
               <div className="dropdown-menu">

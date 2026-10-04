@@ -190,17 +190,29 @@ function App() {
     document.body.classList.toggle("halloween-mode", isHalloweenActive);
   }, []);
 
-  // ── Floating-cookie "safe zone" on auth pages ─────────────────────────────
+  // ── Floating-cookie "safe zone" ───────────────────────────────────────────
   // The ambient floating-cookie background otherwise drifts across the whole
-  // page; on Login/Register its centered form is narrow enough (and, on
-  // mobile, nearly full-width) that cookies kept drifting directly behind
-  // labels/inputs/the underline, reading like stray icons. Rather than
-  // removing them here, a CSS mask (see .floating-cookies-wrapper in
-  // style.css) fades them out specifically in the center column these pages'
-  // forms occupy, full page height, leaving them visible in the margins.
+  // page. Rather than removing it, a CSS mask (see .floating-cookies-wrapper
+  // in style.css) fades it out specifically in the center column each page
+  // type's content occupies, full page height, leaving it visible in the
+  // margins as atmosphere rather than something drifting over controls.
+  //
+  // Two widths: auth pages (Login/Register/Forgot Password) have a narrow
+  // ~420-640px form, so get a narrow mask; everything else with real
+  // controls/forms in a centered column (checkout, profile, rewards, order
+  // history, contact) gets a wider one matching that content's own max-width.
+  // Grid-based pages (Home/Menu/Bundles) already fill most of the viewport
+  // width with real content at typical sizes, so a center mask wouldn't
+  // meaningfully change where cookies can drift — left unmasked.
+  const AUTH_ROUTES = ["/login", "/register", "/forgot-password", "/reset-password"];
+  const CONTENT_ROUTES = [
+    "/order", "/cart", "/profile", "/rewards", "/orders/history",
+    "/contact", "/catering", "/about",
+  ];
   useEffect(() => {
-    const isAuthRoute = location.pathname === "/login" || location.pathname === "/register";
-    document.body.classList.toggle("form-safe-zone", isAuthRoute);
+    const path = location.pathname;
+    document.body.classList.toggle("form-safe-zone", AUTH_ROUTES.includes(path));
+    document.body.classList.toggle("content-safe-zone", CONTENT_ROUTES.includes(path));
   }, [location.pathname]);
 
 

@@ -116,27 +116,6 @@ function Bundles({ addToCart, showToast }) {
     return `${availability.remaining} cookies remaining today!`;
   }
 
-  // ── Card image ──────────────────────────────────────────────────────────
-  // One cohesive photo per card, not a collage — bundles don't have a
-  // dedicated photo of their own yet (BundleModel has no image column), so
-  // this uses `bundle.image` the moment the backend adds one, and falls
-  // back to a single representative flavor photo (rotated by index, so a
-  // grid of cards doesn't all show the same shot) until then. See the
-  // final-pass report for the actual photography this needs: one image per
-  // bundle showing that bundle's real cookie count (2/4/8/etc.), not a
-  // generic flavor photo standing in for the whole box.
-  function renderBundleImage(bundle, index) {
-    const fallback = cookies.length ? cookies[index % cookies.length] : null;
-    const src  = bundle.image || fallback?.image;
-    const name = bundle.image ? bundle.name : halloweenDisplayName(fallback?.name || bundle.name);
-    if (!src) return null;
-    return (
-      <div className="bundle-card-image">
-        <CookieImage src={src} name={name} width={500} height={375} />
-      </div>
-    );
-  }
-
   // ── Build-your-own card ────────────────────────────────────────────────────
   function renderBuildCard(bundle, index) {
     const picks = getPicks(bundle.id);
@@ -148,7 +127,6 @@ function Bundles({ addToCart, showToast }) {
     return (
       <div key={bundle.id} className={`bundle-card ${soldOut ? "bundle-card-soldout" : ""}`}>
         {soldOut && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
-        {renderBundleImage(bundle, index)}
 
         <div className="bundle-card-body">
           <div className="bundle-header">
@@ -225,7 +203,6 @@ function Bundles({ addToCart, showToast }) {
       <div key={bundle.id} className={`bundle-card ${bundle.badge ? "bundle-card-featured" : ""} ${soldOut ? "bundle-card-soldout" : ""}`}>
         {bundle.badge && <span className="bundle-badge">{bundle.badge}</span>}
         {soldOut       && <span className="bundle-sold-out-overlay">Sold Out Today</span>}
-        {renderBundleImage(bundle, index)}
 
         <div className="bundle-card-body">
           <div className="bundle-header">

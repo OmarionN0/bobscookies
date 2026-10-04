@@ -4,6 +4,10 @@ function TermsOfService() {
   useEffect(() => { document.title = "Bob's Cookies | Terms of Service"; }, []);
   return (
     <main className="order-wrapper">
+      {/* .order-wrapper lays its direct children out in a row by default
+          (same fix as Rewards/Profile/Orders) — grouping heading + content
+          into one column wrapper keeps them stacked instead of side by side. */}
+      <div className="legal-page">
       <h1>Terms of Service</h1>
       <div className="order-form">
         <p style={{color: "var(--muted)"}}>Last updated: August 2026</p>
@@ -46,6 +50,7 @@ function TermsOfService() {
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>12. Contact Us</h2>
         <p>Questions about our Terms of Service? Contact us at bobscookies@gmail.com or (662) 555-0100.</p>
+      </div>
       </div>
     </main>
   );

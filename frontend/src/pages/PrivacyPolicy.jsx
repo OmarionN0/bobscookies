@@ -4,6 +4,10 @@ function PrivacyPolicy() {
   useEffect(() => { document.title = "Bob's Cookies | Privacy Policy"; }, []);
   return (
     <main className="order-wrapper">
+      {/* .order-wrapper lays its direct children out in a row by default
+          (same fix as Rewards/Profile/Orders) — grouping heading + content
+          into one column wrapper keeps them stacked instead of side by side. */}
+      <div className="legal-page">
       <h1>Privacy Policy</h1>
       <div className="order-form">
         <p style={{color: "var(--muted)"}}>Last updated: August 2026</p>
@@ -37,6 +41,7 @@ function PrivacyPolicy() {
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>10. Contact Us</h2>
         <p>If you have questions about this Privacy Policy, please contact us at bobscookies@gmail.com or (662) 555-0100.</p>
+      </div>
       </div>
     </main>
   );

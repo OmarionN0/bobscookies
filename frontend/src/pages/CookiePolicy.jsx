@@ -4,7 +4,11 @@ function CookiePolicy() {
   useEffect(() => { document.title = "Bob's Cookies | Cookie Policy"; }, []);
   return (
     <main className="order-wrapper">
-      <h1>Cookie Policy 🍪</h1>
+      {/* .order-wrapper lays its direct children out in a row by default
+          (same fix as Rewards/Profile/Orders) — grouping heading + content
+          into one column wrapper keeps them stacked instead of side by side. */}
+      <div className="legal-page">
+      <h1>Cookie Policy</h1>
       <div className="order-form">
         <p style={{color: "var(--muted)"}}>Last updated: June 2026</p>
 
@@ -25,6 +29,7 @@ function CookiePolicy() {
 
         <h2 style={{color: "var(--gold)", marginTop: "20px"}}>6. Contact Us</h2>
         <p>Questions about our Cookie Policy? Contact us at bobscookies@gmail.com.</p>
+      </div>
       </div>
     </main>
   );

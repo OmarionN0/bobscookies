@@ -7,6 +7,11 @@
     --surface-2:  #3a2614;        /* slightly lighter surface */
     --gold:       #c9963a;        /* warm gold accent / the main accent color*/
     --gold-light: #e8b86d;        /* hover gold - for hover states */
+    /* Same color as --gold, as separate R,G,B numbers (not a hex string) so
+       button hover glows can do rgba(var(--btn-glow-rgb), <their own alpha>)
+       — each button keeps its own exact opacity, only the color swaps per
+       theme. Halloween Mode redefines this to its orange accent below. */
+    --btn-glow-rgb: 201, 150, 58;
     --cream:      #f5ead8;        /* warm text / for main text colors*/
     --muted:      #a88c7a;        /* secondary text — nudged up from #9a8070 for
                                       AA contrast on --surface (was 4.48:1, now ~5.3:1) */
@@ -88,12 +93,12 @@
   /* ─────────────────────────────────────────
      Custom Cookie Cursor
      Derived from the real brand cookie photo
-     (public/images/brand/bobs-cookie-cursor-24.png
-     — a dedicated 24x24 derivative, generated
+     (public/images/brand/bobs-cookie-cursor-20.png
+     — a dedicated 20x20 derivative, generated
      at that exact pixel size since cursor
      images render at their native resolution,
      not CSS-scaled). The filename is versioned
-     (-24) rather than reused because browsers
+     (-20) rather than reused because browsers
      cache a cursor image by URL very
      aggressively — swapping the file at the
      same path silently kept showing the old
@@ -112,7 +117,7 @@
   ───────────────────────────────────────── */
   @media (hover: hover) and (pointer: fine) {
     body {
-      cursor: url("/images/brand/bobs-cookie-cursor-24.png") 12 12, auto;
+      cursor: url("/images/brand/bobs-cookie-cursor-20.png") 10 10, auto;
     }
 
     input[type="text"], input[type="email"], input[type="password"],
@@ -269,7 +274,26 @@
     margin: 12px auto 0;
     border-radius: 2px;
   }
-  
+
+  /* H2/H3 baseline — a plain <h2>/<h3> with no page-specific class (e.g.
+     "Order Summary", "Bulk Pricing") falls back to this instead of
+     unstyled browser-default bold text. Any more specific selector (like
+     .menu-section-heading or .referral-box h3) still wins as before —
+     this only fills the gap for headings nobody gave their own class. */
+  h2 {
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    color: var(--gold-light);
+    letter-spacing: 0.3px;
+  }
+
+  h3 {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    color: var(--gold);
+    letter-spacing: 0.3px;
+  }
+
   p {
     font-family: var(--font-body);
     font-size: 1rem;
@@ -736,7 +760,7 @@
   .auth-form {
     display:        flex;
     flex-direction: column;
-    gap:            22px;
+    gap:            var(--space-5);
   }
 
   .auth-field {
@@ -809,16 +833,19 @@
     background:    var(--gold);
     color:         var(--bg);
     border:        none;
-    border-radius: var(--radius-sm);
-    padding:       14px;
+    border-radius: var(--radius);
+    padding:       var(--space-4);
     font-family:   var(--font-display);
     font-size:     1rem;
     font-weight:   700;
     cursor:        pointer;
-    transition:    background var(--transition);
+    transition:    all var(--transition);
   }
 
-  .auth-submit-btn:hover { background: var(--gold-light); }
+  .auth-submit-btn:hover {
+    background:  var(--gold-light);
+    box-shadow:  0 6px 22px rgba(var(--btn-glow-rgb), 0.4);
+  }
 
   .auth-switch-line {
     text-align: center;
@@ -1115,6 +1142,7 @@ body.halloween-mode {
   --surface-2:  #2f1a3d;       /* slightly lighter surface */
   --gold:       #ff7518;       /* pumpkin orange — main accent */
   --gold-light: #ff9a4d;       /* lighter orange for hover states */
+  --btn-glow-rgb: 255, 117, 24; /* matches --gold above, as R,G,B numbers */
   --cream:      #f2e9fa;       /* soft lavender-white text */
   --muted:      #a98fc4;       /* muted purple secondary text */
   --nav-bg:     #0a050d;       /* near-black nav */
@@ -1453,7 +1481,7 @@ body.halloween-mode {
 
 .showcase-order-btn:hover {
   background: var(--gold-light);
-  box-shadow: 0 4px 14px rgba(201, 150, 58, 0.3);
+  box-shadow: 0 4px 14px rgba(var(--btn-glow-rgb), 0.3);
 }
 
 @media (max-width: 768px) {
@@ -1514,7 +1542,7 @@ body.halloween-mode {
 
 .cotm-order-btn:hover {
   background: var(--gold-light);
-  box-shadow: 0 6px 22px rgba(201, 150, 58, 0.45);
+  box-shadow: 0 6px 22px rgba(var(--btn-glow-rgb), 0.45);
   color: var(--bg);
 }
 
@@ -2072,16 +2100,19 @@ body.halloween-mode {
   background:    var(--gold);
   color:         var(--bg);
   border:        none;
-  border-radius: var(--radius-sm);
-  padding:       14px;
+  border-radius: var(--radius);
+  padding:       var(--space-4);
   font-family:   var(--font-display);
   font-size:     1rem;
   font-weight:   700;
   cursor:        pointer;
-  transition:    background var(--transition), opacity var(--transition);
+  transition:    all var(--transition), opacity var(--transition);
 }
 
-.comments-submit-btn:hover:not(:disabled) { background: var(--gold-light); }
+.comments-submit-btn:hover:not(:disabled) {
+  background:  var(--gold-light);
+  box-shadow:  0 6px 22px rgba(var(--btn-glow-rgb), 0.4);
+}
 .comments-submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
 @media (max-width: 600px) {
@@ -2355,6 +2386,34 @@ body.form-safe-zone .floating-cookies-wrapper {
   }
 }
 
+/* Wider "safe zone" for content pages — checkout, profile, rewards, order
+   history, contact, catering, about. Their centered content (.order-form's
+   820px, or similar) is wider than the auth forms above, so the transparent
+   band is wider too; same full-page-height, margins-only approach. */
+body.content-safe-zone .floating-cookies-wrapper {
+  -webkit-mask-image: linear-gradient(to right,
+    black 0%, black 6%,
+    transparent 15%, transparent 85%,
+    black 94%, black 100%);
+  mask-image: linear-gradient(to right,
+    black 0%, black 6%,
+    transparent 15%, transparent 85%,
+    black 94%, black 100%);
+}
+
+@media (max-width: 480px) {
+  body.content-safe-zone .floating-cookies-wrapper {
+    -webkit-mask-image: linear-gradient(to right,
+      black 0%, black 3%,
+      transparent 8%, transparent 92%,
+      black 97%, black 100%);
+    mask-image: linear-gradient(to right,
+      black 0%, black 3%,
+      transparent 8%, transparent 92%,
+      black 97%, black 100%);
+  }
+}
+
 /* Individual floating cookie */
 .floating-cookie {
   position: absolute;
@@ -2592,22 +2651,6 @@ body.form-safe-zone .floating-cookies-wrapper {
 /* Featured cards (those with a badge) get a brighter gold border */
 .bundle-card-featured {
   border-color: var(--gold);
-}
-
-/* ─────────────────────────────────────────
-   Bundle Card — Product Image
-   One cohesive photo per card (not a collage) —
-   real flavor photography standing in for a
-   dedicated bundle photo until one exists. Bleeds
-   to the card's edges; content padding starts
-   below it.
-───────────────────────────────────────── */
-.bundle-card-image {
-  height: 168px;
-  background: var(--surface-2);
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
 }
 
 .bundle-card-body {
@@ -2989,7 +3032,7 @@ body.form-safe-zone .floating-cookies-wrapper {
 
 .bundle-add-btn:hover {
   background: var(--gold-light);
-  box-shadow: 0 4px 14px rgba(201, 150, 58, 0.3);
+  box-shadow: 0 4px 14px rgba(var(--btn-glow-rgb), 0.3);
 }
 
 /* ─────────────────────────────────────────
@@ -3137,7 +3180,7 @@ body.form-safe-zone .floating-cookies-wrapper {
 
 .proceed-btn:hover {
   background: var(--gold-light);
-  box-shadow: 0 6px 22px rgba(201, 150, 58, 0.4);
+  box-shadow: 0 6px 22px rgba(var(--btn-glow-rgb), 0.4);
 }
 
 /* ─────────────────────────────────────────
@@ -3559,6 +3602,16 @@ select option {
   width:          100%;
 }
 
+/* Shared by all four legal/policy pages (Cookie/Privacy/Terms/Refund) —
+   same .order-wrapper fix as .profile-page above, just reused since all
+   four share the identical heading + .order-form structure. */
+.legal-page {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  width:          100%;
+}
+
 /* Admin Orders — same .order-wrapper stacking fix as above, plus a wider
    content column (order cards benefit from more room than the shared
    .order-form's default 820px). Still centered via .order-form's own
@@ -3679,7 +3732,7 @@ select option {
 }
 
 .order-history-id {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   color:       var(--gold-light);
   font-size:   1rem;
   font-weight: 600;
@@ -4598,7 +4651,7 @@ select option {
 
 .about-cta-btn-gold:hover {
   background:  var(--gold-light);
-  box-shadow:  0 6px 22px rgba(201, 150, 58, 0.4);
+  box-shadow:  0 6px 22px rgba(var(--btn-glow-rgb), 0.4);
   color:       var(--bg);
 }
 
@@ -4872,7 +4925,7 @@ select option {
   color:         var(--bg);
   border:        none;
   border-radius: var(--radius);
-  padding:       14px 40px;
+  padding:       var(--space-4) 40px;
   font-family:   var(--font-display);
   font-size:     1rem;
   font-weight:   700;
@@ -4882,7 +4935,7 @@ select option {
 
 .contact-cta-btn:hover {
   background:  var(--gold-light);
-  box-shadow:  0 6px 22px rgba(201, 150, 58, 0.4);
+  box-shadow:  0 6px 22px rgba(var(--btn-glow-rgb), 0.4);
 }
 
 /* ═════════════════════════════════════════
@@ -5332,7 +5385,7 @@ select option {
 }
 
 .notif-dropdown-title {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   color:       var(--gold-light);
   font-size:   0.95rem;
   font-weight: 600;
@@ -5618,7 +5671,7 @@ select option {
 ═════════════════════════════════════════ */
 
 .order-number-label {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size:   1.15rem;
   font-weight: 700;
   color:       var(--gold);
@@ -6627,24 +6680,28 @@ button:active {
   gap:         8px;
 }
 
+/* Matches .bundle-stepper-btn elsewhere on this same page — same +/-
+   control, so it should look like it, not like a different button type. */
 .builder-qty-btn {
-  width:         28px;
-  height:        28px;
-  border-radius: 50%;
-  border:        1px solid rgba(201,150,58,0.35);
-  background:    transparent;
+  width:         30px;
+  height:        30px;
+  border-radius: var(--radius-sm);
+  border:        1px solid rgba(201,150,58,0.3);
+  background:    rgba(201, 150, 58, 0.12);
   color:         var(--gold);
   cursor:        pointer;
   font-size:     1.1rem;
+  line-height:   1;
   display:       flex;
   align-items:   center;
   justify-content: center;
-  transition:    all 0.2s ease;
+  transition:    background var(--transition);
   min-height:    unset !important;
   padding:       0;
 }
 
-.builder-qty-btn:hover { background: rgba(201,150,58,0.12); }
+.builder-qty-btn:hover:not(:disabled) { background: rgba(201,150,58,0.25); }
+.builder-qty-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 .builder-qty-val       { color: var(--cream); font-weight: 700; min-width: 20px; text-align: center; }
 
 /* Summary and add button */
@@ -6667,7 +6724,7 @@ button:active {
   transition:    all 0.3s ease;
 }
 
-.builder-add-btn:hover      { background: var(--gold-light); box-shadow: 0 6px 20px rgba(201,150,58,0.4); }
+.builder-add-btn:hover      { background: var(--gold-light); box-shadow: 0 6px 20px rgba(var(--btn-glow-rgb), 0.4); }
 .builder-add-btn-disabled   { opacity: 0.45; cursor: not-allowed; }
 .builder-add-btn-disabled:hover { background: var(--gold); box-shadow: none; }
 
