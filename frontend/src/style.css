@@ -11,9 +11,29 @@
     --muted:      #a88c7a;        /* secondary text — nudged up from #9a8070 for
                                       AA contrast on --surface (was 4.48:1, now ~5.3:1) */
     --nav-bg:     #120c05;        /* near-black nav */
-    --radius:     14px;
-    --transition: 0.3s ease;
-  
+
+    /* Radius scale — three tiers instead of one-off values. --radius is kept
+       as an alias for --radius-md so the ~70 existing var(--radius) call
+       sites (inputs, cards, panels) don't need touching; new/updated rules
+       should reach for a tier explicitly. */
+    --radius-sm:  8px;             /* inputs, small controls, badges */
+    --radius-md:  14px;            /* buttons, compact panels */
+    --radius-lg:  20px;            /* modals, major containers */
+    --radius:     var(--radius-md);
+
+    /* Spacing scale — prefer these over arbitrary px values so spacing reads
+       as one deliberate rhythm instead of guesswork. */
+    --space-1:  4px;
+    --space-2:  8px;
+    --space-3:  12px;
+    --space-4:  16px;
+    --space-5:  24px;
+    --space-6:  32px;
+    --space-7:  48px;
+    --space-8:  64px;
+
+    --transition: 0.2s ease;      /* tightened from 0.3s — brisk, not sluggish */
+
     /* Fonts */
     --font-display: 'Playfair Display', Georgia, serif;
     --font-body:    'DM Sans', sans-serif;
@@ -27,7 +47,19 @@
     margin: 0;
     padding: 0;
   }
-  
+
+  /* One consistent keyboard-focus treatment for the whole site. Several
+     components below set outline:none on mouse-focus (so a click doesn't
+     leave a ring), which otherwise strips keyboard focus too — this rule is
+     written with enough specificity (tag + :focus-visible) to still win on
+     every one of those elements, so focus never just silently disappears. */
+  a:focus-visible, button:focus-visible, input:focus-visible,
+  textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
+
   body {
     font-family: var(--font-body); /* sets default font for all text */
     background-color: var(--bg); /* dark expresso page background*/
@@ -413,14 +445,14 @@
     width: 100%;
     aspect-ratio: 4 / 3;
     object-fit: cover;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     display: block;
   }
 
   .hero-photo-placeholder {
     width: 100%;
     aspect-ratio: 4 / 3;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
   }
 
@@ -450,7 +482,7 @@
     font-weight:     700;
     font-size:       1rem;
     padding:         13px 32px;
-    border-radius:   6px;
+    border-radius:   var(--radius-sm);
     text-decoration: none;
     transition:      background var(--transition);
   }
@@ -777,7 +809,7 @@
     background:    var(--gold);
     color:         var(--bg);
     border:        none;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     padding:       14px;
     font-family:   var(--font-display);
     font-size:     1rem;
@@ -1353,7 +1385,7 @@ body.halloween-mode {
   width:         100%;
   aspect-ratio:  4 / 3;
   object-fit:    cover;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display:       block;
 }
 
@@ -1413,13 +1445,16 @@ body.halloween-mode {
   font-family:     var(--font-display);
   font-weight:     700;
   font-size:       1rem;
-  padding:         12px 30px;
-  border-radius:   6px;
+  padding:         var(--space-4) 30px;
+  border-radius:   var(--radius);
   text-decoration: none;
   transition:      background var(--transition);
 }
 
-.showcase-order-btn:hover { background: var(--gold-light); }
+.showcase-order-btn:hover {
+  background: var(--gold-light);
+  box-shadow: 0 4px 14px rgba(201, 150, 58, 0.3);
+}
 
 @media (max-width: 768px) {
   .showcase-section { padding: 0 20px; margin: 44px auto; }
@@ -1469,7 +1504,7 @@ body.halloween-mode {
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 700;
-  padding: 14px 32px;
+  padding: var(--space-4) 32px;
   border-radius: var(--radius);
   border: none;
   cursor: pointer;
@@ -1923,7 +1958,7 @@ body.halloween-mode {
 
 .comment-card {
   background:    var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       20px;
 }
 
@@ -2037,7 +2072,7 @@ body.halloween-mode {
   background:    var(--gold);
   color:         var(--bg);
   border:        none;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       14px;
   font-family:   var(--font-display);
   font-size:     1rem;
@@ -2175,7 +2210,7 @@ body.halloween-mode {
   background: var(--surface);
   border: 1px solid rgba(201, 150, 58, 0.2);
   padding: 10px 22px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-block;
   margin: 8px 0;
 }
@@ -2248,7 +2283,7 @@ body.halloween-mode {
   flex-shrink:   0;
   background:    transparent;
   border:        1px solid rgba(201, 150, 58, 0.45);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       10px 18px;
   color:         var(--gold);
   font-size:     0.85rem;
@@ -2710,7 +2745,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   background: var(--surface-2);
   color: var(--cream);
   border: 1px solid rgba(201, 150, 58, 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   font-family: var(--font-body);
   font-size: 0.9rem;
@@ -2784,7 +2819,7 @@ body.form-safe-zone .floating-cookies-wrapper {
 .custom-qty-input {
   background: var(--surface-2);
   border: 1px solid rgba(201, 150, 58, 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
   color: var(--cream);
   width: 90px;
@@ -2862,7 +2897,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   width:         28px;
   height:        28px;
   flex-shrink:   0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow:      hidden;
 }
 
@@ -2883,7 +2918,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   color: var(--gold);
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 1.1rem;
   line-height: 1;
   cursor: pointer;
@@ -2935,7 +2970,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   color: var(--bg);
   border: none;
   border-radius: var(--radius);
-  padding: 13px 20px;
+  padding: var(--space-4) 20px;
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 700;
@@ -3091,12 +3126,12 @@ body.form-safe-zone .floating-cookies-wrapper {
   color: var(--bg);
   border: none;
   border-radius: var(--radius);
-  padding: 14px 40px;
+  padding: var(--space-4) 40px;
   font-family: var(--font-display);
   font-size: 1.05rem;
   font-weight: 700;
   cursor: pointer;
-  margin-top: 20px;
+  margin-top: var(--space-5);
   transition: all var(--transition);
 }
 
@@ -3230,7 +3265,7 @@ body.form-safe-zone .floating-cookies-wrapper {
 .admin-sidebar-link {
   display: block;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 0.92rem;
   font-weight: 600;
@@ -3461,7 +3496,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   background:      var(--surface-2);
   color:           var(--cream);
   border:          1px solid rgba(201, 150, 58, 0.3);
-  border-radius:   8px;
+  border-radius:   var(--radius-sm);
   padding:         6px 12px;
   font-family:     var(--font-body);
   font-size:       0.85rem;
@@ -3492,7 +3527,7 @@ body.form-safe-zone .floating-cookies-wrapper {
   background:      var(--surface-2);
   color:           var(--cream);
   border:          1px solid rgba(201, 150, 58, 0.3);
-  border-radius:   8px;
+  border-radius:   var(--radius-sm);
   padding:         6px 10px;
   font-family:     var(--font-body);
   font-size:       0.82rem;
@@ -3661,7 +3696,7 @@ select option {
 /* Bundle line items inside an order history card */
 .order-history-items {
   background:    var(--surface-2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       12px 16px;
   display:       flex;
   flex-direction: column;
@@ -4177,7 +4212,7 @@ select option {
 .bundle-qty-input {
   background: var(--surface-2);
   border: 1px solid rgba(201, 150, 58, 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 8px 12px;
   color: var(--cream);
   width: 80px;
@@ -4688,7 +4723,7 @@ select option {
 .social-platform-card {
   background:      var(--surface);
   border:          1px solid rgba(201, 150, 58, 0.18);
-  border-radius:   10px;
+  border-radius:   var(--radius-sm);
   padding:         22px 32px;
   text-align:      center;
   text-decoration: none;
@@ -5035,7 +5070,7 @@ select option {
   /* Matches the fill color baked into the export in cropImage.js, so
      zooming out shows exactly what the final upload will look like. */
   background:    var(--surface);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow:      hidden;
 }
 
@@ -5458,7 +5493,7 @@ select option {
   margin:        10px 12px;
   background:    rgba(201, 150, 58, 0.1);
   border:        1px solid rgba(201, 150, 58, 0.3);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color:         var(--gold-light);
   font-size:     0.8rem;
   padding:       8px 12px;
@@ -5917,7 +5952,7 @@ select option {
   color:        var(--cream);
   background:   var(--surface-2);
   border:       2px solid rgba(201, 150, 58, 0.3);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   outline:      none;
   transition:   border-color 0.2s ease;
   caret-color:  var(--gold);
@@ -6500,7 +6535,7 @@ button:active {
   width:         100%;
   height:        80px;
   object-fit:    cover;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   margin-bottom: 8px;
 }
 
@@ -6561,7 +6596,7 @@ button:active {
   aspect-ratio:  1;
   background:    var(--surface-2);
   border:        1px dashed rgba(201,150,58,0.2);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display:       flex;
   align-items:   center;
   justify-content: center;
@@ -6749,7 +6784,7 @@ button:active {
 .audit-filter-input {
   background:    var(--surface-2);
   border:        1px solid rgba(201, 150, 58, 0.25);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       8px 12px;
   color:         var(--cream);
   font-size:     0.85rem;
@@ -6922,7 +6957,7 @@ button:active {
 .stripe-notice {
   background:    rgba(201, 150, 58, 0.06);
   border:        1px solid rgba(201, 150, 58, 0.2);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding:       10px 16px;
   font-size:     0.82rem;
   color:         var(--muted);

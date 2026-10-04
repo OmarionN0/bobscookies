@@ -278,7 +278,7 @@ function Bundles({ addToCart, showToast }) {
   return (
     <main>
       <section className="bundles-hero">
-        <h1 className="bundles-hero-heading">Choose Your Bundle 🍪</h1>
+        <h1 className="bundles-hero-heading">Choose Your Bundle</h1>
         <p className="bundles-hero-text">
           Fresh baked to order. Pickup or delivery available.
         </p>
