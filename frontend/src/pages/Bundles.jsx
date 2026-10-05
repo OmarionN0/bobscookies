@@ -297,7 +297,10 @@ function Bundles({ addToCart, showToast }) {
   // Deliberately NOT rendered via renderSamplerCard — this gets its own
   // restrained seasonal presentation (real flavor photography, fixed recipe
   // spelled out, no flavor picker) rather than sitting undistinguished among
-  // the regular Samplers grid.
+  // the regular Samplers grid. Rendered inside its own "Limited-Time Drop"
+  // bundle-page-section (see the top of .bundles-page below) rather than
+  // supplying its own section chrome, so it reads as a first-class section
+  // like Regular Packs/Samplers/Party Packs instead of a floating card.
   function renderSpookyFourPackCard(bundle) {
     const qty         = getSamplerQty(bundle.id);
     const total        = (qty * bundle.price).toFixed(2);
@@ -306,11 +309,10 @@ function Bundles({ addToCart, showToast }) {
     const disabled      = soldOut || unavailable;
 
     return (
-      <section key={bundle.id} id="spooky-four-pack" className="spooky-four-pack-section">
-        <div className="spooky-four-pack-card">
-          <span className="spooky-four-pack-eyebrow">Limited-Time Drop</span>
-          <h3 className="spooky-four-pack-name">{bundle.name}</h3>
-          <p className="spooky-four-pack-desc">{bundle.description}</p>
+      <div key={bundle.id} className="spooky-four-pack-card">
+        {bundle.badge && <span className="bundle-badge">{bundle.badge}</span>}
+        <h3 className="spooky-four-pack-name">{bundle.name}</h3>
+        <p className="spooky-four-pack-desc">{bundle.description}</p>
 
           <div className="spooky-four-pack-flavors">
             {SPOOKY_FLAVORS.map(flavor => {
@@ -351,9 +353,8 @@ function Bundles({ addToCart, showToast }) {
             style={{ opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
           >
             {soldOut ? "Sold Out Today" : unavailable ? "Unavailable — Sold Out" : "Add Spooky 4-Pack"}
-          </button>
-        </div>
-      </section>
+        </button>
+      </div>
     );
   }
 
@@ -385,6 +386,17 @@ function Bundles({ addToCart, showToast }) {
       {loading ? <Spinner /> : (
         <div className="bundles-page">
 
+          {spookyFourPackBundle && (
+            <section id="spooky-four-pack" className="bundle-page-section">
+              <h2 className="bundle-section-heading">Limited-Time Drop</h2>
+              <span className="section-crumb-trail" aria-hidden="true"><i /><i /><i /></span>
+              <p className="bundle-section-subtext">One of each seasonal flavor — while they last</p>
+              <div className="spooky-four-pack-section">
+                {renderSpookyFourPackCard(spookyFourPackBundle)}
+              </div>
+            </section>
+          )}
+
           {regularPacks.length > 0 && (
             <section className="bundle-page-section">
               <h2 className="bundle-section-heading">Regular Packs</h2>
@@ -402,8 +414,6 @@ function Bundles({ addToCart, showToast }) {
               <div className="bundle-grid">{samplers.map((b, i) => renderSamplerCard(b, i + 1))}</div>
             </section>
           )}
-
-          {spookyFourPackBundle && renderSpookyFourPackCard(spookyFourPackBundle)}
 
           {partyPacks.length > 0 && (
             <section className="bundle-page-section">

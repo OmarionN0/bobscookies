@@ -7287,14 +7287,14 @@ button:active {
 }
 
 /* ── Spooky 4-Pack — Bundles page ─────────────────────────────────────────
-   A single featured card, deliberately NOT styled like the ordinary
-   bundle-grid cards (no flavor-picker stepper rows) — restrained seasonal
-   accent treatment matching .spooky-menu-card rather than the cinematic
-   homepage takeover. ────────────────────────────────────────────────────── */
+   Lives inside its own "Limited-Time Drop" bundle-page-section (same
+   heading/crumb-trail/subtext chrome as Regular Packs/Samplers/Party Packs,
+   see Bundles.jsx), so it reads as a first-class section rather than a
+   floating card — a single featured card, deliberately NOT styled like the
+   ordinary bundle-grid cards (no flavor-picker stepper rows). ───────────── */
 .spooky-four-pack-section {
   display:         flex;
   justify-content: center;
-  margin:          var(--space-6) 0;
 }
 
 .spooky-four-pack-card {
@@ -7306,16 +7306,7 @@ button:active {
   border-radius: var(--radius);
   padding:       var(--space-5);
   text-align:    center;
-}
-
-.spooky-four-pack-eyebrow {
-  display:        inline-block;
-  font-size:      0.7rem;
-  font-weight:    700;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color:          var(--accent);
-  margin-bottom:  var(--space-2);
+  position:      relative;
 }
 
 .spooky-four-pack-name {
