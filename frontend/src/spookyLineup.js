@@ -16,8 +16,8 @@ const override = import.meta.env.VITE_SHOW_SPOOKY_LINEUP;
 export const showSpookyLineup = override === "false" ? false : true;
 
 // Presentation only — name/photo/description/accent. Deliberately NO price
-// here: pricing comes from the real `cookies` row in the database once one
-// exists (matched by name, see SpookyMenuPreview.jsx), the same single
+// here: pricing comes from the real `cookies`/bundle rows in the database
+// (matched by name, see Bundles.jsx's Spooky 4-Pack card), the same single
 // source of truth every other flavor's price already comes from. Do not add
 // a price/productId field here — that would be a second, driftable copy of
 // data the backend already owns.
@@ -65,11 +65,10 @@ export function isSpookyFlavor(name) {
   return SPOOKY_NAMES.has(name);
 }
 
-// The permanent Menu grid never shows seasonal flavors — they only ever
-// appear in the dedicated Spooky Lineup section (see SpookyMenuPreview.jsx),
-// whether or not that section is currently active. Once the campaign ends
-// and these cookie rows are deleted/marked out of stock, this filter simply
-// has nothing to remove.
+// The permanent Menu grid never shows seasonal flavors — they're only ever
+// orderable via the Spooky 4-Pack or the Bundles flavor pickers. Once the
+// campaign ends and these cookie rows are deleted/marked out of stock, this
+// filter simply has nothing to remove.
 export function nonSeasonalCookies(cookies) {
   return cookies.filter(c => !isSpookyFlavor(c.name));
 }

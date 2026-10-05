@@ -4,13 +4,12 @@
 // cart; the full flavor-mixing builder still lives on the /bundles page.
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import CookieCard from "../components/Cookiecard";
 import CookieCardSkeleton from "../components/CookieCardSkeleton";
 import lemonImg from "../components/Lemon (2).png";
 import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
-import { showSpookyLineup, nonSeasonalCookies } from "../spookyLineup";
-import SpookyMenuPreview from "../components/SpookyMenuPreview";
+import { nonSeasonalCookies } from "../spookyLineup";
 
 // The bundle size "Order Now" quick-adds by default. Change this if order data
 // shows a different pack size converts better than the 4-Pack.
@@ -34,17 +33,6 @@ function Menu({ addToCart, showToast }) {
   useEffect(() => { document.title = "Bob's Cookies | Our Menu"; }, []);
 
   const navigate = useNavigate();
-  const location = useLocation();
-
-  // Scrolls to the seasonal section when arriving via /menu#spooky-lineup
-  // (the homepage CTA). React Router's client-side navigation doesn't
-  // trigger the browser's native hash-scroll the way a full page load
-  // would, so this is the smallest manual equivalent — no new dependency.
-  useEffect(() => {
-    if (location.hash === "#spooky-lineup") {
-      document.getElementById("spooky-lineup")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [location.hash]);
 
   const [cookies, setCookies]           = useState([]);
   const [bundles, setBundles]           = useState([]);
@@ -55,8 +43,8 @@ function Menu({ addToCart, showToast }) {
 
   // October-exclusive flavors (e.g. "Witch's Brew") are hidden outside
   // Halloween Mode, and the four Spooky Lineup flavors never belong in the
-  // permanent grid (they only ever appear in <SpookyMenuPreview> above) —
-  // the single place both of those filters apply.
+  // permanent grid — they're only orderable via the Spooky 4-Pack and the
+  // Bundles flavor pickers (see Bundles.jsx), not individually on this page.
   const visibleCookies = nonSeasonalCookies(halloweenVisibleCookies(cookies));
 
   // Search matches whatever name is actually on screen (the October display
@@ -117,21 +105,6 @@ function Menu({ addToCart, showToast }) {
 
   return (
     <main>
-      {/* ── Seasonal Spooky Lineup preview — above the permanent menu, not
-            mixed into it. Permanent grid below is completely unchanged.
-            `cookies` is the RAW fetched list (not `visibleCookies`, which
-            already excludes these) so the preview can look up each
-            flavor's real price/stock once its product row exists — same
-            addToCart/handleOrderNow path the permanent grid's cards use,
-            no separate ordering logic. ───────────────────────────────── */}
-      {showSpookyLineup && (
-        <SpookyMenuPreview
-          cookies={cookies}
-          onOrderNow={addToCart ? handleOrderNow : undefined}
-          orderNowDisabled={soldOut || !quickOrderBundle}
-        />
-      )}
-
       <h1>Our Menu</h1>
 
       {/* Daily availability banner */}

@@ -27,12 +27,11 @@ function FlavorCookie({ flavor, image }) {
 }
 
 // Resolves a flavor's photo: once a real product row exists for it (matched
-// by name, same convention as SpookyMenuPreview.jsx), its live image_square/
-// image field wins — the same fields the Admin Panel's existing photo
-// upload/crop tool already edits for every other flavor. So changing a
-// seasonal thumbnail is just an admin edit, no code change, no redeploy.
-// Falls back to the static seasonal photo whenever there's no DB match yet
-// or no photo has been set on that row.
+// by name), its live image_square/image field wins — the same fields the
+// Admin Panel's existing photo upload/crop tool already edits for every
+// other flavor. So changing a seasonal thumbnail is just an admin edit, no
+// code change, no redeploy. Falls back to the static seasonal photo
+// whenever there's no DB match yet or no photo has been set on that row.
 function resolveImage(flavor, product) {
   return product?.image_square || product?.image || flavor.image;
 }
