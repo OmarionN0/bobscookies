@@ -6,6 +6,7 @@
 import { useState, useEffect } from "react";
 import StatusBadge from "../components/StatusBadge";
 import Icon from "../components/Icon";
+import { isSpookyFourPackLine, parseFlavorString } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -170,11 +171,27 @@ function AdminOrders({ token, showToast }) {
                     )}
                   </span>
                 )}
-                {order.items && order.items.length > 0 ? order.items.map((item, i) => (
-                  <span key={i} style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
-                    {item.bundle_name} · {item.flavor} · ${item.price.toFixed(2)}
-                  </span>
-                )) : (
+                {order.items && order.items.length > 0 ? order.items.map((item, i) => {
+                  if (isSpookyFourPackLine(item.bundle_name)) {
+                    const parsed = parseFlavorString(item.flavor);
+                    const packs  = parsed[0]?.count || 1;
+                    return (
+                      <div key={i} style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                        <div>{item.bundle_name} ×{packs} · ${item.price.toFixed(2)}</div>
+                        <div>Includes per pack:</div>
+                        <ul style={{ margin: "2px 0", paddingLeft: "18px" }}>
+                          {parsed.map(p => <li key={p.name}>{p.name} ×{p.count / packs}</li>)}
+                        </ul>
+                        <div>Total seasonal cookies: {item.quantity}</div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <span key={i} style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                      {item.bundle_name} · {item.flavor} · ${item.price.toFixed(2)}
+                    </span>
+                  );
+                }) : (
                   <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
                     {order.cookie} × {order.quanity}
                   </span>

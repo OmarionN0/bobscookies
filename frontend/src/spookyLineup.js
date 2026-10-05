@@ -87,7 +87,41 @@ export function bundleVisibleCookies(cookies) {
 // so it needs the same flag-gated visibility as the flavor cookies above:
 // present in /bundles' response regardless, but only shown while the
 // campaign is active.
-const SPOOKY_BUNDLE_NAME = "The Spooky 4-Pack";
+export const SPOOKY_BUNDLE_NAME = "The Spooky 4-Pack";
 export function visibleBundles(bundles) {
   return showSpookyLineup ? bundles : bundles.filter(b => b.name !== SPOOKY_BUNDLE_NAME);
+}
+
+// True for any cart/order line that's a Spooky 4-Pack — unlike every other
+// sampler, its flavor composition is fixed (one of each seasonal flavor) and
+// must stay visible to the customer and to Admin, so Cart.jsx,
+// OrderConfirmation.jsx, AdminOrders.jsx, and OrderHistory.jsx all check this
+// before deciding to render the per-flavor breakdown instead of a single
+// flattened line.
+export function isSpookyFourPackLine(bundleName) {
+  return bundleName === SPOOKY_BUNDLE_NAME;
+}
+
+// The Spooky 4-Pack requires one of EACH seasonal flavor, so it can only be
+// ordered while all four are actually in stock. `cookies` is expected to
+// already be filtered to in-stock rows (see Bundles.jsx's fetch), so this is
+// just "are all four names present in what's currently orderable."
+export function spookyFourPackAvailable(cookies) {
+  return SPOOKY_FLAVORS.every(f => cookies.some(c => c.name === f.name));
+}
+
+// Splits a STORED order line's flavor string (e.g. "Spice Biscoff ×2,
+// Monster Chunk ×2, Cookie Monster ×2, Espresso M&M ×2") back into
+// [{name, count}] pairs — the frontend mirror of main.py's
+// _parse_flavor_string/_FLAVOR_QTY_RE. Used by Admin Orders and Order
+// History, which only ever get this flattened string back from the API, so
+// a Spooky 4-Pack order's real composition at the time of purchase can be
+// displayed without depending on today's SPOOKY_FLAVORS config (which could
+// change after the order was placed).
+export function parseFlavorString(flavorStr) {
+  if (!flavorStr) return [];
+  return flavorStr.split(",").map(token => token.trim()).filter(Boolean).map(token => {
+    const match = token.match(/^(.*)\s×(\d+)$/);
+    return match ? { name: match[1].trim(), count: parseInt(match[2], 10) } : { name: token, count: 1 };
+  });
 }

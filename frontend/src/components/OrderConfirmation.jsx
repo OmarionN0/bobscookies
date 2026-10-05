@@ -4,6 +4,7 @@
 
 import { useState } from "react";
 import Icon from "./Icon";
+import { isSpookyFourPackLine } from "../spookyLineup";
 
 function OrderConfirmation({
   orderData, cart, message, orderNumber, onNewOrder, username, referralMsg,
@@ -99,14 +100,31 @@ function OrderConfirmation({
               </div>
             </div>
           ) : (
-            <div key={i} className="confirm-row">
-              <span>{item.bundleName || item.name}</span>
-              <div style={{ textAlign: "right" }}>
-                <span style={{ display: "block" }}>${item.price.toFixed(2)}</span>
-                <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
-                  {item.flavor}
-                </span>
+            <div key={i} className="confirm-row" style={{ flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
+                <span>{item.bundleName || item.name}</span>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ display: "block" }}>${item.price.toFixed(2)}</span>
+                  {!isSpookyFourPackLine(item.bundleName) && (
+                    <span style={{ color: "var(--muted)", fontSize: "0.8rem" }}>
+                      {item.flavor}
+                    </span>
+                  )}
+                </div>
               </div>
+              {isSpookyFourPackLine(item.bundleName) && item.flavors && (
+                <div className="spooky-four-pack-cart-breakdown">
+                  <span className="spooky-four-pack-cart-label">Includes per pack:</span>
+                  <ul>
+                    {Object.entries(item.flavors).map(([name, total]) => (
+                      <li key={name}>{name} ×{total / (item.bundleQty || 1)}</li>
+                    ))}
+                  </ul>
+                  <span className="spooky-four-pack-cart-total">
+                    Total seasonal cookies: {item.cookieCount}
+                  </span>
+                </div>
+              )}
             </div>
           )
         ))}

@@ -7433,3 +7433,97 @@ button:active {
   .spooky-menu-preview { padding: 28px 20px; }
   .spooky-menu-grid    { grid-template-columns: 1fr; gap: var(--space-4); }
 }
+
+/* ── Spooky 4-Pack — Bundles page ─────────────────────────────────────────
+   A single featured card, deliberately NOT styled like the ordinary
+   bundle-grid cards (no flavor-picker stepper rows) — restrained seasonal
+   accent treatment matching .spooky-menu-card rather than the cinematic
+   homepage takeover. ────────────────────────────────────────────────────── */
+.spooky-four-pack-section {
+  display:         flex;
+  justify-content: center;
+  margin:          var(--space-6) 0;
+}
+
+.spooky-four-pack-card {
+  width:         100%;
+  max-width:     420px;
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.15);
+  border-top:    3px solid var(--accent);
+  border-radius: var(--radius);
+  padding:       var(--space-5);
+  text-align:    center;
+}
+
+.spooky-four-pack-eyebrow {
+  display:        inline-block;
+  font-size:      0.7rem;
+  font-weight:    700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color:          var(--accent);
+  margin-bottom:  var(--space-2);
+}
+
+.spooky-four-pack-name {
+  font-family: var(--font-display);
+  font-size:   1.3rem;
+  margin:      0 0 6px;
+}
+
+.spooky-four-pack-desc {
+  color:       var(--muted);
+  font-size:   0.88rem;
+  margin:      0 0 var(--space-4);
+}
+
+.spooky-four-pack-flavors {
+  display:               grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:                   var(--space-2);
+  margin-bottom:         var(--space-4);
+}
+
+.spooky-four-pack-flavor img {
+  width:         100%;
+  aspect-ratio:  1 / 1;
+  object-fit:    cover;
+  border-radius: var(--radius-sm);
+  display:       block;
+  margin-bottom: 4px;
+}
+
+.spooky-four-pack-flavor span {
+  display:   block;
+  font-size: 0.68rem;
+  color:     var(--muted);
+  line-height: 1.3;
+}
+
+@media (max-width: 480px) {
+  .spooky-four-pack-flavor span { font-size: 0.6rem; }
+}
+
+/* ── Spooky 4-Pack composition breakdown — Cart + Order Confirmation ──────
+   The fixed one-of-each recipe, shown instead of (not alongside) the plain
+   flattened flavor line every other bundle type uses. */
+.spooky-four-pack-cart-breakdown {
+  margin-top: 6px;
+  font-size:  0.82rem;
+  color:      var(--muted);
+}
+
+.spooky-four-pack-cart-label {
+  font-weight: 600;
+}
+
+.spooky-four-pack-cart-breakdown ul {
+  margin:      2px 0 4px;
+  padding-left: 18px;
+}
+
+.spooky-four-pack-cart-total {
+  display:   block;
+  font-size: 0.8rem;
+}

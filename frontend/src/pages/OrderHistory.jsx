@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import StatusBadge from "../components/StatusBadge";
 import OrderSkeleton from "../components/OrderSkeleton";
 import Icon from "../components/Icon";
+import { isSpookyFourPackLine, parseFlavorString } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -154,13 +155,34 @@ function OrderHistory({ token, addToCart, showToast }) {
               {/* Bundle line items */}
               {order.items && order.items.length > 0 ? (
                 <div className="order-history-items">
-                  {order.items.map((item, i) => (
-                    <div key={i} className="order-history-item-row">
-                      <span>{item.bundle_name}</span>
-                      <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>{item.flavor}</span>
-                      <span style={{ color: "var(--gold)" }}>${item.price.toFixed(2)}</span>
-                    </div>
-                  ))}
+                  {order.items.map((item, i) => {
+                    if (isSpookyFourPackLine(item.bundle_name)) {
+                      const parsed = parseFlavorString(item.flavor);
+                      const packs  = parsed[0]?.count || 1;
+                      return (
+                        <div key={i} className="order-history-item-row" style={{ flexDirection: "column", alignItems: "flex-start" }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", width: "100%" }}>
+                            <span>{item.bundle_name} ×{packs}</span>
+                            <span style={{ color: "var(--gold)" }}>${item.price.toFixed(2)}</span>
+                          </div>
+                          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>Includes per pack:</span>
+                          <ul style={{ margin: "2px 0", paddingLeft: "18px", color: "var(--muted)", fontSize: "0.85rem" }}>
+                            {parsed.map(p => <li key={p.name}>{p.name} ×{p.count / packs}</li>)}
+                          </ul>
+                          <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
+                            Total seasonal cookies: {item.cookie_count}
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div key={i} className="order-history-item-row">
+                        <span>{item.bundle_name}</span>
+                        <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>{item.flavor}</span>
+                        <span style={{ color: "var(--gold)" }}>${item.price.toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 /* Fallback for legacy orders that predate the bundle system */

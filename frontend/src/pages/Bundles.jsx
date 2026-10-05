@@ -8,7 +8,10 @@ import Spinner from "../components/Spinner";
 import CookieImage from "../components/CookieImage";
 import Icon from "../components/Icon";
 import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
-import { bundleVisibleCookies, visibleBundles } from "../spookyLineup";
+import {
+  bundleVisibleCookies, visibleBundles, SPOOKY_FLAVORS,
+  isSpookyFourPackLine, spookyFourPackAvailable,
+} from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -40,6 +43,10 @@ function Bundles({ addToCart, showToast }) {
   }, []);
 
   const soldOut = availability && (!availability.is_open || availability.remaining <= 0);
+  // All four seasonal flavors must be in stock for the fixed one-of-each
+  // Spooky 4-Pack to be purchasable — `cookies` is already filtered to
+  // in-stock rows above, so this is just "are all four names present."
+  const spookyAvailable = spookyFourPackAvailable(cookies);
 
   // ── Sampler helpers ────────────────────────────────────────────────────────
   function getSamplerQty(id) { return samplerQty[id] || 1; }
@@ -74,6 +81,31 @@ function Bundles({ addToCart, showToast }) {
       bundleId: bundle.id, bundleName: bundle.name, category: "sampler",
       bundleQty: qty, cookieCount: qty * bundle.quantity,
       flavor: "Mixed flavors by Bob",
+      price: parseFloat((qty * bundle.price).toFixed(2)), savings: 0,
+    });
+    if (showToast) showToast(`${qty > 1 ? `${qty}× ` : ""}${bundle.name} added! 🍪`);
+  }
+
+  // ── Add Spooky 4-Pack to cart ──────────────────────────────────────────────
+  // Unlike a normal sampler, this bundle's flavor composition is fixed (one
+  // of each seasonal flavor) and must be preserved, not just described as
+  // "Mixed flavors by Bob" — so it writes a real `flavors` dict plus the
+  // same "Name ×N" flavor string format build-your-own bundles already use
+  // (see handleAddBuild below), scaled by how many packs are being ordered.
+  // Quantity only ever changes the number of packs; the 1-of-each recipe
+  // itself is never user-editable. Reuses bundle.price/bundle.quantity from
+  // the real DB row — no price is ever hardcoded here.
+  function handleAddSpooky4Pack(bundle) {
+    if (soldOut) { setErrors(p => ({ ...p, [bundle.id]: "Sold out for today!" })); return; }
+    if (!spookyAvailable) { setErrors(p => ({ ...p, [bundle.id]: "Unavailable — one or more flavors sold out." })); return; }
+    const qty = getSamplerQty(bundle.id);
+    const flavors = {};
+    SPOOKY_FLAVORS.forEach(f => { flavors[f.name] = qty; });
+    const flavorStr = SPOOKY_FLAVORS.map(f => `${f.name} ×${qty}`).join(", ");
+    addToCart({
+      bundleId: bundle.id, bundleName: bundle.name, category: "sampler",
+      bundleQty: qty, cookieCount: qty * bundle.quantity,
+      flavors, flavor: flavorStr,
       price: parseFloat((qty * bundle.price).toFixed(2)), savings: 0,
     });
     if (showToast) showToast(`${qty > 1 ? `${qty}× ` : ""}${bundle.name} added! 🍪`);
@@ -249,9 +281,74 @@ function Bundles({ addToCart, showToast }) {
     );
   }
 
-  const regularPacks = bundles.filter(b => b.category === "everyday");
-  const samplers     = bundles.filter(b => b.category === "sampler");
-  const partyPacks   = bundles.filter(b => b.category === "party");
+  // ── Spooky 4-Pack card ──────────────────────────────────────────────────────
+  // Deliberately NOT rendered via renderSamplerCard — this gets its own
+  // restrained seasonal presentation (real flavor photography, fixed recipe
+  // spelled out, no flavor picker) rather than sitting undistinguished among
+  // the regular Samplers grid.
+  function renderSpookyFourPackCard(bundle) {
+    const qty         = getSamplerQty(bundle.id);
+    const total        = (qty * bundle.price).toFixed(2);
+    const error        = errors[bundle.id];
+    const unavailable   = !spookyAvailable;
+    const disabled      = soldOut || unavailable;
+
+    return (
+      <section key={bundle.id} className="spooky-four-pack-section">
+        <div className="spooky-four-pack-card">
+          <span className="spooky-four-pack-eyebrow">Limited-Time Drop</span>
+          <h3 className="spooky-four-pack-name">{bundle.name}</h3>
+          <p className="spooky-four-pack-desc">{bundle.description}</p>
+
+          <div className="spooky-four-pack-flavors">
+            {SPOOKY_FLAVORS.map(flavor => {
+              const product = cookies.find(c => c.name === flavor.name);
+              const image = product?.image_square || product?.image || flavor.image;
+              return (
+                <div key={flavor.key} className="spooky-four-pack-flavor">
+                  <img src={image} alt={flavor.alt} loading="lazy" width="90" height="90" />
+                  <span>{flavor.name}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="bundle-price-row">
+            <span className="bundle-price">${bundle.price.toFixed(2)}</span>
+            <span className="bundle-per-cookie">
+              ${(bundle.price / bundle.quantity).toFixed(2)}/cookie
+            </span>
+          </div>
+
+          <div className="bundle-qty-row">
+            <label className="bundle-flavor-label">How many packs?</label>
+            <div className="bundle-sampler-qty">
+              <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id, -1)} disabled={qty <= 1}>−</button>
+              <span className="bundle-stepper-count">{qty}</span>
+              <button className="bundle-stepper-btn" onClick={() => stepSamplerQty(bundle.id, 1)}>+</button>
+              {qty > 1 && <span className="bundle-qty-total">${total} total</span>}
+            </div>
+          </div>
+
+          {error && <p className="bundle-error">{error}</p>}
+
+          <button
+            className="bundle-add-btn"
+            onClick={() => handleAddSpooky4Pack(bundle)}
+            disabled={disabled}
+            style={{ opacity: disabled ? 0.45 : 1, cursor: disabled ? "not-allowed" : "pointer" }}
+          >
+            {soldOut ? "Sold Out Today" : unavailable ? "Unavailable — Sold Out" : "Add Spooky 4-Pack"}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const regularPacks      = bundles.filter(b => b.category === "everyday");
+  const samplers          = bundles.filter(b => b.category === "sampler" && !isSpookyFourPackLine(b.name));
+  const partyPacks        = bundles.filter(b => b.category === "party");
+  const spookyFourPackBundle = bundles.find(b => isSpookyFourPackLine(b.name));
 
   return (
     <main>
@@ -293,6 +390,8 @@ function Bundles({ addToCart, showToast }) {
               <div className="bundle-grid">{samplers.map((b, i) => renderSamplerCard(b, i + 1))}</div>
             </section>
           )}
+
+          {spookyFourPackBundle && renderSpookyFourPackCard(spookyFourPackBundle)}
 
           {partyPacks.length > 0 && (
             <section className="bundle-page-section">

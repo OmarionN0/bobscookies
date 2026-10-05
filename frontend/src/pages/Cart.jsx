@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import Icon from "../components/Icon";
+import { isSpookyFourPackLine } from "../spookyLineup";
 
 // Cart — shows every bundle the customer has added.
 // No separate minimum-cookie gate — every cart item already IS a complete,
@@ -61,8 +62,21 @@ function Cart({ cart, removeFromCart }) {
                   <span className="bundle-cart-meta">
                     {categoryLabel(item.category)} &bull; {item.cookieCount} cookies
                   </span>
-                  {item.flavor && (
+                  {item.flavor && !isSpookyFourPackLine(item.bundleName) && (
                     <span className="bundle-cart-flavor">{item.flavor}</span>
+                  )}
+                  {isSpookyFourPackLine(item.bundleName) && item.flavors && (
+                    <div className="spooky-four-pack-cart-breakdown">
+                      <span className="spooky-four-pack-cart-label">Includes per pack:</span>
+                      <ul>
+                        {Object.entries(item.flavors).map(([name, total]) => (
+                          <li key={name}>{name} ×{total / (item.bundleQty || 1)}</li>
+                        ))}
+                      </ul>
+                      <span className="spooky-four-pack-cart-total">
+                        Total seasonal cookies: {item.cookieCount}
+                      </span>
+                    </div>
                   )}
                   {(item.savings || 0) > 0 && (
                     <span className="bundle-cart-savings">
