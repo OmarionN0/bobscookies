@@ -7045,3 +7045,391 @@ button:active {
   .success-buttons a  { width: 100%; }
   .success-buttons button { width: 100%; }
 }
+
+/* ═════════════════════════════════════════
+   SPOOKY LINEUP — temporary seasonal homepage
+   takeover (see spookyLineup.js for the on/off
+   switch; replaces Fan Favorites in Home.jsx
+   while active, which is left fully intact).
+
+   Direction: cinematic, restrained Halloween
+   bakery campaign — "luxury campaign," not
+   "party flyer." Reuses existing design tokens
+   (surface, cream, muted, large radius, spacing
+   scale, transition) for everything that isn't
+   flavor-identity color; the four accent
+   colors below are intentionally fixed
+   (red/green/blue/amber) regardless of theme —
+   same way product photography colors don't
+   shift between Normal and Halloween Mode.
+   Contained (not full-bleed), matching how
+   .hero/.showcase-section/.firstbite-banner
+   already sit on this page, so it reads as
+   one more section of this site rather than a
+   different page embedded in it.
+═════════════════════════════════════════ */
+.spooky-lineup {
+  position:      relative;
+  max-width:     1200px;
+  margin:        80px auto;
+  padding:       64px 40px 56px;
+  border-radius: var(--radius-lg);
+  overflow:      hidden;
+  background:
+    radial-gradient(ellipse at 15% 10%, rgba(181, 101, 29, 0.07) 0%, transparent 45%),
+    radial-gradient(ellipse at 85% 90%, rgba(106, 58, 160, 0.08) 0%, transparent 50%),
+    linear-gradient(180deg, #1c1017 0%, #170d0b 55%, #1c1017 100%);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+}
+
+/* Soft vignette at the container's own top/bottom edges — the "visual
+   transition" the section needs so it settles in rather than cutting off
+   sharply, without resorting to a scroll-triggered JS animation. */
+.spooky-lineup-fade {
+  position: absolute;
+  left: 0; right: 0;
+  height: 70px;
+  pointer-events: none;
+  z-index: 1;
+}
+.spooky-lineup-fade-top    { top: 0;    background: linear-gradient(180deg, rgba(0,0,0,0.25), transparent); }
+.spooky-lineup-fade-bottom { bottom: 0; background: linear-gradient(0deg,   rgba(0,0,0,0.25), transparent); }
+
+.spooky-lineup-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.spooky-lineup-header {
+  text-align:    center;
+  max-width:     560px;
+  margin:        0 auto 56px;
+}
+
+.spooky-lineup-seal {
+  display:       block;
+  width:         64px;
+  height:        64px;
+  margin:        0 auto 16px;
+  object-fit:    contain;
+  opacity:       0.9;
+}
+
+.spooky-lineup-eyebrow {
+  display:        block;
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color:          var(--gold);
+  margin-bottom:  10px;
+}
+
+/* Restrained "distressed" treatment via a doubled, slightly offset text
+   shadow in a muted plum tone — not a novelty horror font, just the
+   existing display serif pushed a little further for one seasonal moment. */
+.spooky-lineup-heading {
+  font-family:    var(--font-display);
+  color:          var(--cream);
+  font-size:      2.6rem;
+  letter-spacing: 1px;
+  margin:         0 0 14px;
+  text-shadow:
+    0 0 32px rgba(181, 101, 29, 0.25),
+    1px 1px 0 rgba(106, 58, 160, 0.18);
+}
+
+.spooky-lineup-subtext {
+  color:       var(--muted);
+  font-size:   1rem;
+  line-height: 1.6;
+}
+
+.spooky-lineup-grid {
+  display:               grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:                   var(--space-6);
+  margin-bottom:         56px;
+}
+
+/* Deliberately NOT a bordered/background "card" — this section breaks away
+   from the site's normal card-grid language on purpose; each cookie floats
+   in open atmospheric space instead. */
+.spooky-flavor {
+  position:   relative;
+  display:    flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: transform 220ms ease;
+}
+
+.spooky-flavor-glow {
+  position:      absolute;
+  top:           -10%;
+  left:          50%;
+  width:         220px;
+  height:        220px;
+  transform:     translateX(-50%);
+  background:    radial-gradient(circle, var(--accent) 0%, transparent 70%);
+  opacity:       0.16;
+  filter:        blur(6px);
+  pointer-events: none;
+  transition:    opacity 220ms ease;
+  z-index:       0;
+}
+
+.spooky-flavor-image {
+  position:      relative;
+  z-index:       1;
+  width:         100%;
+  max-width:     220px;
+  aspect-ratio:  1 / 1;
+  margin-bottom: var(--space-4);
+}
+
+.spooky-flavor-image img {
+  width:      100%;
+  height:     100%;
+  object-fit: contain;
+  display:    block;
+  filter:     drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5));
+}
+
+.spooky-flavor-name {
+  position:    relative;
+  z-index:     1;
+  font-family: var(--font-display);
+  font-size:   1.25rem;
+  color:       var(--accent);
+  margin:      0 0 8px;
+  transition:  filter 220ms ease;
+}
+
+.spooky-flavor-desc {
+  position:   relative;
+  z-index:    1;
+  color:      var(--muted);
+  font-size:  0.88rem;
+  line-height: 1.6;
+  max-width:  220px;
+}
+
+.spooky-lineup-cta-block {
+  display:        flex;
+  flex-direction: column;
+  align-items:    center;
+  gap:            var(--space-3);
+}
+
+/* .cotm-order-btn is width:100% by default (it normally sits inside a
+   narrower column elsewhere) — here it's a direct child of this wide
+   section, so it needs its own width cap to read as a button, not a bar. */
+.spooky-lineup-cta {
+  width:     auto;
+  min-width: 280px;
+}
+
+.spooky-lineup-meta {
+  color:          var(--muted);
+  font-size:      0.76rem;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Hover interaction — fine-pointer desktop only, restrained (no spin/bounce/
+   shake/continuous pulse, per spec). */
+@media (hover: hover) and (pointer: fine) {
+  .spooky-flavor:hover {
+    transform: translateY(-5px) scale(1.018);
+  }
+  .spooky-flavor:hover .spooky-flavor-glow {
+    opacity: 0.32;
+  }
+  .spooky-flavor:hover .spooky-flavor-name {
+    filter: brightness(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spooky-flavor,
+  .spooky-flavor-glow,
+  .spooky-flavor-name {
+    transition: none;
+  }
+  .spooky-flavor:hover {
+    transform: none;
+  }
+}
+
+/* ── Tablet: 2×2 ── */
+@media (max-width: 1024px) {
+  .spooky-lineup-grid {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: var(--space-7);
+  }
+}
+
+/* ── Mobile: one-column editorial stack ── */
+@media (max-width: 640px) {
+  .spooky-lineup {
+    margin:  48px 16px;
+    padding: 48px 20px 40px;
+  }
+  .spooky-lineup-header { margin-bottom: 40px; }
+  .spooky-lineup-heading { font-size: 1.9rem; }
+  .spooky-lineup-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-8);
+  }
+  .spooky-flavor-image { max-width: 240px; }
+  .spooky-flavor-desc { max-width: 280px; }
+}
+
+/* ═════════════════════════════════════════
+   SPOOKY MENU PREVIEW (Menu.jsx, above the
+   permanent flavor grid — see
+   components/SpookyMenuPreview.jsx)
+
+   Deliberately NOT a repeat of the homepage's
+   cinematic atmosphere — the "shopping" read:
+   compact, restrained product cards, consistent
+   with how .menu-item already looks on this
+   same page, not a second dramatic campaign
+   moment.
+═════════════════════════════════════════ */
+.spooky-menu-preview {
+  max-width:     1200px;
+  margin:        0 auto 48px;
+  padding:       32px 40px;
+  border-bottom: 1px solid rgba(201, 150, 58, 0.15);
+}
+
+.spooky-menu-header {
+  text-align:    center;
+  margin-bottom: 28px;
+}
+
+.spooky-menu-eyebrow {
+  display:        block;
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color:          var(--gold);
+  margin-bottom:  8px;
+}
+
+.spooky-menu-title-row {
+  display:         flex;
+  align-items:     center;
+  justify-content: center;
+  gap:             var(--space-3);
+  flex-wrap:       wrap;
+}
+
+.spooky-menu-heading {
+  font-family: var(--font-display);
+  color:       var(--cream);
+  font-size:   1.8rem;
+  margin:      0;
+}
+
+.spooky-menu-badge {
+  font-size:      0.72rem;
+  font-weight:    700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  padding:        4px 14px;
+  border-radius:  50px;
+  color:          var(--gold);
+  border:         1px solid rgba(201, 150, 58, 0.4);
+  background:     rgba(201, 150, 58, 0.08);
+}
+
+.spooky-menu-grid {
+  display:               grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:                   var(--space-5);
+}
+
+.spooky-menu-card {
+  background:    var(--surface);
+  border:        1px solid rgba(201, 150, 58, 0.15);
+  border-top:    3px solid var(--accent);
+  border-radius: var(--radius);
+  padding:       var(--space-4);
+  text-align:    center;
+}
+
+.spooky-menu-card-image {
+  width:         100%;
+  aspect-ratio:  1 / 1;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-sm);
+  overflow:      hidden;
+}
+
+.spooky-menu-card-image img {
+  width:      100%;
+  height:     100%;
+  object-fit: cover;
+  display:    block;
+}
+
+.spooky-menu-card-name {
+  font-family: var(--font-display);
+  font-size:   1.05rem;
+  color:       var(--accent);
+  margin:      0 0 6px;
+}
+
+.spooky-menu-card-desc {
+  color:       var(--muted);
+  font-size:   0.82rem;
+  line-height: 1.55;
+  margin:      0 0 10px;
+}
+
+.spooky-menu-card-status {
+  display:        inline-block;
+  font-size:      0.72rem;
+  font-weight:    600;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color:          var(--muted);
+  font-style:     italic;
+}
+
+/* Sold-out state — the card stays, this just reads differently from the
+   neutral "Coming to the Menu" italic above (not italic, warning-tinted,
+   same color language as .badge-pending/other sold-out states on the site). */
+.spooky-menu-card-soldout {
+  font-style: normal;
+  color:      #e07060;
+}
+
+.spooky-menu-card-price {
+  display:     block;
+  font-family: var(--font-display);
+  font-size:   1.1rem;
+  font-weight: 700;
+  color:       var(--gold);
+  margin-bottom: var(--space-2);
+}
+
+/* .bundle-add-btn.card-order-now-btn (same classes CookieCard's own Order
+   Now button uses) is already full-width/compact — just needs to sit
+   flush under the price in this card's own column layout. */
+.spooky-menu-card .card-order-now-btn {
+  width: 100%;
+}
+
+@media (max-width: 1024px) {
+  .spooky-menu-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .spooky-menu-preview { padding: 28px 20px; }
+  .spooky-menu-grid    { grid-template-columns: 1fr; gap: var(--space-4); }
+}

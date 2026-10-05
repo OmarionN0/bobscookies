@@ -8,6 +8,7 @@ import Spinner from "../components/Spinner";
 import CookieImage from "../components/CookieImage";
 import Icon from "../components/Icon";
 import { halloweenVisibleCookies, halloweenDisplayName } from "../halloween";
+import { bundleVisibleCookies, visibleBundles } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -31,8 +32,8 @@ function Bundles({ addToCart, showToast }) {
       fetch(`${API}/bundles`).then(r => r.json()),
       fetch(`${API}/availability`).then(r => r.json()),
     ]).then(([cookieData, bundleData, availData]) => {
-      setCookies(Array.isArray(cookieData) ? halloweenVisibleCookies(cookieData.filter(c => c.instock)) : []);
-      setBundles(Array.isArray(bundleData) ? bundleData : []);
+      setCookies(Array.isArray(cookieData) ? bundleVisibleCookies(halloweenVisibleCookies(cookieData.filter(c => c.instock))) : []);
+      setBundles(Array.isArray(bundleData) ? visibleBundles(bundleData) : []);
       setAvailability(availData);
       setLoading(false);
     });

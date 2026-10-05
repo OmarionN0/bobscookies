@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import useScrollReveal from "../hooks/useScrollReveal";
-import CookieImage from "../components/CookieImage";
 import CookieQuiz from "../components/CookieQuiz";
 import TikTokFeed from "../components/TikTokFeed";
 import Icon from "../components/Icon";
 import Comments from "../components/Comments";
+import SpookyLineup from "../components/SpookyLineup";
+import FanFavorites from "../components/FanFavorites";
+import { showSpookyLineup, SPOOKY_FLAVORS } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -26,9 +28,10 @@ function firstBiteBannerCopy(promo) {
 function Home() {
   useEffect(() => { document.title = "Bob's Cookies | Fresh Baked in Starkville MS"; }, []);
 
-  const [current, setCurrent] = useState(0);
   const [featured, setFeatured] = useState(null);        // Cookie of the Week
-  const [fanFavorites, setFanFavorites] = useState([]);  // admin-editable, from /fan-favorites
+  // Reported up by <FanFavorites> once its own fetch resolves — see the
+  // heroImage fallback chain below and FanFavorites.jsx's onFirstLoad prop.
+  const [fanFavHeroImage, setFanFavHeroImage] = useState(null);
   // The FIRSTBITE promo banner — null while loading or if the code is
   // currently disabled/outside its date window, per GET /promo-codes/FIRSTBITE.
   const [firstBitePromo, setFirstBitePromo] = useState(null);
@@ -40,16 +43,7 @@ function Home() {
       .catch(() => {});
   }, []);
 
-  const cotmRef    = useScrollReveal({ delay: 100 });
-  const cotmwRef   = useScrollReveal({ delay: 50 });
-
-  useEffect(() => {
-    if (fanFavorites.length < 2) return;   // nothing to rotate to
-    const timer = setInterval(() => {
-      setCurrent(prev => (prev + 1) % fanFavorites.length);
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [fanFavorites.length]);
+  const cotmwRef = useScrollReveal({ delay: 50 });
 
   // Fetch the Cookie of the Week from the backend
   useEffect(() => {
@@ -59,19 +53,13 @@ function Home() {
       .catch(() => {});
   }, []);
 
-  // Fetch the Fan Favorites carousel (admin-editable) from the backend
-  useEffect(() => {
-    fetch(`${API}/fan-favorites`)
-      .then(r => r.json())
-      .then(data => setFanFavorites(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  }, []);
-
-  const cookie = fanFavorites[current];
-  // Hero photo: whatever real cookie photography is already loaded —
-  // Cookie of the Week first, falling back to the first Fan Favorite —
-  // so the first thing a visitor sees is an actual cookie, not a graphic.
-  const heroImage = featured?.image || fanFavorites[0]?.image || null;
+  // Hero photo: whatever real cookie photography is already loaded — Cookie
+  // of the Week first, then falling back to whichever section is actually
+  // showing below: a Spooky Lineup photo while that takeover is active
+  // (reads as more intentional than an unrelated flavor would, and needs no
+  // extra fetch), or the first Fan Favorite's photo — reported up via
+  // onFirstLoad — otherwise, preserving the exact original fallback.
+  const heroImage = featured?.image || (showSpookyLineup ? SPOOKY_FLAVORS[0].image : fanFavHeroImage) || null;
 
   return (
     <main>
@@ -139,36 +127,16 @@ function Home() {
         </section>
       )}
 
-      {/* ── Fan Favorites carousel (only shown once favorites are loaded) ────
-            Same photography-led treatment as Cookie of the Week, mirrored
-            (image right, text left) so the two sections read as a deliberate
+      {/* ── Fan Favorites carousel, OR the temporary Spooky Lineup seasonal
+            takeover in its place — see spookyLineup.js for the one-line
+            on/off switch. FanFavorites is a SEPARATE component (not just a
+            hidden block) specifically so its fetch/rotation-timer effects
+            only run while it's actually mounted — switching to Spooky Lineup
+            genuinely stops that background work, not just hides it. Same
+            photography-led treatment as Cookie of the Week, mirrored (image
+            right, text left) so the two sections read as a deliberate
             editorial rhythm rather than one repeated component. ──────────── */}
-      {cookie && (
-        <section className="showcase-section" ref={cotmRef}>
-          <div className="showcase-inner showcase-reverse">
-            <div className="showcase-image-wrap">
-              <CookieImage src={cookie.image} name={cookie.name} width={600} height={450} className="showcase-image" />
-            </div>
-            <div className="showcase-details">
-              <span className="showcase-eyebrow">Fan Favorites</span>
-              <h2 className="showcase-name">{cookie.name}</h2>
-              <p className="showcase-description">{cookie.description}</p>
-              {fanFavorites.length > 1 && (
-                <div className="fan-fav-dots">
-                  {fanFavorites.map((f, i) => (
-                    <button key={f.id}
-                      className={`fan-fav-dot ${i === current ? "dot-active" : ""}`}
-                      onClick={() => setCurrent(i)}
-                      aria-label={`View ${f.name}`}
-                    />
-                  ))}
-                </div>
-              )}
-              <Link to="/menu" className="cotm-order-btn">Order Now</Link>
-            </div>
-          </div>
-        </section>
-      )}
+      {showSpookyLineup ? <SpookyLineup /> : <FanFavorites onFirstLoad={setFanFavHeroImage} />}
 
       {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
       <CookieQuiz />
