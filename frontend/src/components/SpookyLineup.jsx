@@ -73,7 +73,7 @@ function SpookyLineup({ onFirstLoad }) {
         </div>
 
         <div className="spooky-lineup-cta-block">
-          <Link to="/menu#spooky-lineup" className="cotm-order-btn spooky-lineup-cta">Shop the Spooky Lineup</Link>
+          <Link to="/bundles#spooky-four-pack" className="cotm-order-btn spooky-lineup-cta">Shop the Spooky Lineup</Link>
           <span className="spooky-lineup-meta">Available for a limited time</span>
         </div>
       </div>

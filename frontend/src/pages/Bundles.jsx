@@ -3,7 +3,7 @@
 // Samplers: Bob picks the flavors, customer chooses how many boxes.
 
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import Spinner from "../components/Spinner";
 import CookieImage from "../components/CookieImage";
 import Icon from "../components/Icon";
@@ -16,6 +16,7 @@ import {
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
 function Bundles({ addToCart, showToast }) {
+  const location = useLocation();
   const [cookies, setCookies]           = useState([]);
   const [bundles, setBundles]           = useState([]);
   const [loading, setLoading]           = useState(true);
@@ -28,6 +29,17 @@ function Bundles({ addToCart, showToast }) {
   const [errors, setErrors] = useState({});
 
   useEffect(() => { document.title = "Bob's Cookies | Order Bundles"; }, []);
+
+  // Scrolls to the Spooky 4-Pack when arriving via /bundles#spooky-four-pack
+  // (the homepage's "Shop the Spooky Lineup" CTA) — same manual hash-scroll
+  // workaround Menu.jsx uses, since React Router doesn't do this natively on
+  // client-side navigation. Waits on `loading` since the section doesn't
+  // exist in the DOM until bundles have actually loaded.
+  useEffect(() => {
+    if (location.hash === "#spooky-four-pack" && !loading) {
+      document.getElementById("spooky-four-pack")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [location.hash, loading]);
 
   useEffect(() => {
     Promise.all([
@@ -294,7 +306,7 @@ function Bundles({ addToCart, showToast }) {
     const disabled      = soldOut || unavailable;
 
     return (
-      <section key={bundle.id} className="spooky-four-pack-section">
+      <section key={bundle.id} id="spooky-four-pack" className="spooky-four-pack-section">
         <div className="spooky-four-pack-card">
           <span className="spooky-four-pack-eyebrow">Limited-Time Drop</span>
           <h3 className="spooky-four-pack-name">{bundle.name}</h3>
