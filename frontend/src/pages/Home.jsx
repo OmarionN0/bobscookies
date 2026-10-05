@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import Comments from "../components/Comments";
 import SpookyLineup from "../components/SpookyLineup";
 import FanFavorites from "../components/FanFavorites";
-import { showSpookyLineup, SPOOKY_FLAVORS } from "../spookyLineup";
+import { showSpookyLineup } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -29,9 +29,10 @@ function Home() {
   useEffect(() => { document.title = "Bob's Cookies | Fresh Baked in Starkville MS"; }, []);
 
   const [featured, setFeatured] = useState(null);        // Cookie of the Week
-  // Reported up by <FanFavorites> once its own fetch resolves — see the
-  // heroImage fallback chain below and FanFavorites.jsx's onFirstLoad prop.
-  const [fanFavHeroImage, setFanFavHeroImage] = useState(null);
+  // Reported up by whichever section is mounted below (<SpookyLineup> or
+  // <FanFavorites>) once its own fetch resolves — see the heroImage fallback
+  // chain below and each component's onFirstLoad prop.
+  const [heroFallbackImage, setHeroFallbackImage] = useState(null);
   // The FIRSTBITE promo banner — null while loading or if the code is
   // currently disabled/outside its date window, per GET /promo-codes/FIRSTBITE.
   const [firstBitePromo, setFirstBitePromo] = useState(null);
@@ -54,12 +55,10 @@ function Home() {
   }, []);
 
   // Hero photo: whatever real cookie photography is already loaded — Cookie
-  // of the Week first, then falling back to whichever section is actually
-  // showing below: a Spooky Lineup photo while that takeover is active
-  // (reads as more intentional than an unrelated flavor would, and needs no
-  // extra fetch), or the first Fan Favorite's photo — reported up via
-  // onFirstLoad — otherwise, preserving the exact original fallback.
-  const heroImage = featured?.image || (showSpookyLineup ? SPOOKY_FLAVORS[0].image : fanFavHeroImage) || null;
+  // of the Week first, then whichever section is actually showing below
+  // (Spooky Lineup's first flavor photo, or the first Fan Favorite's),
+  // reported up via onFirstLoad once that section's own fetch resolves.
+  const heroImage = featured?.image || heroFallbackImage || null;
 
   return (
     <main>
@@ -136,7 +135,7 @@ function Home() {
             photography-led treatment as Cookie of the Week, mirrored (image
             right, text left) so the two sections read as a deliberate
             editorial rhythm rather than one repeated component. ──────────── */}
-      {showSpookyLineup ? <SpookyLineup /> : <FanFavorites onFirstLoad={setFanFavHeroImage} />}
+      {showSpookyLineup ? <SpookyLineup onFirstLoad={setHeroFallbackImage} /> : <FanFavorites onFirstLoad={setHeroFallbackImage} />}
 
       {/* ── "Which Bob's Cookie Are You?" quiz ──────────────────────────────── */}
       <CookieQuiz />

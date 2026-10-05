@@ -20,11 +20,16 @@ import { SPOOKY_FLAVORS } from "../spookyLineup";
 function FlavorCard({ flavor, product, onOrderNow, orderNowDisabled }) {
   const soldOut = product && !product.instock;
   const orderable = product && product.instock;
+  // Once a real product row exists, its live image_square/image field wins —
+  // the same fields the Admin Panel's photo upload/crop tool already edits
+  // for every other flavor, so a seasonal thumbnail can be swapped there
+  // directly. Falls back to the static seasonal photo until then.
+  const image = product?.image_square || product?.image || flavor.image;
 
   return (
     <div className="spooky-menu-card" style={{ "--accent": flavor.accent }}>
       <div className="spooky-menu-card-image">
-        <img src={flavor.image} alt={flavor.alt} loading="lazy" width="240" height="240" />
+        <img src={image} alt={flavor.alt} loading="lazy" width="240" height="240" />
       </div>
       <h3 className="spooky-menu-card-name">{flavor.name}</h3>
       <p className="spooky-menu-card-desc">{flavor.description}</p>
