@@ -1,6 +1,8 @@
 from fastapi import FastAPI, Depends, Request, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 # ── Stripe ─────────────────────────────────────────────────────────────────────
 # Install with: pip install stripe
@@ -18,6 +20,7 @@ from typing import Optional, List
 import random
 import secrets
 import os
+import html
 
 try:
     from dotenv import load_dotenv
@@ -226,6 +229,25 @@ VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
 VAPID_CLAIMS      = {"sub": "mailto:bobscookies@gmail.com"}
 ALGORITHM            = "HS256"
 TOKEN_EXPIRE_MINUTES = 30
+
+# A 6-digit code has 1,000,000 possibilities and a 10-minute expiry (see
+# verify_2fa below) — without a guess limit, that's a small enough space to
+# brute-force within the window. Locking the code after this many wrong
+# guesses (same code, not per-IP) forces a guesser back through the
+# password+lockout-protected /login step for a fresh one.
+MAX_2FA_ATTEMPTS = 5
+
+# Enforced at registration (see register() below) — bcrypt's own cost factor
+# is the real defense against offline cracking, but a 1-character password
+# is still trivially guessable in an online attack regardless of hashing.
+MIN_PASSWORD_LENGTH = 8
+
+# How many reverse-proxy hops sit between the internet and this app, each of
+# which appends its own observed IP to X-Forwarded-For (see get_client_ip
+# below). Render alone = 1, the default. If a CDN (e.g. Cloudflare) is ever
+# added in front of Render, that's 2 trusted hops — set
+# TRUSTED_PROXY_COUNT=2 as an env var on Render, no code change needed.
+TRUSTED_PROXY_COUNT = int(os.getenv("TRUSTED_PROXY_COUNT", "1"))
 
 
 # ── Pydantic models ────────────────────────────────────────────────────────────
@@ -496,6 +518,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ── Rate limiting ────────────────────────────────────────────────────────────
+# Keyed by get_client_ip (defined further below, near log_action — passed as
+# a lambda here so the name is resolved lazily at request time rather than
+# at this line, which runs during import before that def is reached) so
+# limits are per real visitor, not per-proxy, behind Render. Applied
+# per-endpoint with @limiter.limit(...) below on login, register,
+# /admin/verify-2fa, and the promo/reward code validation endpoints — the
+# endpoints most worth throttling (credential guessing, account creation
+# spam, code brute-forcing), not every route in the app.
+limiter = Limiter(key_func=lambda request: get_client_ip(request))
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
 
 def get_db():
     db = SessionLocal()
@@ -573,6 +608,40 @@ def require_admin(token: str, db: Session):
         return None
 
 
+def get_client_ip(request: Request) -> str:
+    """
+    Returns the real visitor IP, trusting exactly TRUSTED_PROXY_COUNT
+    reverse-proxy hops (Render alone, by default) between the internet and
+    this app.
+
+    X-Forwarded-For is a comma-separated chain: each proxy that legitimately
+    forwards a request APPENDS the IP it received the connection from to the
+    end of the header — that appended value can't be forged, since it's the
+    proxy's own observation of who connected to it, not something read from
+    request content. Anything already in the header when it first arrived —
+    including a value an attacker sets directly on their own request before
+    it ever reaches a proxy — is NOT verified by anyone.
+
+    This is why the trustworthy entry is TRUSTED_PROXY_COUNT places from the
+    RIGHT, never the first entry: trusting the first entry (as an earlier
+    version of this function did) lets an attacker defeat IP-based rate
+    limiting outright, by sending a fresh fake X-Forwarded-For value on
+    every request — each one looks like a "new" visitor to the limiter.
+
+    If the header is missing, or has fewer entries than TRUSTED_PROXY_COUNT
+    (meaning it didn't pass through as many trusted hops as configured — a
+    direct request that bypassed the proxy, a misconfigured proxy count, or
+    local dev/tests with no proxy at all), this falls back to
+    request.client.host rather than guessing at an unverified entry.
+    """
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if len(parts) >= TRUSTED_PROXY_COUNT:
+            return parts[-TRUSTED_PROXY_COUNT]
+    return request.client.host if request.client else "unknown"
+
+
 def log_action(
     db: Session,
     admin_username: str,
@@ -588,7 +657,7 @@ def log_action(
     The IP address is captured so suspicious activity can be traced to its
     origin. There is intentionally no delete endpoint for these records.
     """
-    ip = request.client.host if (request and request.client) else "unknown"
+    ip = get_client_ip(request) if request else "unknown"
     db.add(AuditLog(
         admin_username=admin_username,
         action=action,
@@ -687,6 +756,16 @@ _EMAIL_GOLD    = "#c9963a"
 _EMAIL_GOLD_LT = "#e8b86d"
 _EMAIL_CREAM   = "#f5ead8"
 _EMAIL_MUTED   = "#9a8070"
+
+
+def _esc(value) -> str:
+    """Escapes a value for safe interpolation into an HTML email body —
+    turns <, >, &, and quotes into their HTML-entity equivalents so
+    user-supplied text (a customer's name, a catering request, order
+    instructions, ...) can never be interpreted as markup by the mail
+    client that renders it. Converts to str first so it also accepts
+    None and non-string values (ints, etc.) without raising."""
+    return html.escape(str(value)) if value is not None else ""
 
 
 def render_branded_email(heading: str, body_html: str) -> str:
@@ -982,7 +1061,8 @@ def _promo_code_check_eligibility(db: Session, user: UserModel, code: str, order
 
 
 @app.post("/promo/validate")
-def validate_promo_code(body: PromoValidateRequest, token: str, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def validate_promo_code(request: Request, body: PromoValidateRequest, token: str, db: Session = Depends(get_db)):
     """Live preview (like /rewards/validate-code) — checks eligibility and, once
     flavors are chosen, returns the same subtotal/tax/total shape so the
     checkout page can show the breakdown before actually placing the order.
@@ -1351,7 +1431,8 @@ def get_bundle(bundle_id: int, db: Session = Depends(get_db)):
 # ── Auth ───────────────────────────────────────────────────────────────────────
 
 @app.post("/register")
-def register(user: User, db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def register(request: Request, user: User, db: Session = Depends(get_db)):
     # Terms acceptance is required to create an account
     if not user.termsAccepted:
         return {"error": "You must accept the Terms of Service to register"}
@@ -1367,6 +1448,9 @@ def register(user: User, db: Session = Depends(get_db)):
     existing = db.query(UserModel).filter(UserModel.username == username_clean).first()
     if existing:
         return {"error": "Username already exists!"}
+
+    if len(user.password) < MIN_PASSWORD_LENGTH:
+        return {"error": f"Password must be at least {MIN_PASSWORD_LENGTH} characters long."}
 
     hashed = bcrypt.hashpw(user.password.encode("utf-8"), bcrypt.gensalt())
 
@@ -1393,7 +1477,8 @@ def register(user: User, db: Session = Depends(get_db)):
 
 
 @app.post("/login")
-def login(data: LoginData, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def login(request: Request, data: LoginData, db: Session = Depends(get_db)):
     # Validate the identifier to reject SQL injection patterns
     try:
         identifier_clean = validate_input(data.identifier, 255, "Username or email")
@@ -1406,6 +1491,10 @@ def login(data: LoginData, db: Session = Depends(get_db)):
     ).first()
 
     if not existing:
+        # Logged under the typed identifier, not a real username — an
+        # IP hitting many distinct unknown identifiers is the enumeration/
+        # credential-stuffing pattern this is meant to make visible.
+        log_action(db, identifier_clean, "login_failed_unknown_user", identifier_clean, request=request)
         return {"error": "User not found"}
 
     # ── Lockout check ──────────────────────────────────────────────────────────
@@ -1471,9 +1560,14 @@ def login(data: LoginData, db: Session = Depends(get_db)):
             lock_until             = datetime.now(timezone.utc) + timedelta(minutes=15)
             existing.locked_until  = lock_until.isoformat()
             db.commit()
+            # Never log the attempted password itself — only that an
+            # attempt happened and it was wrong.
+            log_action(db, existing.username, "login_failed_account_locked", existing.username, request=request)
             return {"error": "Too many failed attempts. Account locked for 15 minutes.", "locked": True}
         remaining = 5 - existing.failed_login_attempts
         db.commit()
+        log_action(db, existing.username, "login_failed_wrong_password", existing.username,
+                   new_value=f"{remaining} attempts remaining", request=request)
         return {"error": f"Incorrect password. {remaining} attempts remaining.", "attempts_remaining": remaining}
 
 
@@ -1733,7 +1827,8 @@ def get_reward_tiers():
 
 
 @app.post("/rewards/validate-code")
-def validate_reward_code(body: RewardCodeValidateRequest, token: str, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def validate_reward_code(request: Request, body: RewardCodeValidateRequest, token: str, db: Session = Depends(get_db)):
     """Live preview for the order form — shows the discount breakdown before
     checkout, without spending the code or creating an order. Uses the exact
     same math as create_checkout_session (calculate_order_totals), so the
@@ -2870,7 +2965,8 @@ def send_2fa_code(username: str, email: str, code: str):
 
 
 @app.post("/admin/verify-2fa")
-def verify_2fa(data: TwoFactorVerify, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def verify_2fa(request: Request, data: TwoFactorVerify, db: Session = Depends(get_db)):
     """
     Step 2 of admin login: verify the 6-digit code.
     If valid, issue a JWT token.
@@ -2900,7 +2996,23 @@ def verify_2fa(data: TwoFactorVerify, db: Session = Depends(get_db)):
     # Check the code matches (constant-time comparison via hmac to prevent timing attacks)
     import hmac
     if not hmac.compare_digest(record.code, data.code.strip()):
-        return {"error": "Incorrect code. Please try again."}
+        record.failed_attempts = (record.failed_attempts or 0) + 1
+        if record.failed_attempts >= MAX_2FA_ATTEMPTS:
+            # Lock this code out entirely — even the correct code can no
+            # longer be used against this row (matches login's "exhausted
+            # attempts locks the account" behavior rather than just resetting
+            # the counter), so the admin must log in again for a fresh code.
+            record.used = True
+            db.commit()
+            log_action(db, data.username, "admin_2fa_locked", data.username, request=request)
+            return {"error": "Too many incorrect attempts. Please log in again for a new code.", "locked": True}
+        db.commit()
+        remaining = MAX_2FA_ATTEMPTS - record.failed_attempts
+        # Never log the attempted code itself — only that an attempt
+        # happened and it was wrong.
+        log_action(db, data.username, "admin_2fa_failed", data.username,
+                   new_value=f"{remaining} attempts remaining", request=request)
+        return {"error": f"Incorrect code. {remaining} attempt{'s' if remaining != 1 else ''} remaining."}
 
     # Mark the code as used so it cannot be reused
     record.used = True
@@ -2913,6 +3025,7 @@ def verify_2fa(data: TwoFactorVerify, db: Session = Depends(get_db)):
 
     tok_ver = getattr(user, "token_version", 0) or 0
     token = create_token(user.username, tok_ver)
+    log_action(db, user.username, "admin_2fa_success", user.username, request=request)
     return {"message": "Verification successful", "token": token, "username": user.username}
 
 
@@ -3200,13 +3313,13 @@ def send_catering_notification(inquiry: CateringInquiryModel):
         from_email="noreply@bobscookiesco.com",
         to_emails="bobscookies@gmail.com",
         subject=f"New catering inquiry from {inquiry.name}",
-        html_content=f"<p>New catering inquiry from <strong>{inquiry.name}</strong> "
-                     f"&lt;{inquiry.email}&gt;</p>"
-                     f"<p>Event: {inquiry.event_type} on {inquiry.event_date} "
-                     f"({inquiry.guests} guests)</p>"
-                     f"<p>Cookies needed: {inquiry.cookies_needed}</p>"
-                     f"<p>Flavors: {inquiry.flavors}</p>"
-                     f"<p>Special requests: {inquiry.special_requests or 'None'}</p>",
+        html_content=f"<p>New catering inquiry from <strong>{_esc(inquiry.name)}</strong> "
+                     f"&lt;{_esc(inquiry.email)}&gt;</p>"
+                     f"<p>Event: {_esc(inquiry.event_type)} on {_esc(inquiry.event_date)} "
+                     f"({_esc(inquiry.guests)} guests)</p>"
+                     f"<p>Cookies needed: {_esc(inquiry.cookies_needed)}</p>"
+                     f"<p>Flavors: {_esc(inquiry.flavors)}</p>"
+                     f"<p>Special requests: {_esc(inquiry.special_requests) or 'None'}</p>",
     )
     sg.send(message)
 
@@ -3762,13 +3875,13 @@ async def create_checkout_session(
         ).all()
         if order_item_rows:
             items_html = "".join(
-                f"<li>{i.quantity}x {i.bundle_name}"
-                f"{f' ({i.cookie_name})' if i.cookie_name and i.cookie_name != 'Mixed flavors' else ''}"
+                f"<li>{i.quantity}x {_esc(i.bundle_name)}"
+                f"{f' ({_esc(i.cookie_name)})' if i.cookie_name and i.cookie_name != 'Mixed flavors' else ''}"
                 f" — ${i.price:.2f}</li>"
                 for i in order_item_rows
             )
         else:
-            items_html = f"<li>{order_description}</li>"
+            items_html = f"<li>{_esc(order_description)}</li>"
         discount_line = (
             f"Discount: -${discount_cents / 100:.2f}<br>" if discount_cents > 0 else ""
         )
@@ -3785,7 +3898,7 @@ async def create_checkout_session(
             confirmation_message = "Your order has been placed! We will reach out within 24 hours to arrange your pickup."
         send_branded_email(
             pending_order.email, "Order Received - Bob's Cookies", "Order received!",
-            f"<p>Hey {pending_order.name}, {pickup_intro} in Starkville, MS.</p>"
+            f"<p>Hey {_esc(pending_order.name)}, {pickup_intro} in Starkville, MS.</p>"
             f"<p><strong>Pickup location:</strong> {location.name} — {location.address}"
             f"{f'<br><em>{location.notes}</em>' if location.notes else ''}</p>"
             f"<p><strong>Order Summary:</strong></p>"
@@ -3812,9 +3925,9 @@ async def create_checkout_session(
             ADMIN_NOTIFICATION_EMAIL, f"New Order {pending_order.order_number} - {pending_order.name}",
             "New Order Received",
             f"<p>New order <strong>{pending_order.order_number}</strong> just came in.</p>"
-            f"<p><strong>Customer:</strong> {pending_order.name}<br>"
-            f"<strong>Email:</strong> {pending_order.email}<br>"
-            f"<strong>Phone:</strong> {user.phonenumber or 'N/A'}</p>"
+            f"<p><strong>Customer:</strong> {_esc(pending_order.name)}<br>"
+            f"<strong>Email:</strong> {_esc(pending_order.email)}<br>"
+            f"<strong>Phone:</strong> {_esc(user.phonenumber) or 'N/A'}</p>"
             f"<p><strong>Pickup location:</strong> {location.name} — {location.address}"
             f"{f'<br><em>{location.notes}</em>' if location.notes else ''}</p>"
             f"<p><strong>Pickup time:</strong> {date_label}, {pickup_time_window}</p>"
@@ -3824,7 +3937,7 @@ async def create_checkout_session(
             f"{discount_line}"
             f"Tax: ${tax_cents / 100:.2f}<br>"
             f"<strong>Total Due at Pickup: ${total_due_cents / 100:.2f}</strong></p>"
-            + (f"<p><strong>Notes:</strong> {special_instructions}</p>" if special_instructions else ""),
+            + (f"<p><strong>Notes:</strong> {_esc(special_instructions)}</p>" if special_instructions else ""),
         )
 
         return {
@@ -3909,11 +4022,11 @@ def send_order_confirmation_email(db: Session, order: OrderModel, amount_total_c
     total = amount_total_cents / 100
     items_line = order_items_summary(db, order.id, order.cookie)
     body = (
-        f"<p>Hey {order.name}, your order has been confirmed! We will reach out "
+        f"<p>Hey {_esc(order.name)}, your order has been confirmed! We will reach out "
         f"within 24 hours to arrange your pickup in the Starkville MS area. "
         f"Thanks for ordering from Bob's Cookies!</p>"
         f"<p style=\"color:{_EMAIL_MUTED};margin-top:20px;\">"
-        f"Order {order.order_number} &middot; {items_line} &middot; Total: ${total:.2f}</p>"
+        f"Order {order.order_number} &middot; {_esc(items_line)} &middot; Total: ${total:.2f}</p>"
     )
     send_branded_email(order.email, "Order Confirmed - Bob's Cookies", "Your order is confirmed!", body)
 
@@ -3926,14 +4039,14 @@ def send_admin_new_order_email(db: Session, order: OrderModel, amount_total_cent
     phone  = user.phonenumber if user else "N/A"
     body = (
         f"<p>New order <strong>{order.order_number}</strong> just came in.</p>"
-        f"<p><strong>Customer:</strong> {order.name}<br>"
-        f"<strong>Email:</strong> {order.email}<br>"
-        f"<strong>Phone:</strong> {phone}</p>"
-        f"<p><strong>Items:</strong> {items_line}<br>"
+        f"<p><strong>Customer:</strong> {_esc(order.name)}<br>"
+        f"<strong>Email:</strong> {_esc(order.email)}<br>"
+        f"<strong>Phone:</strong> {_esc(phone)}</p>"
+        f"<p><strong>Items:</strong> {_esc(items_line)}<br>"
         f"<strong>Quantity:</strong> {order.quanity} cookies<br>"
         f"<strong>Total:</strong> ${total:.2f}</p>"
-        f"<p><strong>Pickup time:</strong> {order.pickup_time or 'Not specified'}</p>"
-        + (f"<p><strong>Notes:</strong> {order.instructions}</p>" if order.instructions else "")
+        f"<p><strong>Pickup time:</strong> {_esc(order.pickup_time) or 'Not specified'}</p>"
+        + (f"<p><strong>Notes:</strong> {_esc(order.instructions)}</p>" if order.instructions else "")
     )
     send_branded_email(
         ADMIN_NOTIFICATION_EMAIL,

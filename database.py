@@ -370,11 +370,15 @@ class RewardRedemptionModel(Base):
 
 class TwoFactorCodeModel(Base):
     __tablename__ = "two_factor_codes"
-    id         = Column(Integer, primary_key=True, index=True)
-    username   = Column(String, index=True)
-    code       = Column(String)           # 6-digit string e.g. "483921"
-    expires_at = Column(String)           # ISO-format UTC datetime string
-    used       = Column(Boolean, default=False)
+    id              = Column(Integer, primary_key=True, index=True)
+    username        = Column(String, index=True)
+    code            = Column(String)           # 6-digit string e.g. "483921"
+    expires_at      = Column(String)           # ISO-format UTC datetime string
+    used            = Column(Boolean, default=False)
+    # Wrong-code guesses against THIS specific code. Locked (used=True, so it
+    # can never be guessed again) once this reaches MAX_2FA_ATTEMPTS in
+    # main.py's verify_2fa — the admin has to log in again for a fresh code.
+    failed_attempts = Column(Integer, default=0)
 
 
 # ── Password Reset Tokens ──────────────────────────────────────────────────────
@@ -607,6 +611,10 @@ def _migrate_sqlite_columns():
         if "image_square" not in existing_favorites:
             conn.exec_driver_sql("ALTER TABLE fan_favorites ADD COLUMN image_square VARCHAR")
 
+        existing_2fa = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(two_factor_codes)")}
+        if "failed_attempts" not in existing_2fa:
+            conn.exec_driver_sql("ALTER TABLE two_factor_codes ADD COLUMN failed_attempts INTEGER DEFAULT 0")
+
         conn.commit()
 
 
@@ -657,6 +665,8 @@ def _migrate_postgres_columns():
             # list thumbnail, Bundles flavor picker) — see CookieModel.image_square.
             "ALTER TABLE cookies ADD COLUMN IF NOT EXISTS image_square VARCHAR",
             "ALTER TABLE fan_favorites ADD COLUMN IF NOT EXISTS image_square VARCHAR",
+            # Wrong-code guess counter for admin 2FA — see TwoFactorCodeModel.
+            "ALTER TABLE two_factor_codes ADD COLUMN IF NOT EXISTS failed_attempts INTEGER DEFAULT 0",
         ]:
             conn.exec_driver_sql(ddl)
 

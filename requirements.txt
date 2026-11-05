@@ -14,6 +14,7 @@ click==8.3.3
 cloudinary==1.45.0
 cryptography==48.0.0
 databases==0.9.0
+Deprecated==3.0.1
 ecdsa==0.19.2
 fastapi==0.136.1
 frozenlist==1.8.0
@@ -21,7 +22,9 @@ greenlet==3.5.1
 h11==0.16.0
 http_ece==1.2.1
 idna==3.13
+limits==5.8.0
 multidict==6.7.1
+packaging==26.3
 propcache==0.5.2
 psycopg2-binary==2.9.12
 py-vapid==1.9.4
@@ -37,6 +40,7 @@ requests==2.34.2
 rsa==4.9.1
 sendgrid==6.12.5
 six==1.17.0
+slowapi==0.1.10
 SQLAlchemy==2.0.50
 starlette==1.0.0
 stripe==15.3.0
@@ -46,4 +50,5 @@ tzdata==2026.3
 tzlocal==5.4.4
 urllib3==2.7.0
 uvicorn==0.46.0
+wrapt==2.5.2
 yarl==1.24.2
