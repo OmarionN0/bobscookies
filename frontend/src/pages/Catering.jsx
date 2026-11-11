@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import useScrollReveal from "../hooks/useScrollReveal";
 import Icon from "../components/Icon";
+import { bundleVisibleCookies } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
 
@@ -33,7 +34,7 @@ function Catering() {
   useEffect(() => {
     fetch(`${API}/cookies`)
       .then(r => r.json())
-      .then(d => setFlavors(Array.isArray(d) ? d.filter(c => c.instock) : []));
+      .then(d => setFlavors(Array.isArray(d) ? bundleVisibleCookies(d.filter(c => c.instock)) : []));
   }, []);
 
   const [form, setForm] = useState({

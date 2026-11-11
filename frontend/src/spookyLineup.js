@@ -6,14 +6,13 @@
 // duplicate this logic or drift out of sync with each other.
 //
 // Same override convention as VITE_HALLOWEEN_MODE: set VITE_SHOW_SPOOKY_LINEUP
-// to "true"/"false" in .env to force it; unset defaults to on, since this is
-// being shipped now, for the current season. To retire the campaign after
-// Halloween, set VITE_SHOW_SPOOKY_LINEUP=false (same one-line change as
-// holding off Halloween Mode itself) — Home.jsx's Fan Favorites code and
-// Menu.jsx's permanent grid are both left fully intact underneath; turning
-// this off restores them automatically, nothing else to change.
+// to "true" in .env to bring the campaign back; unset defaults to OFF (the
+// campaign was retired after Halloween 2026). With it off, Home.jsx shows Fan
+// Favorites again, and the seasonal flavors + Spooky 4-Pack are hidden from
+// Bundles and Catering. Past orders containing them still render correctly
+// (isSpookyFourPackLine/parseFlavorString below don't depend on this flag).
 const override = import.meta.env.VITE_SHOW_SPOOKY_LINEUP;
-export const showSpookyLineup = override === "false" ? false : true;
+export const showSpookyLineup = override === "true";
 
 // Presentation only — name/photo/description/accent. Deliberately NO price
 // here: pricing comes from the real `cookies`/bundle rows in the database

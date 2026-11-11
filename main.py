@@ -2125,18 +2125,40 @@ def update_order_status(order_id: int, update: OrderStatusUpdate, token: str, re
     if update.status == "Ready" and order.email:
         send_branded_email(
             order.email, "Your Bob's Cookies Order is Ready!", "Your order is ready!",
-            f"<p>Hey {order.name}, your order is ready for pickup! We will send you "
+            f"<p>Hey {_esc(order.name)}, your order is ready for pickup! We will send you "
             f"pickup location details shortly. Thanks for your patience!</p>",
         )
-    elif update.status == "Completed" and order.email:
-        # Rewards points were already awarded when the order was paid (see the
-        # /webhook handler) — this email just confirms they've been applied,
-        # it does not award them a second time.
+    elif update.status == "Completed" and old_status != "Completed" and order.email:
+        # Points are awarded elsewhere (Stripe /webhook, or the picked_up
+        # transition for pay-at-pickup) — this email only reports them, it
+        # never awards them. Only sent on the transition INTO Completed so an
+        # admin re-saving the status doesn't email the customer twice.
+        user = db.query(UserModel).filter(UserModel.username == order.username).first()
+        order_total = order.total_amount if order.total_amount is not None else order.total_due
+
+        if order.points_awarded:
+            points_line = (
+                f"You earned <strong>{int(order.quanity or 0) * 30} points</strong> "
+                f"on this order."
+            )
+        else:
+            # Pay-at-pickup order completed before it was marked picked_up —
+            # points haven't been credited yet, so don't claim they have.
+            points_line = "Your points for this order will be added once payment is collected."
+
+        details = [f"<li>Order: <strong>{_esc(order_label)}</strong></li>"]
+        if order_total is not None:
+            details.append(f"<li>Order total: <strong>${order_total:,.2f}</strong></li>")
+        details.append(f"<li>{points_line}</li>")
+        if user:
+            details.append(f"<li>Your points balance: <strong>{user.points:,} points</strong></li>")
+
         send_branded_email(
             order.email, "Thanks for your order - Bob's Cookies", "Thank you!",
-            f"<p>Hey {order.name}, thank you so much for your order! We hope you "
-            f"enjoyed every bite. Your rewards points have been added to your "
-            f"account. We can't wait to see you again!</p>",
+            f"<p>Hey {_esc(order.name)}, thank you so much for your order! We hope you "
+            f"enjoyed every bite.</p>"
+            f"<ul style=\"padding-left:20px;margin:12px 0;\">{''.join(details)}</ul>"
+            f"<p>We can't wait to see you again!</p>",
         )
 
     db.commit()
@@ -2207,7 +2229,7 @@ def update_pickup_status(order_id: int, update: PickupStatusUpdate, token: str, 
         time_label = official_dt.strftime("%-I:%M %p")
         send_branded_email(
             order.email, "Your Bob's Cookies pickup is confirmed!", "Pickup confirmed!",
-            f"<p>Hey {order.name}, your order is confirmed for pickup on {date_label} at "
+            f"<p>Hey {_esc(order.name)}, your order is confirmed for pickup on {date_label} at "
             f"{time_label} in Starkville, MS. We can't wait for you to try your cookies!</p>",
         )
 
@@ -4629,7 +4651,7 @@ def job_pickup_reminder():
                 time_label = local_dt.strftime("%-I:%M %p")
                 send_branded_email(
                     order.email, "Your Bob's Cookies pickup is tomorrow!", "See you soon!",
-                    f"<p>Hey {order.name}, just a reminder that your cookie order is ready for "
+                    f"<p>Hey {_esc(order.name)}, just a reminder that your cookie order is ready for "
                     f"pickup tomorrow at {time_label}. See you soon!</p>",
                 )
                 order.pickup_reminder_sent = True
