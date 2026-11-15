@@ -1,0 +1,36 @@
+name: Business Intelligence Tests
+
+on:
+  push:
+    branches: [feature/business-intelligence]
+    paths:
+      - 'bi/**'
+      - 'tests/test_bi_*.py'
+      - '.github/workflows/bi-tests.yml'
+      - 'requirements.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bi-unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: sqlite:///./tests/bi_ci_test.db
+      SECRET_KEY: ci-only-placeholder-not-a-production-secret
+      SENDGRID_API_KEY: ci-only-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest httpx
+      - name: Run BI tests
+        run: |
+          python -m pytest -q tests/test_bi_finance.py tests/test_bi_schema.py tests/test_bi_inventory.py tests/test_bi_api.py tests/test_bi_auth.py
