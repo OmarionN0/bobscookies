@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   bi-unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       DATABASE_URL: sqlite:///./tests/bi_ci_test.db
@@ -31,6 +31,44 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest httpx
-      - name: Run BI tests
+      - name: Run BI unit tests
         run: |
           python -m pytest -q tests/test_bi_finance.py tests/test_bi_schema.py tests/test_bi_inventory.py tests/test_bi_api.py tests/test_bi_auth.py
+
+  bi-postgres-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bi_test
+          POSTGRES_PASSWORD: bi_test_only
+          POSTGRES_DB: bi_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bi_test -d bi_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BI_TEST_DATABASE_URL: postgresql+psycopg2://bi_test:bi_test_only@127.0.0.1:5432/bi_test
+      PGPASSWORD: bi_test_only
+      SECRET_KEY: ci-only-placeholder-not-a-production-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest httpx
+      - name: Apply BI migration to disposable PostgreSQL
+        run: |
+          psql -h 127.0.0.1 -U bi_test -d bi_test -v ON_ERROR_STOP=1 -f bi/migrations/0001_add_bi_inventory.sql
+      - name: Run PostgreSQL integration tests
+        run: |
+          python -m pytest -q tests/test_bi_postgres.py
