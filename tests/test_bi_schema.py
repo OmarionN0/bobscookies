@@ -26,7 +26,7 @@ def test_inventory_ledger_preserves_positive_and_negative_movements(connection):
     ).inserted_primary_key[0]
     connection.execute(insert(inventory_movements), [
         {"ingredient_id": ingredient_id, "quantity_delta": 1000, "reason": "purchase", "unit_cost": 0.002},
-        {"ingredient_id": ingredient_id, "quantity_delta": -250, "reason": "production"},
+        {"ingredient_id": ingredient_id, "quantity_delta": -250, "reason": "production", "unit_cost": None},
     ])
     balance = connection.execute(select(func.sum(inventory_movements.c.quantity_delta))).scalar_one()
     assert balance == 750
