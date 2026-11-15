@@ -608,6 +608,21 @@ def require_admin(token: str, db: Session):
         return None
 
 
+
+# ── Business Intelligence (opt-in, disabled by default) ───────────────────────
+# Enable only after the BI migration is applied to the target database.
+# This router uses the existing JWT verification and requires admin privileges.
+if os.getenv("BI_INVENTORY_ENABLED", "false").strip().lower() == "true":
+    from database import engine as bi_engine
+    from bi.api import create_inventory_router
+    from bi.auth import make_admin_dependency
+
+    _bi_admin = make_admin_dependency(verify_token=verify_token, get_db=get_db)
+    app.include_router(
+        create_inventory_router(engine=bi_engine, authenticate_admin=_bi_admin)
+    )
+
+
 def get_client_ip(request: Request) -> str:
     """
     Returns the real visitor IP, trusting exactly TRUSTED_PROXY_COUNT
