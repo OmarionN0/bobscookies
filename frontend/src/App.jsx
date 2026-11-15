@@ -30,6 +30,7 @@ import AdminPromoCodes from "./pages/AdminPromoCodes";
 import AdminComments from "./pages/AdminComments";
 import AdminTikTok from "./pages/AdminTikTok";
 import AdminBusiness from "./pages/AdminBusiness";
+import AdminInventory from "./pages/AdminInventory";
 import Footer from "./components/Footer";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService";
@@ -366,6 +367,7 @@ function App() {
           <Route path="comments"        element={<AdminComments token={token} showToast={showToast} />} />
           <Route path="tiktok"          element={<AdminTikTok token={token} showToast={showToast} />} />
           <Route path="business"        element={<AdminBusiness token={token} showToast={showToast} />} />
+          <Route path="inventory"       element={<AdminInventory token={token} />} />
         </Route>
         <Route path="/privacy"        element={<PrivacyPolicy />} />
         <Route path="/terms"          element={<TermsOfService />} />
