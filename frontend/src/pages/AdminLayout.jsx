@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { to: "/admin/comments",        label: "Comments" },
   { to: "/admin/tiktok",          label: "TikTok Feed" },
   { to: "/admin/business",        label: "Business" },
+  { to: "/admin/inventory",       label: "Inventory" },
 ];
 
 function AdminLayout({ token }) {
