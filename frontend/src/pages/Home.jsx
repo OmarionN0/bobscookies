@@ -7,6 +7,7 @@ import Icon from "../components/Icon";
 import Comments from "../components/Comments";
 import SpookyLineup from "../components/SpookyLineup";
 import FanFavorites from "../components/FanFavorites";
+import NewCookieBanner from "../components/NewCookieBanner";
 import { showSpookyLineup } from "../spookyLineup";
 
 const API = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
@@ -76,6 +77,10 @@ function Home() {
           <Link to="/bundles" className="hero-cta">Order Now</Link>
         </div>
       </section>
+
+      {/* ── New flavor announcement — auto-shows for cookies added in the
+            last 14 days (see NewCookieBanner.jsx) ── */}
+      <NewCookieBanner />
 
       {/* ── FIRSTBITE promo banner — shown only while the code is active and
             in its date window (see /promo-codes/FIRSTBITE); copy reflects

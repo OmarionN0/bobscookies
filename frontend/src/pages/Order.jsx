@@ -69,6 +69,16 @@ function Order({ cart, token, showToast, username, clearCart }) {
   // ── Reward code live validation (preview, before final checkout) ───────────
   const [rewardValidation, setRewardValidation] = useState(null); // { valid, label, subtotal, discount_applied, tax, total_due } | { error }
   const [validatingReward, setValidatingReward] = useState(false);
+  // Claimed-but-unused reward codes, offered as one-tap "Apply" buttons so
+  // customers don't have to remember/copy a code from the Rewards page.
+  const [savedRewardCodes, setSavedRewardCodes] = useState([]);
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${API}/rewards/my-redemptions?token=${token}`)
+      .then(r => r.json())
+      .then(data => setSavedRewardCodes(Array.isArray(data) ? data.filter(r => !r.used && !r.expired) : []))
+      .catch(() => {});
+  }, [token]);
 
   // ── Promo code (e.g. FIRSTBITE) — admin-managed, see /admin/promo-codes ───
   const [promoCode, setPromoCode]           = useState("");
@@ -376,8 +386,8 @@ function Order({ cart, token, showToast, username, clearCart }) {
   // code or create an order. Uses the same math as the final checkout call
   // (calculate_order_totals on the backend), so it can't drift from what's
   // actually charged.
-  async function handleValidateRewardCode() {
-    const code = rewardCode.trim();
+  async function handleValidateRewardCode(codeOverride) {
+    const code = (codeOverride ?? rewardCode).trim();
     if (!code) return;
     setValidatingReward(true);
     setRewardValidation(null);
@@ -554,10 +564,37 @@ function Order({ cart, token, showToast, username, clearCart }) {
                   onChange={e => { setRewardCode(e.target.value); setRewardValidation(null); }} />
                 <button type="button" className="check-code-btn"
                   disabled={!rewardCode.trim() || validatingReward || promoValidation?.valid}
-                  onClick={handleValidateRewardCode}>
+                  onClick={() => handleValidateRewardCode()}>
                   {validatingReward ? "Checking..." : "Check Code"}
                 </button>
               </div>
+              {savedRewardCodes.length > 0 && !promoValidation?.valid && (
+                <div style={{ marginTop: "10px" }}>
+                  <p style={{ color: "var(--muted)", fontSize: "0.82rem", marginBottom: "6px" }}>Your rewards:</p>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    {savedRewardCodes.map(r => {
+                      const applied = rewardValidation?.valid && rewardCode.trim() === r.code;
+                      return (
+                        <div key={r.code} style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                          <span style={{ color: "var(--cream)", fontSize: "0.9rem" }}>
+                            <strong>{r.label}</strong>
+                            {r.expires_at && (
+                              <span style={{ color: "var(--muted)", fontSize: "0.78rem", marginLeft: "6px" }}>
+                                expires {new Date(r.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                              </span>
+                            )}
+                          </span>
+                          <button type="button" className="check-code-btn"
+                            disabled={applied || validatingReward}
+                            onClick={() => { setRewardCode(r.code); handleValidateRewardCode(r.code); }}>
+                            {applied ? "Applied" : "Apply"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
               {promoValidation?.valid && (
                 <p style={{ color: "var(--muted)", marginTop: "8px", fontSize: "0.82rem" }}>
                   Only one promo or reward code can be used per order — remove {promoValidation.code} below to use a reward code instead.

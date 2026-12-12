@@ -185,6 +185,18 @@ function OrderSuccess({ token, clearCart }) {
             <i className="ti ti-star-filled" style={{ marginRight: "6px" }} />
             You earned {order.points_earned} reward points!
           </p>
+          {order.reward_progress && (
+            <p style={{ color: "var(--muted)", fontSize: "0.9rem", marginTop: "4px" }}>
+              {order.reward_progress.best_claimable ? (
+                <>You can claim {/^\d/.test(order.reward_progress.best_claimable) ? "" : "a "}
+                  <strong>{order.reward_progress.best_claimable}</strong> now on your{" "}
+                  <Link to="/rewards">Rewards</Link> page!</>
+              ) : (
+                <>Just <strong>{order.reward_progress.points_to_next.toLocaleString()} more points</strong> until{" "}
+                  {/^\d/.test(order.reward_progress.next_tier_label) ? "" : "a "}{order.reward_progress.next_tier_label}. <Link to="/rewards">See your rewards</Link></>
+              )}
+            </p>
+          )}
         </div>
 
         <p className="stripe-notice">

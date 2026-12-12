@@ -1609,6 +1609,46 @@ body.halloween-mode {
   .firstbite-banner-heading { font-size: 1.5rem; }
 }
 
+/* ── New flavor banner (Home, see NewCookieBanner.jsx) — same editorial
+   left-rule callout as .firstbite-banner, plus the flavor's photo. ── */
+.new-cookie-banner {
+  position:    relative;
+  max-width:   640px;
+  margin:      48px auto;
+  padding:     4px 40px 4px 24px;
+  border-left: 3px solid var(--gold);
+  display:     flex;
+  gap:         20px;
+  align-items: center;
+  text-align:  left;
+}
+.new-cookie-banner-photo {
+  width: 120px; height: 120px; flex-shrink: 0;
+  object-fit: cover; border-radius: 10px;
+}
+.new-cookie-banner-eyebrow {
+  display: block; font-size: 0.72rem; font-weight: 700; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--gold); margin-bottom: 8px;
+}
+.new-cookie-banner-heading {
+  font-family: var(--font-display); color: var(--cream); font-size: 1.9rem; margin: 0 0 10px;
+}
+.new-cookie-banner-text { color: var(--muted); font-size: 1rem; line-height: 1.6; margin: 0 0 10px; }
+.new-cookie-banner-also { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px; }
+.new-cookie-banner-cta  { display: inline-block; margin-top: 4px; }
+.new-cookie-banner-close {
+  position: absolute; top: 0; right: 0;
+  background: transparent; border: none; color: var(--muted);
+  font-size: 1.4rem; line-height: 1; padding: 4px 8px; cursor: pointer;
+}
+.new-cookie-banner-close:hover { color: var(--cream); }
+
+@media (max-width: 640px) {
+  .new-cookie-banner         { margin: 36px 20px; padding-left: 18px; flex-direction: column; align-items: flex-start; }
+  .new-cookie-banner-photo   { width: 96px; height: 96px; }
+  .new-cookie-banner-heading { font-size: 1.5rem; }
+}
+
 /* ═════════════════════════════════════════
    TIKTOK FEED (Home page, below Fan Favorites)
 ═════════════════════════════════════════ */
