@@ -134,7 +134,8 @@ function AdminLocations({ token, showToast }) {
   const [expandedDatesFor, setExpandedDatesFor] = useState(null); // location id, or null
   const [locationDates, setLocationDates]       = useState([]);
   const [datesLoading, setDatesLoading]         = useState(false);
-  const blankDateForm = { pickup_date: "", is_active: true, useCustomSlots: false, timeSlots: [] };
+  // pickup_dates is the add form's multi-date list; pickup_date is the edit form's single date.
+  const blankDateForm = { pickup_date: "", pickup_dates: [], is_active: true, useCustomSlots: false, timeSlots: [] };
   const [dateForm, setDateForm]           = useState(blankDateForm);
   const [showAddDateForm, setShowAddDateForm] = useState(false);
   const [editingDateId, setEditingDateId] = useState(null);
@@ -256,24 +257,31 @@ function AdminLocations({ token, showToast }) {
 
   function handleAddDate(e) {
     e.preventDefault();
-    if (dateForm.useCustomSlots && dateForm.timeSlots.length === 0) {
-      setAdminMsg("Add at least one custom time slot for this date, or turn off custom hours to use the location's hours.");
+    if (dateForm.pickup_dates.length === 0) {
+      setAdminMsg("Pick at least one date to add.");
       return;
     }
-    fetch(`${API}/admin/locations/${expandedDatesFor}/dates?token=${token}`, {
+    if (dateForm.useCustomSlots && dateForm.timeSlots.length === 0) {
+      setAdminMsg("Add at least one custom time slot for these dates, or turn off custom hours to use the location's hours.");
+      return;
+    }
+    fetch(`${API}/admin/locations/${expandedDatesFor}/dates/bulk?token=${token}`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(buildDatePayload()),
+      body: JSON.stringify({
+        pickup_dates: dateForm.pickup_dates, is_active: dateForm.is_active,
+        time_slots: dateForm.useCustomSlots ? dateForm.timeSlots : null,
+      }),
     }).then(r => r.json()).then(d => {
       if (d.error) { setAdminMsg(d.error); return; }
       showToast(d.message); setDateForm(blankDateForm); setShowAddDateForm(false); fetchLocationDates(expandedDatesFor);
     })
-      .catch(() => setAdminMsg("Could not add the date. Please try again."));
+      .catch(() => setAdminMsg("Could not add the dates. Please try again."));
   }
 
   function startEditingDate(date) {
     setEditingDateId(date.id);
     setDateForm({
-      pickup_date: date.pickup_date, is_active: date.is_active,
+      pickup_date: date.pickup_date, pickup_dates: [], is_active: date.is_active,
       useCustomSlots: Boolean(date.time_slots && date.time_slots.length),
       timeSlots: (date.time_slots || []).map(s => ({ start: s.start, end: s.end })),
     });
@@ -366,12 +374,54 @@ function AdminLocations({ token, showToast }) {
     );
   }
 
-  function DateFormFields() {
+  // Add form: each date picked is appended to pickup_dates (shown as removable
+  // chips) and the input resets, so several dates go in one after another.
+  function addPickedDate(value) {
+    if (!value) return;
+    setDateForm(p => p.pickup_dates.includes(value)
+      ? p
+      : { ...p, pickup_dates: [...p.pickup_dates, value].sort() });
+  }
+
+  function removePickedDate(value) {
+    setDateForm(p => ({ ...p, pickup_dates: p.pickup_dates.filter(d => d !== value) }));
+  }
+
+  function DateFormFields({ multi = false } = {}) {
+    const plural = multi && dateForm.pickup_dates.length !== 1;
     return (
       <div className="form-grid">
-        <div className="field-wrapper"><label>Pickup Date</label>
-          <input type="date" className="admin-datetime-input" value={dateForm.pickup_date}
-            onChange={e => setDateForm(p => ({ ...p, pickup_date: e.target.value }))} required /></div>
+        {multi ? (
+          <div className="field-wrapper full-width"><label>Pickup Dates</label>
+            <input type="date" className="admin-datetime-input" value=""
+              min={new Date().toLocaleDateString("en-CA")}
+              onChange={e => addPickedDate(e.target.value)} />
+            <span style={{ color: "var(--muted)", fontSize: "0.78rem", marginTop: "4px" }}>
+              Pick a date to add it to the list. Pick as many as you need; they all share the settings below.
+            </span>
+            {dateForm.pickup_dates.length > 0 && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px" }}>
+                {dateForm.pickup_dates.map(d => (
+                  <span key={d} style={{
+                    display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px",
+                    borderRadius: "999px", border: "1px solid rgba(201,150,58,0.35)",
+                    color: "var(--cream)", fontSize: "0.85rem",
+                  }}>
+                    {d}
+                    <button type="button" aria-label={`Remove ${d}`} onClick={() => removePickedDate(d)}
+                      style={{ background: "transparent", border: "none", color: "var(--muted)", padding: 0, cursor: "pointer", lineHeight: 1 }}>
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="field-wrapper"><label>Pickup Date</label>
+            <input type="date" className="admin-datetime-input" value={dateForm.pickup_date}
+              onChange={e => setDateForm(p => ({ ...p, pickup_date: e.target.value }))} required /></div>
+        )}
         <div className="field-wrapper" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
           <label style={{ marginBottom: 0 }}>Active</label>
           <input type="checkbox" checked={dateForm.is_active}
@@ -382,13 +432,13 @@ function AdminLocations({ token, showToast }) {
           </span>
         </div>
         <div className="field-wrapper full-width" style={{ flexDirection: "row", alignItems: "center", gap: "12px" }}>
-          <label style={{ marginBottom: 0 }}>Custom Hours for this date</label>
+          <label style={{ marginBottom: 0 }}>Custom Hours for {plural ? "these dates" : "this date"}</label>
           <input type="checkbox" checked={dateForm.useCustomSlots}
             onChange={e => setDateForm(p => ({ ...p, useCustomSlots: e.target.checked }))}
             style={{ width: "auto", accentColor: "var(--gold)" }} />
           <span style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
             {dateForm.useCustomSlots
-              ? "This date has its own pickup times"
+              ? (plural ? "These dates have their own pickup times" : "This date has its own pickup times")
               : "Uses this location's hours (or the shared default, if this location doesn't have custom hours either)"}
           </span>
         </div>
@@ -492,7 +542,7 @@ function AdminLocations({ token, showToast }) {
                   <h3 style={{ color: "var(--gold-light)", margin: 0 }}>Dates for {location.name}</h3>
                   <button className="admin-action-btn" type="button"
                     onClick={() => { setShowAddDateForm(p => !p); setEditingDateId(null); setDateForm(blankDateForm); }}>
-                    {showAddDateForm ? "Cancel" : "+ Add Date"}
+                    {showAddDateForm ? "Cancel" : "+ Add Dates"}
                   </button>
                 </div>
                 <p style={{ color: "var(--muted)", fontSize: "0.82rem", marginBottom: "12px" }}>
@@ -503,9 +553,11 @@ function AdminLocations({ token, showToast }) {
 
                 {showAddDateForm && (
                   <form className="admin-cookie-form" onSubmit={handleAddDate} style={{ marginBottom: "16px" }}>
-                    {DateFormFields()}
+                    {DateFormFields({ multi: true })}
                     <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-                      <button type="submit">Add Date</button>
+                      <button type="submit" disabled={dateForm.pickup_dates.length === 0}>
+                        {dateForm.pickup_dates.length > 1 ? `Add ${dateForm.pickup_dates.length} Dates` : "Add Date"}
+                      </button>
                       <button type="button" style={{ background: "transparent", color: "var(--muted)", borderColor: "rgba(201,150,58,0.2)" }}
                         onClick={() => { setShowAddDateForm(false); setDateForm(blankDateForm); }}>Cancel</button>
                     </div>
