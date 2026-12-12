@@ -419,6 +419,14 @@ class LocationDateCreate(BaseModel):
     # falls back to the shared default) — same pattern one tier up.
     time_slots:  Optional[list[TimeSlot]] = None
 
+# Bulk add: many dates at once, all sharing the same is_active / time_slots.
+MAX_BULK_LOCATION_DATES = 60
+
+class LocationDateBulkCreate(BaseModel):
+    pickup_dates: list[str]   # each "YYYY-MM-DD"
+    is_active:    bool = True
+    time_slots:   Optional[list[TimeSlot]] = None
+
 class LocationDateUpdate(BaseModel):
     pickup_date: Optional[str]  = None
     is_active:   Optional[bool] = None
@@ -2506,6 +2514,26 @@ def get_all_location_dates(location_id: int, token: str, db: Session = Depends(g
     return [location_date_to_dict(d) for d in dates]
 
 
+def _new_location_date_error(db: Session, location, pickup_date: str, is_active: bool) -> Optional[str]:
+    """Validation shared by the single and bulk add-date endpoints. Returns an
+    error message, or None if pickup_date can be added to this location."""
+    try:
+        parsed_date = datetime.strptime(pickup_date, "%Y-%m-%d").date()
+    except ValueError:
+        return f"Invalid pickup date {pickup_date!r} — use YYYY-MM-DD"
+    if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
+        return f"{pickup_date} is in the past"
+    if is_active:
+        dup = db.query(LocationPickupDateModel).filter(
+            LocationPickupDateModel.location_id == location.id,
+            LocationPickupDateModel.pickup_date == pickup_date,
+            LocationPickupDateModel.is_active == True,
+        ).first()
+        if dup:
+            return f"{location.name} already has an active pickup date for {pickup_date}"
+    return None
+
+
 @app.post("/admin/locations/{location_id}/dates")
 def add_location_date(location_id: int, data: LocationDateCreate, token: str, request: Request, db: Session = Depends(get_db)):
     admin = require_admin(token, db)
@@ -2515,21 +2543,9 @@ def add_location_date(location_id: int, data: LocationDateCreate, token: str, re
     if not location:
         return {"error": "Location not found"}
 
-    try:
-        parsed_date = datetime.strptime(data.pickup_date, "%Y-%m-%d").date()
-    except ValueError:
-        return {"error": "Invalid pickup_date — use YYYY-MM-DD"}
-    if parsed_date < datetime.now(BAKERY_TIMEZONE).date():
-        return {"error": "pickup_date can't be in the past"}
-
-    if data.is_active:
-        dup = db.query(LocationPickupDateModel).filter(
-            LocationPickupDateModel.location_id == location_id,
-            LocationPickupDateModel.pickup_date == data.pickup_date,
-            LocationPickupDateModel.is_active == True,
-        ).first()
-        if dup:
-            return {"error": f"{location.name} already has an active pickup date for {data.pickup_date}"}
+    date_error = _new_location_date_error(db, location, data.pickup_date, data.is_active)
+    if date_error:
+        return {"error": date_error}
 
     date_slots = None
     if data.time_slots:
@@ -2547,6 +2563,48 @@ def add_location_date(location_id: int, data: LocationDateCreate, token: str, re
 
     log_action(db, admin.username, "location_date_added", f"{location.name} / {data.pickup_date}", request=request)
     return {"message": f"Pickup date {data.pickup_date} added for {location.name}!", "id": db_date.id}
+
+
+@app.post("/admin/locations/{location_id}/dates/bulk")
+def add_location_dates_bulk(location_id: int, data: LocationDateBulkCreate, token: str, request: Request, db: Session = Depends(get_db)):
+    """Adds several pickup dates to one location in a single request, all
+    sharing the same is_active / time_slots. All-or-nothing: if any date is
+    invalid, in the past, or already active here, nothing is saved and every
+    problem is reported so the admin can fix them in one pass."""
+    admin = require_admin(token, db)
+    if not admin:
+        return {"error": "Access denied"}
+    location = db.query(PickupLocationModel).filter(PickupLocationModel.id == location_id).first()
+    if not location:
+        return {"error": "Location not found"}
+
+    pickup_dates = sorted(set(data.pickup_dates))  # drop repeats within the request
+    if not pickup_dates:
+        return {"error": "Pick at least one date"}
+    if len(pickup_dates) > MAX_BULK_LOCATION_DATES:
+        return {"error": f"You can add up to {MAX_BULK_LOCATION_DATES} dates at once"}
+
+    errors = [e for e in (_new_location_date_error(db, location, d, data.is_active) for d in pickup_dates) if e]
+    if errors:
+        return {"error": "No dates were added. " + "; ".join(errors)}
+
+    date_slots = None
+    if data.time_slots:
+        date_slots, slot_error = build_time_slots(data.time_slots)
+        if slot_error:
+            return {"error": slot_error}
+
+    for d in pickup_dates:
+        db.add(LocationPickupDateModel(
+            location_id=location_id, pickup_date=d,
+            is_active=data.is_active, time_slots=date_slots,
+        ))
+    db.commit()
+
+    log_action(db, admin.username, "location_date_added",
+               f"{location.name} / {', '.join(pickup_dates)}", request=request)
+    noun = "date" if len(pickup_dates) == 1 else "dates"
+    return {"message": f"{len(pickup_dates)} pickup {noun} added for {location.name}!", "count": len(pickup_dates)}
 
 
 @app.patch("/admin/locations/{location_id}/dates/{date_id}")
