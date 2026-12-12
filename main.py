@@ -755,6 +755,69 @@ def send_admin_push(db: Session, title: str, body: str, url: str = "/admin"):
         send_push_notification(db, admin.username, title, body, url=url)
 
 
+# ── Loyalty points: crediting + reward-tier nudges ────────────────────────────
+# Every place that ADDS points goes through award_points() so customers are
+# always told when their balance crosses a REWARD_TIERS threshold (otherwise
+# they'd only find out by happening to open the Rewards page). Spending points
+# (claiming a tier) and cancellation refunds still adjust user.points directly.
+
+def next_reward_tier(points: int):
+    """The cheapest tier the customer can't afford yet, as (tier_points, label),
+    or None once they can afford the top tier."""
+    for tier_points in sorted(REWARD_TIERS):
+        if points < tier_points:
+            return tier_points, REWARD_TIERS[tier_points]["label"]
+    return None
+
+
+def reward_progress(points: int) -> dict:
+    """JSON-friendly progress summary (order success page)."""
+    nxt = next_reward_tier(points)
+    claimable = [REWARD_TIERS[t]["label"] for t in sorted(REWARD_TIERS) if points >= t]
+    return {
+        "points":           points,
+        "next_tier_points": nxt[0] if nxt else None,
+        "next_tier_label":  nxt[1] if nxt else None,
+        "points_to_next":   (nxt[0] - points) if nxt else 0,
+        "best_claimable":   claimable[-1] if claimable else None,
+    }
+
+
+def _reward_phrase(label: str) -> str:
+    """"a Free Cookie" but "25% off (up to $7)" — no article before a number."""
+    return label if label[:1].isdigit() else f"a {label}"
+
+
+def reward_progress_sentence(points: int) -> str:
+    """Plain-text version of reward_progress() for emails."""
+    nxt = next_reward_tier(points)
+    claimable = [REWARD_TIERS[t]["label"] for t in sorted(REWARD_TIERS) if points >= t]
+    if claimable and nxt:
+        return (f"You can claim {_reward_phrase(claimable[-1])} right now on the Rewards page, or keep "
+                f"saving: {nxt[0] - points:,} more points gets you {_reward_phrase(nxt[1])}.")
+    if claimable:
+        return f"You can claim {_reward_phrase(claimable[-1])} right now on the Rewards page!"
+    return f"Just {nxt[0] - points:,} more points until {_reward_phrase(nxt[1])}!"
+
+
+def award_points(db: Session, user: UserModel, amount: int, reason: Optional[str] = None):
+    """Credits points to a user. If `reason` is given it's sent as an in-app
+    notification. If the new balance crosses one or more reward tiers, also
+    sends an in-app + push "you unlocked a reward" nudge for the highest tier
+    crossed. Caller is responsible for committing."""
+    before = user.points or 0
+    user.points = before + amount
+    if reason:
+        create_notification(db, user.username, reason)
+    crossed = [t for t in sorted(REWARD_TIERS) if before < t <= user.points]
+    if crossed:
+        label = REWARD_TIERS[crossed[-1]]["label"]
+        msg = (f"You have {user.points:,} points, enough to claim {_reward_phrase(label)}! "
+               f"Head to the Rewards page to claim it.")
+        create_notification(db, user.username, msg)
+        send_push_notification(db, user.username, "You unlocked a reward! 🍪", msg, url="/rewards")
+
+
 # ── Branded email template ─────────────────────────────────────────────────────
 # Shared dark-espresso / gold shell used by every automated email in the
 # notification system, so they all look consistent with the site's theme.
@@ -1670,7 +1733,7 @@ def place_order(order: BundleOrder, token: str, db: Session = Depends(get_db)):
     # Award 30 points per cookie
     user         = db.query(UserModel).filter(UserModel.username == username).first()
     points_earned = total_cookies * 30
-    user.points  += points_earned
+    award_points(db, user, points_earned)
 
     # Update daily cookie count
     limit.cookies_ordered += total_cookies
@@ -1821,8 +1884,8 @@ def apply_referral(referral_code: str, token: str, db: Session = Depends(get_db)
     if already_used:
         return {"error": "You have already used a referral code before."}
     current_user = db.query(UserModel).filter(UserModel.username == username).first()
-    current_user.points += 100
-    referrer.points     += 100
+    award_points(db, current_user, 100)
+    award_points(db, referrer, 100, f"{username} used your referral code. You earned 100 bonus points!")
     db.add(ReferralModel(referrer_username=referrer.username, referred_username=username))
     db.commit()
     return {"message": f"Referral code accepted! You and {referrer.username} each earned 100 bonus points!"}
@@ -2160,6 +2223,7 @@ def update_order_status(order_id: int, update: OrderStatusUpdate, token: str, re
         details.append(f"<li>{points_line}</li>")
         if user:
             details.append(f"<li>Your points balance: <strong>{user.points:,} points</strong></li>")
+            details.append(f"<li>{_esc(reward_progress_sentence(user.points or 0))}</li>")
 
         send_branded_email(
             order.email, "Thanks for your order - Bob's Cookies", "Thank you!",
@@ -2250,9 +2314,8 @@ def update_pickup_status(order_id: int, update: PickupStatusUpdate, token: str, 
         user = db.query(UserModel).filter(UserModel.username == order.username).first()
         if user and not order.points_awarded:
             points_earned = int(order.quanity or 0) * 30
-            user.points  += points_earned
+            award_points(db, user, points_earned, f"You earned {points_earned} points for order {order_label}!")
             order.points_awarded = True
-            create_notification(db, order.username, f"You earned {points_earned} points for order {order_label}!")
 
         # Spend any reward code linked to this order (see create_checkout_session,
         # which links it at reservation time but leaves it unused until now).
@@ -2865,6 +2928,7 @@ def add_cookie(cookie: CookieCreate, token: str, request: Request, db: Session =
         name=cookie.name, description=cookie.description, price=cookie.price,
         allergens=cookie.allergens, image=cookie.image, image_square=cookie.image_square,
         instock=cookie.instock,
+        created_at=datetime.now(timezone.utc).isoformat(),
     )
     db.add(db_cookie)
     db.commit()
@@ -4248,7 +4312,8 @@ async def stripe_webhook(
             ).first()
             if user and not order.points_awarded:
                 points_earned = int(order.quanity or 0) * 30
-                user.points  += points_earned
+                award_points(db, user, points_earned,
+                             f"You earned {points_earned} points for order {order.order_number or f'#{order.id}'}!")
                 order.points_awarded = True
                 db.commit()
 
@@ -4261,9 +4326,9 @@ async def stripe_webhook(
                     ReferralModel.referred_username == username
                 ).first()
                 if referrer and referrer.username != username and not already_used:
-                    referrer.points += 100
+                    award_points(db, referrer, 100, f"{username} used your referral code. You earned 100 bonus points!")
                     if user:
-                        user.points += 100
+                        award_points(db, user, 100)
                     db.add(ReferralModel(
                         referrer_username=referrer.username,
                         referred_username=username,
@@ -4796,4 +4861,7 @@ def order_success(
         "is_gift":        order.is_gift or False,
         "gift_recipient": order.gift_recipient,
         "points_earned":  int(order.quanity or 0) * 30,
+        "reward_progress": reward_progress(
+            (user.points or 0) + (0 if order.points_awarded else int(order.quanity or 0) * 30)
+        ),
     }

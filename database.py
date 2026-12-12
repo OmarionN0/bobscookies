@@ -213,6 +213,10 @@ class CookieModel(Base):
     # Cookie of the Week — only one cookie should have is_featured=True at a time
     is_featured      = Column(Boolean, default=False)
     featured_tagline = Column(String, nullable=True)
+    # When an admin added this flavor (ISO UTC). Drives the homepage "New
+    # flavor" banner. NULL for cookies that existed before this column did,
+    # so they're never announced as new.
+    created_at       = Column(String, nullable=True)
 
 
 # ── Fan Favorites (Home page carousel) ────────────────────────────────────────
@@ -607,6 +611,8 @@ def _migrate_sqlite_columns():
         existing_cookies = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(cookies)")}
         if "image_square" not in existing_cookies:
             conn.exec_driver_sql("ALTER TABLE cookies ADD COLUMN image_square VARCHAR")
+        if "created_at" not in existing_cookies:
+            conn.exec_driver_sql("ALTER TABLE cookies ADD COLUMN created_at VARCHAR")
         existing_favorites = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(fan_favorites)")}
         if "image_square" not in existing_favorites:
             conn.exec_driver_sql("ALTER TABLE fan_favorites ADD COLUMN image_square VARCHAR")
@@ -664,6 +670,8 @@ def _migrate_postgres_columns():
             # Square-cropped companion photo for square display spots (admin
             # list thumbnail, Bundles flavor picker) — see CookieModel.image_square.
             "ALTER TABLE cookies ADD COLUMN IF NOT EXISTS image_square VARCHAR",
+            # Homepage "New flavor" banner — see CookieModel.created_at.
+            "ALTER TABLE cookies ADD COLUMN IF NOT EXISTS created_at VARCHAR",
             "ALTER TABLE fan_favorites ADD COLUMN IF NOT EXISTS image_square VARCHAR",
             # Wrong-code guess counter for admin 2FA — see TwoFactorCodeModel.
             "ALTER TABLE two_factor_codes ADD COLUMN IF NOT EXISTS failed_attempts INTEGER DEFAULT 0",
